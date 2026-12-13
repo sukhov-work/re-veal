@@ -1,0 +1,88 @@
+---
+reader: the owner and the next session, cold
+shape: report
+date: 2026-12-13
+---
+Provenance. An Opus 5.5 subagent at xhigh effort wrote this report on 2026-12-13 as the skeptic of the fir loop's
+first renders (145 tool calls, 31 minutes). It is copied verbatim from
+`benchmarks/runs/2026-12-13/fir/agents/skeptic.md` (gitignored); its crops stay under `agents/crops/` there. The
+renders it judged were replaced the same session and sit under `benchmarks/runs/2026-12-13/fir/round1/`. What the
+main thread did with each finding is in `benchmarks/2026-12-13-fir.md`.
+
+# Skeptic report: the fir loop candidates c1, c2, c3 (2026-12-13)
+
+## Verdicts
+
+- **c1: NOT READY.** On both slow legs between k2 and k1 (7 and 8 RIFE in-betweens) the man turns see-through for 4 frames in a row (c1 f17–f20 and f40–f43, 160 ms each). His gloves double and his left eye smears.
+- **c2: NOT READY.** It carries the same see-through slide frames (c2 f22–f25 and f51–f54).
+- **c3: NOT READY.** It carries the same see-through slide frames (c3 f22–f25 and f51–f54). The sway adds one minor defect (finding 10) and nothing visible.
+
+Terms used below:
+- k0–k4 are the registered stills: k0 points at the right tree, k1 turns to the left tree, k2 presents the left tree, and k3 and k4 are k0 and k2 with that tree's lights bloomed.
+- The four motion legs are the slide 2→1 (7 in-betweens), the whip 1→0 (2 in-betweens), the whip 0→1 (2) and the slide 1→2 (8). An in-between's t runs from 0 (the first still) to 1 (the second still), as `frames.json` records it.
+- Frame numbers are the decoded frames in `frames/`. In c2 and c3 the glow beats push the transit frames later. c1 f14–f23 are c2/c3 f19–f28, and c1 f37–f47 are c2/c3 f48–f58.
+- Checks 1–7 are the brief's checks: 1 the generated frames, 2 the change-matte edge, 3 the background across the holds, 4 the lit trees, 5 c3's sway, 6 the step series, 7 the loop as a whole.
+- Crops are in `agents/crops/`. Unless a name says "zoom", "absdiff" or "map", a crop is a 1:1 cut of the decoded frame.
+- The playbook is `.claude/skills/reveal/references/loops.md`.
+
+## Findings
+
+| # | Candidate | Frames | Region | What is wrong | Severity | Crop | Fix in plan terms |
+|---|---|---|---|---|---|---|---|
+| 1 | c1, c2, c3 | slide 2→1: c1 f17–f20 (c2/c3 f22–f25), worst f19 (t 0.56). Slide 1→2: c1 f40–f43 (c2/c3 f51–f54), worst f41–f42 | coat, gloves, legs, face | The body turns see-through mid-slide. The door's octagon panel and the lattice show through the left half of the coat. Both gloves are doubled or smeared into dark blobs. A green-tinted ghost band trails the right side of the coat and the fur hood, and the door panel lines show through the jeans. The left eye and the face's left edge are smeared with a pale halo (f17–f20, f42–f43). The run is 4 frames (160 ms) on each slide, strongest over 3 of them. The frames next to the run are also generated, so nothing hides it. | blocker | `c1_f17-f18_upperbody_slide2to1.jpg`, `c1_f19-f20_upperbody_slide2to1.jpg`, `c1_f41-f42_upperbody_slide1to2.jpg`, `c1_f19-f23-f42_legs.jpg`, `c1_f16-f18_face_zoom2x_slide2to1.jpg`, `c1_f19-f21_face_zoom2x_slide2to1.jpg`, `c1_f42-f44_face_zoom2x_slide1to2.jpg` | n 7 → 3 on the slide 2→1 and n 8 → 3 on the slide 1→2. This is the playbook's row for a big move of one subject: "three in-betweens each way (the ghost flashes by)" and "n ≥ 4 (the ghost doubles)" (§4). A `local` box over the hands with ease `snap` would shorten only the doubled gloves; the see-through coat would stay. |
+| 2 | c1, c2, c3 | whip 1→0: c1 f22–f23 (c2/c3 f27–f28). Whip 0→1: c1 f37–f38 (c2/c3 f48–f49) | face, coat, gloves | Both in-betweens of each whip show a doubled face: two sets of eyes and mouth blended and a ghosted hat brim. The coat's leading edge is translucent, with brick and door showing through, and the pointing glove leaves a ghost. YuNet's eye midpoint jumps 551 → 527 → 558 → 533 px over c1 f21–f24, while the face box moves steadily left. Each run is 2 frames (80 ms). | visible | `c1_f22-f23_upperbody_whip1to0.jpg`, `c1_f37-f38_upperbody_whip0to1.jpg`, `c2-c3_f28_upperbody_whip.jpg` | If the whips stay as they are (see finding 3): n 2 → 1 on each whip, so one 40 ms in-between carries the ghost. |
+| 3 | c1, c2, c3 | arrival at k0: c1 f23→f24 (c2/c3 f28→f29). Departure: c1 f36→f37 (c2/c3 f47→f48) | whole figure | The figure stops dead and starts dead. A template match on the head box gives −18.7 px in the last step before k0 and 0.0 px in the next. The head-box difference runs 24.6, 24.7, 22.4, then 0.0 levels over c1 f21→f25. The figure leaves k0 at 26.2 px per frame (hat tracker). The step series reads 7.68 → 0.00 and 0.00 → 7.35. The playbook's jump bar flags a step above 3× both of its neighbours. A stop passes that bar, because the step before the 7.68 is 7.39. If the dead stop is the joke ("this one! ... and THIS one!"), this is intended; if not, it reads as a jerk. | visible (may be intended; ask the owner) | `c1_f21-f25_head_absdiff_x3_whip-arrival.jpg` | Ask the owner whether the stop is wanted. If it is not, render k2 → k0 as one `rife` step with `"through": [1]`, one global `ease` that slows into k0 (`smooth` or `decel`) and `knot_margin` 0.04, as the playbook asks for a sequence of more than two stills (§3); do the same for k0 → k2. That one change replaces the per-leg fixes of findings 1, 2 and 4; keep its in-between count near the playbook's 3 per big move. |
+| 4 | c1, c2, c3 | landing on k2: c1 f44–f46 (c2/c3 f55–f57) | head | The head stutters at the landing. Three trackers agree: a template match on the head box gives 10.2, 4.0, 9.0, 0.4 px per frame over f43→f47; the head-box difference gives 20.6, 14.1, 20.5, 7.7 levels; the hat and the face box give 3.9 px at f44→f45 between steps of 6 to 10 px. The head nearly stops at f45 (t 0.858) and moves again at f46 (t 0.915), which is a double poke at the end of the gesture. | visible | `c1_f43-f00_head_absdiff_x3_landing.jpg`, `c1_f43-f47-f00_head_landing_refline.jpg` | Finding 1's fix (n 3 on the slide 1→2) removes these t values. If n stays at 8, drop the in-between at t 0.858. |
+| 5 | c2, c3 | right tree's pulse, c2/c3 f32–f46, peak f38–f40 | right brick pillar above the right tree (x 1100–1330, y 520–760) | The brick wall glows with the lights. k3 − k0 adds +18 to +27 levels at y 520–620 and +12 to +15 at y 680–750 (columns 1150–1300). The pale plaster patches turn yellow-white, so the wall reads as lit by a lamp. 2,755 of the 10,327 pixels that the `lit` step selects as lights in the k3 box (27 %) lie on this brick. | visible | `c2_f30-f39_lit_brickR_pillar_glow.jpg`, `k3-k0_k4-k2_added-light_map_x4_halfsize.jpg` | Re-make k3 with `loop_develop.py lit --warm 60` (brick pixels selected: 319) or `--warm 80` (30). Or lower the k3 box top from 0.28 toward 0.40; the tree-top cluster starts at y 0.44. The brick count for a 0.40 box is not measured. |
+| 6 | c2, c3 | peaks c2/c3 f9–f11 (k4) and f38–f40 (k3) | tree-top light clusters, one snow clump | Each cluster blows out into a flat yellow-white blob with R and G at 250 or above: 82 × 40 px at (1118, 838) on the right tree and 41 × 41 px at (156, 1010) on the left tree. A snow clump next to a light on the left tree does the same (30 × 44 px at (187, 1591)). Pixels with any channel at 254 or above rise from 388 to 4,279 in the k3 box and from 1,942 to 6,854 in the k4 box. The single lights' halos read as real lights getting brighter. The two blobs read as pasted glare and swallow the branches. | visible | `c2_lit_blobs_zoom3x.jpg`, `c2_f30-f39_lit_treeR_top.jpg`, `c2_f01-f10_lit_treeL_top.jpg`, `c2_f01-f10_lit_treeL_low.jpg` | Lower the widest bloom gain from 4.0 to about 2.0 (`--gains 1.0,2.0,2.0`), then count the clipped pixels again. |
+| 7 | c1, c2 | loop seam: c1 f47→f0, c2 f58→f0 | whole frame outside the change matte | The step outside the 2→1 change matte is 3.29 levels, against 0.23 one frame earlier. After a 3 px blur it is 0.75 against 0.11, so most of it is fine grain. f0 is the mp4's only keyframe, so the encoder renders the grain afresh there; the figure does not move. Inside the matte the step is 2.52 and continues the slowdown (4.82 before it). | minor | none | `crf` 14 → 10, then re-measure the step outside the matte |
+| 8 | c1, c2, c3 | slide 2→1 and whips, worst c1 f22–f23 | near snowy branch, top left | The branch lies inside both change mattes (53 % and 60 % of a 440 × 700 window), so RIFE carries its move between the stills. One snow clump moves +18 px (k2 → k1) and 44 px upward (k1 → k0) by template match (correlation 0.70–0.83). It reads as a twig moving in wind. A few snow clumps are doubled in the two whip frames (80 ms). | minor | `c1_f21-f23_branch_topleft.jpg` | none needed |
+| 9 | c2 | k4 pulse, c2 f3–f17 | left glove fingertips (x 380–425, y 1280–1340), inside the k4 box | The fingertips pick up +2 to +5 levels of warm light (maximum 12). The lattice window beside them is outside the box and does not change. | minor | `c2_f01-f10_lit_treeL_low.jpg` | none needed at this level |
+| 10 | c3 | peak sway, f10–f18 (left border) and f39–f46 (right border) | frame borders | At f15 the left border shows a 5 px mirrored strip: the sway shifts the left planter 5.0 px, and the edge fill reflects. | minor | `c2-c3_f15-f44_frame-edges_zoom2x.jpg` | parallax `amp` 0.005 → 0.003, or a 1 % output crop |
+| 11 | c3 | all frames, largest at f15 and f44 | door and brick behind the man | The door's plane is close to fixed, not exactly fixed. At f15 the left door stile moves −0.80 px, the left brick pillar +0.48 px and the right stile −0.18 px. That is up to 1.3 px of shear between neighbouring background areas. The 2× crops show no swim. | minor | `c2-c3_f15-f44_sway_zoom2x_lines.jpg` | none needed |
+
+Checked and clean:
+- **Change-matte edge (check 2).** In static background the RIFE-vs-blend deviation inside the matte's soft band is 2.2–2.6 levels, against 1.9–2.5 outside the matte; both are the encoder's colour offset. No visible boundary shows in `c1_f13-f19_matte-edge_treeR-lattice.jpg`. Static background inside the matte core keeps 81–92 % of the still's fine detail (mean absolute Laplacian), against 84–100 % outside: a 1–8 point softening that no crop shows. Maps: `c1_f19-f23_rife-vs-blend_deviation_map_halfsize.jpg`, and `k1-k0_change-mattes_overlay_halfsize.jpg` (left: the 2→1 matte drawn on k1; right: the 1→0 matte drawn on k0).
+- **Lit-box edges (check 4).** No hard edge shows where a box ends. The added light in 6 px strips inside and outside each box edge differs by 0.2–1.0 levels. At the k3 box top it ramps from +3 at y 480 to +21 at y 530. The right lattice window and the man's k0 gloves gain at most 2 levels on average. Snow in the boxes shifts +0.8 L* and +0.6 b* on average.
+- **c3 sway at depth edges (check 5).** I zoomed five edges at peak sway (f15 and f44). They are the right planter's edge, the right tree's spikes against the lattice, the left tree against the brick, the hat against the lattice, and the legs against the door moulding. None shows stretching or rubbery texture at 2×. Measured displacement of c3 against c2 at f15: right tree and both planters 5.0–5.8 px, left tree 4.4 px, the man 2.0 px, door −0.2 to −0.8 px. Crops: `c2-c3_f15_sway_zoom2x_edges.jpg`, `c2-c3_f44_sway_zoom2x_edges.jpg`, `c2-c3_f15-f44_sway_zoom2x_lines.jpg`.
+- **The near branch under the sway.** It moves with the wall, against the trees: −0.7 px at f15 and +0.8 px at f44. The trees move +4.4 to +5.8 px and −3.5 to −5.7 px in the same frames. The depth map puts the branch's snow at 0.10 (median over 3,700–6,600 snow pixels per still), level with the brick behind it (0.09–0.10) and behind the door's reference depth of 0.129. The plan's title says the branch drifts against the door. In the render it moves with the door, and it still looks natural.
+- **c3 faces_per_frame of 3 (f11–f18).** The extra YuNet detection scores 0.61–0.63 at (607, 825) on the lattice above the hat. A 3× crop shows nothing face-like there.
+- **Step series bars (check 6).** No candidate has a step above 3× both neighbours (the playbook's jump bar); finding 3 is a stop, which that bar does not test. Motion steps never drop below 0.3, except in c2's glow dissolves, which change the whole frame by 0.07–0.50 per frame by design. The step from the last frame to frame 0 is 2.61 in c1, 2.61 in c2 and 3.92 in c3, against 1.25, 1.26 and 3.32 one step earlier.
+- **Whole loop (check 7).** Each way, the gesture keeps its speed through the one-frame k1; it stops dead only at k0 (finding 3). Hat speed runs −19.3, −25.8 into k1 and −23.3, −36.7, −24.5 out of it, then +26.2, +37.4 into k1 and +21.1, +23.8 out. Nothing flashes: the glow ramps over 6 frames. The beats in c1 are 14 / 10 / 13 / 11 frames (0.56 / 0.40 / 0.52 / 0.44 s). In c2 and c3 each pose block lasts 19 frames (0.76 s), with the pulse inside it.
+
+## Check 3: the background between the k2 hold and the k0 hold
+
+The table compares decoded c1 f5 (k2 hold) with c1 f30 (k0 hold), as window means in CIE Lab. The shift is a template match with a parabola fit on the peak; windows at the image border are inset by the search margin (24 px). The downpipe row uses the peak of the horizontal gradient instead, because a template there also catches the moving branch. Encoder floor = the same still decoded from two encodes (c1 f5 against c2 f1). The last column compares the one k1 frame (c1 f21) with the k2 hold.
+
+| Window | Box (x0, y0, x1, y1) | ΔL* | Δa* | Δb* | ΔE | Shift dx, dy px (corr) | Encoder floor ΔE | k1 frame ΔE |
+|---|---|---|---|---|---|---|---|---|
+| brick, left pillar | 200, 820, 360, 1000 | +0.66 | −0.35 | −0.02 | 0.75 | −0.15, +0.05 (0.925) | 0.03 | 1.50 |
+| brick, right pillar | 1130, 120, 1300, 600 | +0.40 | −0.58 | −0.47 | 0.84 | +0.42, +0.15 (0.934) | 0.01 | 1.61 |
+| door, top left panel | 440, 80, 540, 520 | −0.98 | +0.83 | +0.46 | 1.37 | −0.03, +0.24 (0.983) | 0.02 | 1.72 |
+| wreath | 520, 100, 960, 600 | −0.77 | +0.03 | −0.27 | 0.82 | +0.16, +0.13 (0.962) | 0.03 | 1.22 |
+| door, transom rail | 560, 620, 1080, 760 | −0.62 | −0.04 | +0.07 | 0.63 | −0.73, +0.73 (0.964) | 0.03 | 1.16 |
+| door, right stile | 1060, 300, 1110, 700 | −0.18 | +0.85 | +0.20 | 0.89 | −0.67, +0.75 (0.955) | 0.01 | 1.58 |
+| downpipe, right edge | x 20–90; rows 420–560 and 700–820 | — | — | — | — | +0.26 and −0.16 (gradient peak) | — | — |
+| lattice, right window top | 900, 820, 1000, 900 | +0.14 | −3.25 | −1.25 | 3.48 | −0.56, +0.16 (0.884) | 0.07 | 0.94 |
+| right tree | 1100, 1150, 1400, 1600 | +2.34 | −0.84 | −0.22 | 2.50 | +0.38, −0.43 (0.951) | 0.01 | 0.90 |
+| left tree | 0, 1150, 300, 1600 | +0.38 | −0.10 | +0.67 | 0.78 | +0.02, −0.22 (0.834) | 0.02 | 1.61 |
+| right planter | 980, 1760, 1260, 1890 | +0.42 | −0.52 | +0.40 | 0.78 | +0.70, −0.37 (0.972) | 0.08 | 1.31 |
+| left planter | 0, 1780, 180, 1890 | +0.66 | −0.55 | +0.22 | 0.89 | +2.08, −0.03 (0.874) | 0.03 | 1.17 |
+
+What the eye gets:
+- **Walls, door, wreath and downpipe.** These change by ΔE 0.6–1.4 and shift by at most 1.0 px. The transits spread the change over 10–11 frames, so I expect no pulse and no jump (inferred; not watched at speed).
+- **Right tree.** It brightens by 2.3 L* during the 3-frame whip into k0 (45.1 → 45.7 → 46.6 → 47.5 L* by frame) and darkens the same way on the whip out. The whip's motion covers it, and in c2 and c3 the tree's own pulse follows it.
+- **Left planter.** It moves 2.1 px between the holds. It is cross-faded across the transits and shows no double edge in `c1_f13-f24_planterL_zoom2x.jpg`.
+- **Right lattice window.** The glass interior differs between the shots (ΔE 3.5 in a 100 × 80 px patch, a* −3.25); I judge this too small to read as a change.
+- **The k1 frame.** k1 is darker and warmer than both holds (brick b* +1.3 to +2.2). The colour builds over the 7–8 frames into k1 and falls over 3 frames, which reads as a slight warm swell, not a flash.
+- **Near snowy branch.** Finding 8 covers it: RIFE carries an 18–44 px move of the branch inside the change matte, which reads as a twig in wind, with two doubled frames per whip.
+
+## Gaps
+
+- I could not watch playback. Every 25 fps judgement is inferred from consecutive decoded frames and from trackers (a template match on the head box, the hat-colour centroid, the YuNet face box). Findings 3 and 4 most need a look at the mp4 at speed.
+- c2 and c3 transit frames were judged from c1's crops. The content is the same: the mean difference between c1 and c2 is 1.8–2.6 levels per frame, the same as at the held frame 0. c2/c3 f24 and f28 were checked directly, and the sway adds no new ghosting there.
+- The `frames/*.jpg` files are JPEG re-encodes of the decoded mp4, which adds about 1 level of noise.
+- For the GIFs I checked only the frame counts (48, 59, 59), the 40 ms delays and the loop flag; I did not inspect palette or dither.
+- The decoded mp4 differs from the PNG stills by a mean absolute 3.3–3.4 levels and is darker on average by 2.7 (blue), 1.2 (green) and 3.1 (red) levels. The mp4 carries no colour-range or colour-space tags. A player may show it differently from these frames; this concerns playback colour, outside the loop's content.
+- I recomputed the change mattes with a copy of `change_matte` from `scripts/research/loop_seq.py`; the shares match `frames.json` (0.2479 and 0.2839). The light-pixel counts in finding 5 reproduce the selection rule of `loop_develop.py lit` (R > 225, G > 180, R − B > warm) on k0; I did not run the script.
+- My first pass of template matches did not inset windows at the image border and returned exact zeros there; every border number in this report is from the inset re-run. No tool failed.

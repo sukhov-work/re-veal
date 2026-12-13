@@ -1,0 +1,118 @@
+{
+ "seq": "fir",
+ "in": "benchmarks/runs/2026-12-13/fir/in/fir",
+ "matte": {
+  "thr": 14,
+  "grow": 0.015,
+  "feather": 0.01
+ },
+ "crf": 14,
+ "gif_long": 540,
+ "title": "c2 with a slow depth sway so the holds are never a frozen picture: the trees and the man drift against the door by up to 0.4 % of the width over the loop (the door's plane stays put); the output is the centre 99 % of the canvas",
+ "gag": "He points at a tree and it lights up for him; he points at the other and that one answers too. He is the switch.",
+ "timeline": [
+  {
+   "key": 2,
+   "hold": 3
+  },
+  {
+   "to": 4,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 4,
+   "hold": 3
+  },
+  {
+   "to": 2,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 2,
+   "hold": 1
+  },
+  {
+   "to": 1,
+   "n": 3,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 1,
+   "hold": 1
+  },
+  {
+   "to": 0,
+   "n": 1,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 0,
+   "hold": 3
+  },
+  {
+   "to": 3,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 3,
+   "hold": 3
+  },
+  {
+   "to": 0,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 0,
+   "hold": 1
+  },
+  {
+   "to": 1,
+   "n": 1,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 1,
+   "hold": 1
+  },
+  {
+   "to": 2,
+   "n": 3,
+   "method": "rife",
+   "ease": "linear"
+  }
+ ],
+ "effects": [
+  {
+   "kind": "parallax",
+   "amp": 0.004,
+   "ref_at": [
+    0.5,
+    0.115
+   ],
+   "dir": [
+    1,
+    0
+   ],
+   "shape": "sin",
+   "dir2": [
+    0,
+    -1
+   ],
+   "shape2": "pulse",
+   "amp2": 0.4,
+   "sigma": 3
+  }
+ ],
+ "crop": 0.99
+}

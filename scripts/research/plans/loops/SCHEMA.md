@@ -313,3 +313,20 @@ chain_luma.py wrote after its light match), registered by `prep` at its defaults
   two identical stills leaves every in-between equal to the still.
 - The step into a pair's first frame is 1.00 to 1.07 times its neighbours' mean, no jump. With `overlap` 0 every such
   frame dips to 0.19 to 0.49 times (the repaint stops at each still); with 0.175, half the front, 0.91 to 0.98 times.
+
+## Before prep: `loop_develop.py` (2026-12-13, the fir loop)
+
+`loop_seq.py` did not change for this; the plan grammar is the same. Two commands of
+`scripts/research/loop_develop.py` write files that `prep` and `render` then read as usual.
+- `loop_develop.py SRC --out RAW --wide 1.HEIC --ref 3.HEIC [--margin 0.01] [--no-tone]` writes one JPEG per source
+  still into RAW, the folder `prep` reads. The wide still is cropped to the footprint of the other stills (a SIFT +
+  MAGSAC fit on proxies), so that `prep`'s one long edge does not halve its resolution. Its tone is matched to `--ref` on
+  the pixels that did not change: one quantile curve per channel, then a smooth gain field. `RAW/develop.json` records
+  the crop, the fits and the residuals.
+- `loop_develop.py lit PREP --still i --index j --box x0,y0,x1,y1 [--gains 1.0,2.5,4.0] [--warm 40] [--force]` writes
+  `PREP/k<j>.png`: still i with the warm lights inside the box (canvas fractions) bloomed. A light is a pixel with R
+  above 225, G above 180 and R − B above `--warm`; the bloom is three blurs (0.25 %, 0.8 % and 3 % of the width) at
+  `--gains`, screened back in the lights' colour. `depth_k<i>.npy` is copied to `depth_k<j>.npy` and the call is
+  recorded in `PREP/lit.json`. A plan joins the lit copy to its original by `dissolve` steps: in `fir_c2.json`, `k3` is
+  `k0` with the right tree lit and `k4` is `k2` with the left tree lit. On brick or yellow plaster raise `--warm` to 60
+  and start the box at the lights (the fir loop's first copies lit the brick by 18 to 27 levels at 40).

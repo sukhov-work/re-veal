@@ -142,6 +142,18 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
 - The prep's canvas choice (the largest background scale) flips between frames when the scale is about 1.00: pass `--ref 0`
   when two registrations are compared (2026-11-04).
 - YuNet counts a cookie's printed face: `faces_keyframes` above the people count is the props, not a doubled face (2026-11-04).
+- `prep` reads `.jpg` only and scales every still to one long edge. A wide 48 MP still among 2× stills (the fir loop,
+  2026-12-13) reaches the canvas at half resolution unless it is first cropped to the tight stills' footprint.
+  `scripts/research/loop_develop.py` does the crop (SIFT + MAGSAC on proxies, a 1 % margin) and writes the JPEGs; pass
+  `prep --ref` with the tight still that is held.
+- A still from another lens pipeline carries another tone. Still 1 of the fir set was about 10 Lab-L levels (of 255) darker
+  on the brick, and its Lab-above-14 share against the other two was 0.53 and 0.64 (0.22 and 0.27 after `loop_develop.py`'s
+  tone match; the two tight stills between them: 0.18). Unmatched, the change matte covers half the frame and the
+  background pulses between the holds (2026-12-13).
+- The `glow` effect takes every pixel whose brightest channel passes `thr`: on a snowy tree that is the snow and the red
+  brick, and a small fairy light adds about 2 levels at its radii. For a light that answers a gesture, write a lit copy of
+  the still (`loop_develop.py lit`: a warm-colour mask, three radii) and join it by a `dissolve`; `loop_seq.py` stays
+  unchanged (2026-12-13).
 
 ## 9. The record (every round)
 His grades verbatim in the sheet · the DECISIONS line with the order verbatim, the md5s and the tiers · the sheet's

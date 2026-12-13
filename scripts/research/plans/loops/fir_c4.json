@@ -1,0 +1,92 @@
+{
+ "seq": "fir",
+ "in": "benchmarks/runs/2026-12-13/fir/in/fir",
+ "matte": {
+  "thr": 14,
+  "grow": 0.015,
+  "feather": 0.01
+ },
+ "crf": 14,
+ "gif_long": 540,
+ "title": "c2 with hard cuts in place of the generated frames: the three photos only, still 2 shown for 2 frames in passing each way; the lights answer as in c2; no frame is generated",
+ "gag": "He points at a tree and it lights up for him; he points at the other and that one answers too. He is the switch.",
+ "timeline": [
+  {
+   "key": 2,
+   "hold": 3
+  },
+  {
+   "to": 4,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 4,
+   "hold": 3
+  },
+  {
+   "to": 2,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 2,
+   "hold": 1
+  },
+  {
+   "to": 1,
+   "n": 0,
+   "method": "cut"
+  },
+  {
+   "key": 1,
+   "hold": 2
+  },
+  {
+   "to": 0,
+   "n": 0,
+   "method": "cut"
+  },
+  {
+   "key": 0,
+   "hold": 3
+  },
+  {
+   "to": 3,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 3,
+   "hold": 3
+  },
+  {
+   "to": 0,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 0,
+   "hold": 1
+  },
+  {
+   "to": 1,
+   "n": 0,
+   "method": "cut"
+  },
+  {
+   "key": 1,
+   "hold": 2
+  },
+  {
+   "to": 2,
+   "n": 0,
+   "method": "cut"
+  }
+ ],
+ "effects": []
+}

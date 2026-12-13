@@ -1,0 +1,96 @@
+{
+ "seq": "fir",
+ "in": "benchmarks/runs/2026-12-13/fir/in/fir",
+ "matte": {
+  "thr": 14,
+  "grow": 0.015,
+  "feather": 0.01
+ },
+ "crf": 14,
+ "gif_long": 540,
+ "title": "c1 with the trees answering: on each pose the fairy lights of the tree he points at swell and settle once (a dissolve to a copy of the still with that tree's lights bloomed, and back: 6 frames up, 3 held, 6 down); each pose lasts 19 frames",
+ "gag": "He points at a tree and it lights up for him; he points at the other and that one answers too. He is the switch.",
+ "timeline": [
+  {
+   "key": 2,
+   "hold": 3
+  },
+  {
+   "to": 4,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 4,
+   "hold": 3
+  },
+  {
+   "to": 2,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 2,
+   "hold": 1
+  },
+  {
+   "to": 1,
+   "n": 3,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 1,
+   "hold": 1
+  },
+  {
+   "to": 0,
+   "n": 1,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 0,
+   "hold": 3
+  },
+  {
+   "to": 3,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 3,
+   "hold": 3
+  },
+  {
+   "to": 0,
+   "n": 6,
+   "method": "dissolve",
+   "ease": "smooth"
+  },
+  {
+   "key": 0,
+   "hold": 1
+  },
+  {
+   "to": 1,
+   "n": 1,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 1,
+   "hold": 1
+  },
+  {
+   "to": 2,
+   "n": 3,
+   "method": "rife",
+   "ease": "linear"
+  }
+ ],
+ "effects": []
+}

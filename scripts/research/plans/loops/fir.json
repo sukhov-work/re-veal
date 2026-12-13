@@ -1,0 +1,56 @@
+{
+ "seq": "fir",
+ "in": "benchmarks/runs/2026-12-13/fir/in/fir",
+ "matte": {
+  "thr": 14,
+  "grow": 0.015,
+  "feather": 0.01
+ },
+ "crf": 14,
+ "gif_long": 540,
+ "title": "the plain snap between the two poses: he presents the left tree (still 3, held 16 frames), turns to it (still 2, one frame in passing) and snaps to the right tree (still 1, held 16 frames), then back; 3 generated in-betweens on the step sideways and 1 on the turn each way (RIFE inside the change matte), no effect",
+ "gag": "A doorman with two trees to show and no way to choose: this one! ... and THIS one!",
+ "timeline": [
+  {
+   "key": 2,
+   "hold": 16
+  },
+  {
+   "to": 1,
+   "n": 3,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 1,
+   "hold": 1
+  },
+  {
+   "to": 0,
+   "n": 1,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 0,
+   "hold": 16
+  },
+  {
+   "to": 1,
+   "n": 1,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "key": 1,
+   "hold": 1
+  },
+  {
+   "to": 2,
+   "n": 3,
+   "method": "rife",
+   "ease": "linear"
+  }
+ ],
+ "effects": []
+}
