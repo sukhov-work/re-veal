@@ -104,8 +104,8 @@ LIT_TINT = (0.55, 0.86, 1.0)              # B, G, R: the bloom keeps the lights'
 def lit_still(im, box, gains, warm=40):
     """The still with the warm lights inside `box` (canvas fractions) bloomed: the pixels that are bright and warm
     (R above 225, G above 180, R - B above `warm`: a fairy light and its halo, never the white snow) are blurred at
-    the three LIT_SIGMA radii and screened back at `gains`. No pixel moves and nothing outside the lights' reach
-    changes. Returns the still and the light mask's share of the box."""
+    the three LIT_SIGMA radii and screened back at `gains` through a soft knee (1 - exp(-x)), so a dense cluster of
+    lights does not sum to one flat blob. No pixel moves and nothing outside the lights' reach changes. Returns the still and the light mask's share of the box."""
     H, W = im.shape[:2]
     x0, y0, x1, y1 = int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)
     f = im.astype(np.float32)
@@ -115,7 +115,7 @@ def lit_still(im, box, gains, warm=40):
     m = cv2.GaussianBlur(m, (0, 0), 1.0)
     light = f * m[..., None]
     bloom = sum(g * cv2.GaussianBlur(light, (0, 0), s * W) for g, s in zip(gains, LIT_SIGMA))
-    add = np.clip(bloom * np.float32(LIT_TINT) / 255.0, 0, 1)
+    add = 1.0 - np.exp(-bloom * np.float32(LIT_TINT) / 255.0)         # a soft knee: a dense cluster of lights does not sum to one blob
     out = 255.0 - (255.0 - f) * (1.0 - add)                           # a screen: a bright pixel saturates softly
     return out.round().clip(0, 255).astype(np.uint8), float(m[y0:y1, x0:x1].mean())
 
@@ -150,7 +150,7 @@ def main():
         ap.add_argument("prep_dir"); ap.add_argument("--still", type=int, required=True)
         ap.add_argument("--index", type=int, required=True, help="the new still's index (k<index>.png)")
         ap.add_argument("--box", required=True, help="x0,y0,x1,y1 in canvas fractions: where the lights are")
-        ap.add_argument("--gains", default="1.0,2.5,4.0", help="the bloom's gain at each of the three radii")
+        ap.add_argument("--gains", default="1.3,3.2,2.6", help="the bloom's gain at each of the three radii")
         ap.add_argument("--warm", type=float, default=40, help="R - B above this marks a warm light")
         ap.add_argument("--force", action="store_true")
         return cmd_lit(ap.parse_args(sys.argv[2:]))

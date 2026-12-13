@@ -323,10 +323,12 @@ chain_luma.py wrote after its light match), registered by `prep` at its defaults
   MAGSAC fit on proxies), so that `prep`'s one long edge does not halve its resolution. Its tone is matched to `--ref` on
   the pixels that did not change: one quantile curve per channel, then a smooth gain field. `RAW/develop.json` records
   the crop, the fits and the residuals.
-- `loop_develop.py lit PREP --still i --index j --box x0,y0,x1,y1 [--gains 1.0,2.5,4.0] [--warm 40] [--force]` writes
+- `loop_develop.py lit PREP --still i --index j --box x0,y0,x1,y1 [--gains 1.3,3.2,2.6] [--warm 40] [--force]` writes
   `PREP/k<j>.png`: still i with the warm lights inside the box (canvas fractions) bloomed. A light is a pixel with R
   above 225, G above 180 and R − B above `--warm`; the bloom is three blurs (0.25 %, 0.8 % and 3 % of the width) at
-  `--gains`, screened back in the lights' colour. `depth_k<i>.npy` is copied to `depth_k<j>.npy` and the call is
+  `--gains`, screened back in the lights' colour through a soft knee, so a dense cluster of lights does not sum to one blob. `depth_k<i>.npy` is copied to `depth_k<j>.npy` and the call is
   recorded in `PREP/lit.json`. A plan joins the lit copy to its original by `dissolve` steps: in `fir_c2.json`, `k3` is
-  `k0` with the right tree lit and `k4` is `k2` with the left tree lit. On brick or yellow plaster raise `--warm` to 60
-  and start the box at the lights (the fir loop's first copies lit the brick by 18 to 27 levels at 40).
+  `k0` with the right tree lit and `k4` is `k2` with the left tree lit. Start the box at the lights. The fir loop's
+  first copies had boxes from 28 % of the height and lit the brick pillar above the tree by 18 to 27 levels; with the box
+  from 40 % the brick gains 0.2. Raising `--warm` to 60 removes brick pixels too, and on the right tree it also cut the
+  pulse 2.3 times; 45 kept it level with the left tree's.
