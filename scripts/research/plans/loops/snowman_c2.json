@@ -1,0 +1,130 @@
+{
+ "seq": "snowman",
+ "in": "benchmarks/runs/2026-12-24/snowman/in/snowman",
+ "title": "c2: the same pinned stills with no hold on an inner still; every still is passed slowly inside one continuous dissolve or RIFE chain",
+ "gag": "A terrace under snow grows a snowball, then a snowman, then an armed snowman in a vest; it thaws to a vest on the floor, the terrace is tidied, and the snow comes back.",
+ "timeline": [
+  {
+   "key": 0,
+   "hold": 5
+  },
+  {
+   "to": 2,
+   "through": [
+    1
+   ],
+   "n": 14,
+   "method": "dissolve",
+   "ease": "linear",
+   "weights": [
+    1.0,
+    1.0
+   ],
+   "soft": 0.8
+  },
+  {
+   "to": 4,
+   "through": [
+    3
+   ],
+   "n": 24,
+   "method": "rife",
+   "ease": "linear",
+   "weights": [
+    1.0,
+    1.0
+   ],
+   "soft": 0.3,
+   "knot_margin": 0.04
+  },
+  {
+   "to": 8,
+   "through": [
+    5,
+    6,
+    7
+   ],
+   "n": 45,
+   "method": "dissolve",
+   "ease": "linear",
+   "weights": [
+    8,
+    11,
+    13,
+    13
+   ],
+   "soft": 0.8
+  },
+  {
+   "to": 9,
+   "n": 10,
+   "method": "rife",
+   "ease": "linear"
+  },
+  {
+   "to": 12,
+   "through": [
+    10,
+    11
+   ],
+   "n": 40,
+   "method": "dissolve",
+   "ease": "linear",
+   "weights": [
+    11,
+    17,
+    12
+   ],
+   "soft": 0.8
+  },
+  {
+   "to": 16,
+   "through": [
+    13,
+    14,
+    15
+   ],
+   "n": 64,
+   "method": "rife",
+   "ease": "linear",
+   "weights": [
+    1.1,
+    1.0,
+    1.0,
+    0.9
+   ],
+   "soft": 0.75,
+   "knot_margin": 0.04
+  },
+  {
+   "to": 0,
+   "through": [
+    17
+   ],
+   "n": 30,
+   "method": "dissolve",
+   "ease": "linear",
+   "weights": [
+    16,
+    14
+   ],
+   "soft": 0.8
+  }
+ ],
+ "effects": [
+  {
+   "kind": "breath",
+   "z": 0.08,
+   "cx": 0.55,
+   "cy": 0.9
+  }
+ ],
+ "matte": {
+  "all": true,
+  "thr": 6,
+  "grow": 0.03,
+  "feather": 0.02
+ },
+ "crf": 14,
+ "gif_long": 540
+}
