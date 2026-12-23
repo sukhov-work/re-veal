@@ -332,3 +332,40 @@ chain_luma.py wrote after its light match), registered by `prep` at its defaults
   first copies had boxes from 28 % of the height and lit the brick pillar above the tree by 18 to 27 levels; with the box
   from 40 % the brick gains 0.2. Raising `--warm` to 60 removes brick pixels too, and on the right tree it also cut the
   pulse 2.3 times; 45 kept it level with the left tree's.
+
+## In place of prep, when the stills share no background: `loop_pin.py` (2026-12-24, the snowman loop)
+
+`loop_seq.py` did not change for this; the plan grammar is the same. `scripts/research/loop_pin.py` writes the prep
+folder (`k<i>.png`, `prep.json`) for a set of stills shot from many spots, where `prep`'s one background homography has
+nothing to fit. It pins every still on the floor contact point of the object the clip is about (the pivot).
+- `loop_pin.py develop SRC --out RUN --order "1,1-2,2,…"` writes the stills upright and in sequence order
+  (`RUN/raw/NN_<name>.jpg`, EXIF orientation applied, PNG converted), gridded proxies for a reader (`RUN/read/`) and
+  `RUN/develop.json` (size, camera, date, focal length).
+- A reader (an Opus subagent with a minute and tool-call budget, or a person) writes one JSON row per still, keyed
+  `00`, `01`, …, in fractions of the upright still's sides:
+  - `pivot`: the centre of the object's contact with the floor. Where the object is absent, the reader carries the spot
+    through floor landmarks (tile joints, a drain), never through a wall or the skyline.
+  - `body.left`, `body.right`: the object's widest extent, a yardstick among stills that show the same body.
+  - `table`: the four corners of a square parallel to the floor. `tiles`: `quad`, `nx`, `ny`, a block of floor tiles.
+    The same block read in several stills gives the floor plane's map between them.
+  - `level` or `vertical` (two points), and `people` (head boxes).
+- `loop_pin.py pin RUN --readings A.json,B.json --cfg CFG.json --out PREP [--canvas 1080x1620] [--pivot 0.55,0.90] [--fill]`:
+  - Scale. Each yardstick gives px per unit at the pivot: a tile block or the table through its plane's local scale,
+    a body's width, a head's height. One least-squares fit over the log lengths gives a scale per still and a size per
+    yardstick. cfg `groups` names the stills that show one same body.
+  - The similarity. The pivot goes to `--pivot`; the still's scale goes to the cfg's `scale` (canvas px per tile, one
+    number per still: the zoom curve, drawn by hand); the roll comes from the floor's vanishing line or a vertical.
+  - cfg `refine`, applied in order, replaces a still's similarity. `by: "tiles"` maps it onto another still through
+    the tile block both show. `by: "raw"` fits the two stills as shot (one standing spot). The default is a SIFT fit
+    between the two pinned canvases inside a `band` of rows (`[0.45, 1.0]` keeps it on the floor).
+  - cfg `snow_tone` levels the snow's mid tone over the listed stills; cfg `floor_tone` matches floor-mapped stills
+    to one of them by the median ratio per channel on the lower part of the canvas.
+  - `--fill` with cfg `donors`: canvas a still does not cover is taken from another still registered onto it, its tone
+    matched on the pixels both cover, joined by a pyramid blend. What no donor covers is the still's own edge, mirrored.
+  - It writes `k<i>.png`, `cover<i>.png` (white where the still's own pixels lie), `pin.json` (per still: the scale,
+    the fits, the uncovered share and what filled it) and `strip.jpg` (every pinned still with a cross at the pivot).
+- `loop_pin.py page RUN --seq NAME --notes NOTES.json` writes `RUN/index.html`: each candidate's clip, numbers and the
+  text of the notes, then the pinned stills.
+- The tracked inputs of the snowman set are `plans/pins/snowman.json` (the cfg) and `plans/pins/snowman_readings.json`.
+  With them and `--fill` at the defaults, `pin` reproduces the prep folder of the page: `k0`, `k4`, `k8`, `k13` and `k17`
+  matched by md5 on 2026-12-24.

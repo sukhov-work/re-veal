@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""Pin a sequence of stills on one object (2026-12-24, the snowman loop).
+
+`loop_seq.py prep` registers stills on their background by one homography. A set shot from many spots with two
+cameras over two weeks has no shared background to fit: the object the clip is about must stay put instead.
+This script writes a prep folder (`k<i>.png`, `prep.json`) that `loop_seq.py render` reads as is, from a table of
+readings (one row per still: the object's floor contact point, a scale, a roll).
+
+  loop_pin.py develop SRC --out RUN --order "1,1-2,2,..."   upright JPEGs `raw/NN_<name>.jpg`, gridded proxies
+                                                           `read/NN_<name>.jpg`, `develop.json` (size, camera, date)
+  loop_pin.py pin RUN --readings A.json,B.json --cfg CFG.json --out PREP [--canvas 1080x1620] [--pivot 0.55,0.90] [--fill]
+                                                           one similarity per still about the pivot (scale from the
+                                                           readings' yardsticks), then the cfg's steps: a floor-plane
+                                                           map between stills that show the same tiles, a feature
+                                                           polish, tone anchors, registered donors for uncovered
+                                                           canvas; `k<i>.png`, `cover<i>.png`, `pin.json`, `strip.jpg`
+  loop_pin.py page RUN --seq NAME --notes NOTES.json       `RUN/index.html`: the clips, the numbers, the pinned stills
+
+The sources are read in place and never written.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+READ_LONG = 2000                 # the gridded proxies' long edge
+
+
+def log(m):
+    print(m, file=sys.stderr, flush=True)
+
+
+def load_upright(p):
+    """BGR pixels with the EXIF orientation applied, and the EXIF facts a reader of the set needs."""
+    im = Image.open(p)
+    ex = im.getexif()
+    sub = ex.get_ifd(0x8769) if ex else {}
+    facts = {"camera": ex.get(272), "date": ex.get(306), "orientation": ex.get(274),
+             "focal_35": sub.get(0xA405), "focal": float(sub[0x920A]) if 0x920A in sub else None}
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    return cv2.cvtColor(np.array(im), cv2.COLOR_RGB2BGR), facts
+
+
+def grid(im, long=READ_LONG):
+    """A proxy with a labelled grid every tenth of each side (the labels are fractions of the side)."""
+    s = long / max(im.shape[:2])
+    g = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    h, w = g.shape[:2]
+    for i in range(1, 10):
+        x, y = int(round(w * i / 10)), int(round(h * i / 10))
+        cv2.line(g, (x, 0), (x, h - 1), (0, 255, 255), 1); cv2.line(g, (0, y), (w - 1, y), (0, 255, 255), 1)
+        for org, txt in (((x + 3, 22), f".{i}"), ((3, y - 5), f".{i}")):
+            cv2.putText(g, txt, org, 0, 0.7, (0, 0, 0), 4); cv2.putText(g, txt, org, 0, 0.7, (0, 255, 255), 2)
+    return g
+
+
+def cmd_develop(a):
+    src, out = Path(a.src), Path(a.out)
+    (out / "raw").mkdir(parents=True, exist_ok=True); (out / "read").mkdir(exist_ok=True)
+    files = {p.stem.lower(): p for p in src.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png")}
+    rows = []
+    for i, name in enumerate(a.order.split(",")):
+        p = files.get(name.strip().lower())
+        if p is None:
+            sys.exit(f"FAILED: no still named {name} in {src}")
+        im, facts = load_upright(p)
+        stem = f"{i:02d}_{name.strip()}"
+        cv2.imwrite(str(out / "raw" / f"{stem}.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 97])
+        cv2.imwrite(str(out / "read" / f"{stem}.jpg"), grid(im), [cv2.IMWRITE_JPEG_QUALITY, 88])
+        rows.append({"i": i, "name": name.strip(), "source": str(p), "size": [im.shape[1], im.shape[0]], **facts})
+        log(f"develop: {stem} {im.shape[1]}x{im.shape[0]} {facts}")
+    (out / "develop.json").write_text(json.dumps(rows, indent=1))
+
+
+# ---- pin: one similarity per still about the object's floor contact point ----
+
+YARD_W = {"tile": 1.0, "table": 1.0, "ball": 1.0, "head": 0.3}     # the weights of the yardsticks in the scale fit
+
+
+def plane_scale(quad_px, nx, ny, at_px):
+    """A quad that images an nx-by-ny block of unit squares on a plane: the px per unit at image point `at_px`
+    (the larger singular value of the plane-to-image map there: the scale across the view; the smaller one is
+    foreshortened by the camera's pitch)."""
+    src = np.float32([[0, 0], [nx, 0], [nx, ny], [0, ny]])
+    H = cv2.getPerspectiveTransform(src, np.float32(quad_px)).astype(np.float64)
+    q = np.linalg.inv(H) @ np.array([at_px[0], at_px[1], 1.0]); u, v = q[0] / q[2], q[1] / q[2]
+
+    def f(a, b):
+        r = H @ np.array([a, b, 1.0]); return r[:2] / r[2]
+    e = 1e-3
+    J = np.column_stack([(f(u + e, v) - f(u - e, v)) / (2 * e), (f(u, v + e) - f(u, v - e)) / (2 * e)])
+    sv = np.linalg.svd(J, compute_uv=False)
+    return float(sv[0]), float(sv[1])
+
+
+def horizon_roll(quad_px, nx, ny, w):
+    """The tilt (degrees, positive when it falls to the right) of the vanishing line of the plane a tile block lies in."""
+    H = cv2.getPerspectiveTransform(np.float32([[0, 0], [nx, 0], [nx, ny], [0, ny]]), np.float32(quad_px)).astype(np.float64)
+    la, lb, lc = np.linalg.inv(H).T @ np.array([0.0, 0.0, 1.0])
+    y_at = lambda x: -(la * x + lc) / lb                                              # noqa: E731
+    return float(np.degrees(np.arctan2(y_at(w) - y_at(0.0), w)))
+
+
+def yard_readings(rd, sizes, groups):
+    """(still, yardstick, px) rows from the readers' table. `groups`: name -> the stills that show one same body."""
+    rows = []
+    for i, (w, h) in enumerate(sizes):
+        r = rd.get(f"{i:02d}") or {}
+        px = lambda pt: (pt[0] * w, pt[1] * h)                                       # noqa: E731
+        piv = px(r["pivot"]) if r.get("pivot") else None
+        if not r.get("tiles") and r.get("floor_tile_fit"):         # a reader's computed tile (a camera model fitted to the joints)
+            r["tiles"] = {"quad": r["floor_tile_fit"], "nx": 1, "ny": 1, "fitted": True}
+        if r.get("tiles") and r["tiles"].get("quad"):
+            q = [px(c) for c in r["tiles"]["quad"]]
+            s1, _ = plane_scale(q, r["tiles"].get("nx", 1), r["tiles"].get("ny", 1), np.mean(q, axis=0))
+            rows.append((i, "tile", s1))
+        if r.get("table") and piv:
+            q = [px(c) for c in r["table"]]
+            s_p, _ = plane_scale(q, 1, 1, piv); s_c, _ = plane_scale(q, 1, 1, np.mean(q, axis=0))
+            rows.append((i, "table", s_p if 0.4 < s_p / s_c < 2.5 else s_c))        # an unstable extrapolation falls back to the table's own centre
+        b = r.get("body")
+        if b and b.get("left") is not None and b.get("right") is not None:
+            for g, members in groups.items():
+                if i in members:
+                    rows.append((i, f"ball:{g}", abs(b["right"] - b["left"]) * w))
+        if r.get("people"):
+            rows.append((i, "head", float(np.mean([abs(bx[3] - bx[1]) * h for bx in r["people"]]))))
+    return rows
+
+
+def fit_scales(rows, n, gauge="tile"):
+    """log px(i, y) = log s_i + log m_y by weighted least squares, m_gauge = 1. Stills with no reading and
+    yardsticks the gauge does not reach are returned as None (the caller interpolates along the sequence)."""
+    yards = sorted({y for _, y, _ in rows})
+    col = {y: n + k for k, y in enumerate(yards)}
+    A, b = [], []
+    for i, y, v in rows:
+        w = YARD_W[y.split(":")[0]]; a = np.zeros(n + len(yards)); a[i] = w; a[col[y]] = w
+        A.append(a); b.append(w * np.log(v))
+    a = np.zeros(n + len(yards)); a[col[gauge]] = 1e3; A.append(a); b.append(0.0)
+    A = np.array(A); b = np.array(b)
+    reach, grew = {gauge}, True                        # what the gauge reaches through shared stills
+    while grew:
+        grew = False
+        for i in range(n):
+            ys = {y for j, y, _ in rows if j == i}
+            if ys & reach and not ys <= reach:
+                reach |= ys; grew = True
+    x = np.linalg.lstsq(A, b, rcond=None)[0]
+    s = [float(np.exp(x[i])) if any(j == i and y in reach for j, y, _ in rows) else None for i in range(n)]
+    m = {y: (float(np.exp(x[col[y]])) if y in reach else None) for y in yards}
+    res = [(i, y, round(float(np.log(v) - x[i] - x[col[y]]), 3)) for i, y, v in rows if y in reach]
+    return s, m, res
+
+
+def fill_gaps(s, rows, m):
+    """Scales the fit left open: first from a yardstick shared with a solved still (a same-body group), then by
+    interpolating log-scale along the loop."""
+    s = list(s); n = len(s)
+    for _ in range(4):
+        for y in sorted({y for _, y, _ in rows}):
+            have = [(i, v) for i, yy, v in rows if yy == y]
+            known = [np.log(v) - np.log(s[i]) for i, v in have if s[i] is not None]
+            if known:
+                my = float(np.mean(known))
+                for i, v in have:
+                    if s[i] is None:
+                        s[i] = float(np.exp(np.log(v) - my))
+    idx = [i for i in range(n) if s[i] is not None]
+    for i in range(n):
+        if s[i] is None:
+            lo = max([j for j in idx if j < i] or [idx[-1] - n]); hi = min([j for j in idx if j > i] or [idx[0] + n])
+            t = (i - lo) / (hi - lo)
+            s[i] = float(np.exp((1 - t) * np.log(s[lo % n]) + t * np.log(s[hi % n])))
+    return s
+
+
+def white_gains(im, strength, white, clip=(0.6, 2.4)):
+    """Per-channel gains that bring the brightest twentieth of the still (snow or overcast sky) to `white`, its
+    colour pulled toward neutral by `strength`."""
+    sm = cv2.resize(im, None, fx=400 / max(im.shape[:2]), fy=400 / max(im.shape[:2]), interpolation=cv2.INTER_AREA).astype(np.float32)
+    y = sm @ np.float32([0.114, 0.587, 0.299])
+    top = sm[y >= np.percentile(y, 95)]
+    mc = top.mean(axis=0); my = float(mc @ np.float32([0.114, 0.587, 0.299]))
+    g = (white / my) * (my / mc) ** strength
+    return np.clip(g, *clip)
+
+
+def pin_matrix(piv, k, roll_deg, P):
+    """The 3x3 map of a still onto the canvas: pivot `piv` (px) to canvas point P at magnification k, rolled about the pivot."""
+    M = cv2.getRotationMatrix2D(piv, roll_deg, k)
+    M[0, 2] += P[0] - piv[0]; M[1, 2] += P[1] - piv[1]
+    return np.vstack([M, [0, 0, 1]])
+
+
+def warp_raw(im, M3, W, H):
+    """The still through M3 onto the canvas (an area-filtered reduction first, then a near-unit cubic warp) and its coverage."""
+    s = float(np.sqrt(abs(np.linalg.det(M3[:2, :2]))))
+    if s < 0.9:
+        im = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA); M3 = M3 @ np.diag([1 / s, 1 / s, 1.0])
+    out = cv2.warpPerspective(im, M3, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    refl = cv2.warpPerspective(im, M3, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+    cov = cv2.warpPerspective(np.full(im.shape[:2], 255, np.uint8), M3, (W, H), flags=cv2.INTER_NEAREST, borderValue=0)
+    return out, cv2.erode(cov, np.ones((5, 5), np.uint8)), refl
+
+
+def similarity_onto(can_i, can_j, box, min_inliers=30):
+    """The similarity (shift, scale, turn) that carries pinned canvas i onto pinned canvas j, fitted on SIFT matches
+    inside `box` (canvas fractions x0, y0, x1, y1) of both: the object itself, where a plane's map has no meaning."""
+    H, W = can_i.shape[:2]
+    m = np.zeros((H, W), np.uint8); m[int(box[1] * H):int(box[3] * H), int(box[0] * W):int(box[2] * W)] = 255
+    sift = cv2.SIFT_create(8000)
+    ki, di = sift.detectAndCompute(cv2.cvtColor(can_i, cv2.COLOR_BGR2GRAY), m)
+    kj, dj = sift.detectAndCompute(cv2.cvtColor(can_j, cv2.COLOR_BGR2GRAY), m)
+    good = [a for a, b in cv2.BFMatcher().knnMatch(di, dj, k=2) if a.distance < 0.75 * b.distance]
+    info = {"method": "sift + similarity (ransac 3 px) inside a box", "matches": len(good), "inliers": 0}
+    if len(good) < min_inliers:
+        return None, info
+    A, inl = cv2.estimateAffinePartial2D(np.float32([ki[g.queryIdx].pt for g in good]), np.float32([kj[g.trainIdx].pt for g in good]),
+                                         method=cv2.RANSAC, ransacReprojThreshold=3.0, maxIters=5000, confidence=0.999)
+    info["inliers"] = int(inl.sum()) if inl is not None else 0
+    if A is None or info["inliers"] < min_inliers:
+        return None, info
+    info["scale"] = round(float(np.hypot(A[0, 0], A[1, 0])), 4); info["turn_deg"] = round(float(np.degrees(np.arctan2(A[1, 0], A[0, 0]))), 2)
+    return np.vstack([A, [0, 0, 1]]), info
+
+
+def refine_onto(can_i, can_j, band_i, band_j, min_inliers=None):
+    """The homography that carries pinned canvas i onto pinned canvas j, fitted on the keypoints inside each canvas's
+    band [y0, y1] (fractions: the floor, so the fit is the floor plane's and the far field's parallax stays out)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent)); sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    import loop_seq as L
+    if min_inliers:                                    # this process only: loop_seq.py's own bar (40) is for a whole registration
+        L.MIN_INLIERS = int(min_inliers)
+    H, W = can_i.shape[:2]
+    mk = lambda b: cv2.rectangle(np.zeros((H, W), np.uint8), (0, int(b[0] * H)), (W - 1, int(b[1] * H)), 255, -1)    # noqa: E731
+    Hm, info = L.register_sift(can_j, can_i, mask_ref=mk(band_j), mask=mk(band_i))
+    info.pop("_pts_ref", None)
+    return Hm, info
+
+
+def pyr_blend(a, b, m, levels=6):
+    """A Laplacian-pyramid blend of a (where m is 1) and b (where m is 0): low frequencies cross the edge over a
+    wide band and detail over a narrow one, so a tone step between two photos does not draw a line."""
+    a, b, m = a.astype(np.float32), b.astype(np.float32), m.astype(np.float32)
+    ga, gb, gm = [a], [b], [m]
+    for _ in range(levels):
+        ga.append(cv2.pyrDown(ga[-1])); gb.append(cv2.pyrDown(gb[-1])); gm.append(cv2.pyrDown(gm[-1]))
+    out = gm[-1][..., None] * ga[-1] + (1 - gm[-1][..., None]) * gb[-1]
+    for l in range(levels - 1, -1, -1):
+        sz = (ga[l].shape[1], ga[l].shape[0])
+        la = ga[l] - cv2.pyrUp(ga[l + 1], dstsize=sz); lb = gb[l] - cv2.pyrUp(gb[l + 1], dstsize=sz)
+        out = cv2.pyrUp(out, dstsize=sz) + gm[l][..., None] * la + (1 - gm[l][..., None]) * lb
+    return np.clip(out, 0, 255)
+
+
+def fill_holes(cans, donors_of, feather):
+    """Canvas a still does not cover, taken from donors registered onto it (`donors_of[i]`: canvases with their coverage,
+    each brought to the recipient's tone by the median ratio per channel on the pixels both cover), then from the still's
+    own edge, mirrored; joined by a pyramid blend whose edge lies inside the covered area. Returns the filled canvases
+    and the share each source filled."""
+    out, used = {}, {}
+    f = max(3, int(round(feather)))
+    for i, (can, cov, refl) in cans.items():
+        if (cov == 0).mean() < 1e-4:
+            out[i] = can; used[i] = {}; continue
+        inner = cv2.erode(cov, np.ones((6 * f + 1, 6 * f + 1), np.uint8))                           # a donor reaches 3 f inside the still's edge,
+        mid = cv2.erode(cov, np.ones((4 * f + 1, 4 * f + 1), np.uint8))                             # and the blend's edge lies 2 f inside: both photos are real under it
+        fill = refl.astype(np.float32)                                                           # the fallback: the still's own edge, mirrored
+        have = np.zeros(can.shape[:2], bool); used[i] = {}
+        for label, cj, vj in donors_of.get(i, []):
+            take = (vj > 0) & ~have & (inner == 0)
+            if take.sum() < 50:
+                continue
+            both = (cov > 0) & (vj > 0)
+            a_, b_ = can[both].astype(np.float32)[::5], cj[both].astype(np.float32)[::5]
+            ok = (a_.min(1) > 30) & (a_.max(1) < 240) & (b_.min(1) > 30) & (b_.max(1) < 240)
+            gain = np.clip(np.median((a_[ok] + 1) / (b_[ok] + 1), axis=0), 0.6, 1.6) if ok.sum() > 500 else 1.0
+            px = cj[take].astype(np.float32) * gain
+            fill[take] = np.where(px > 225, 225 + (px - 225) * 0.35, px).clip(0, 255); have |= take      # a knee: a matched sky does not burn out
+            used[i][label] = round(float(take.mean()), 4)
+        used[i]["own edge, mirrored"] = round(float(((inner == 0) & ~have & (cov == 0)).mean()), 4)
+        out[i] = pyr_blend(can, fill, cv2.GaussianBlur(mid.astype(np.float32) / 255, (0, 0), f / 2)).round().astype(np.uint8)
+    return out, used
+
+
+def cover_k(size, piv, P, W, H):
+    """The smallest magnification at which the still covers the whole canvas with its pivot at P."""
+    w, h = size
+    return max(P[0] / max(piv[0], 1e-6), (W - P[0]) / max(w - piv[0], 1e-6), P[1] / max(piv[1], 1e-6), (H - P[1]) / max(h - piv[1], 1e-6))
+
+
+def cmd_pin(a):
+    run, out = Path(a.run), Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    dev = json.loads((run / "develop.json").read_text()); n = len(dev)
+    rd = {}
+    for p in a.readings.split(","):
+        rd.update(json.loads(Path(p).read_text()))
+    cfg = json.loads(Path(a.cfg).read_text()) if a.cfg else {}
+    for key, over in cfg.get("override", {}).items():          # hand corrections on top of the readers' table
+        rd.setdefault(key, {}).update(over)
+    sizes = [tuple(d["size"]) for d in dev]
+    groups = {g: [int(x) for x in v] for g, v in cfg.get("groups", {}).items()}
+    rows = yard_readings(rd, sizes, groups)
+    s_fit, m, res = fit_scales(rows, n, cfg.get("gauge", "tile"))
+    sig = fill_gaps(s_fit, rows, m)                            # px of the still per unit at the pivot
+    W, H = (int(x) for x in a.canvas.split("x")); P = (float(a.pivot.split(",")[0]) * W, float(a.pivot.split(",")[1]) * H)
+    piv = [(rd[f"{i:02d}"]["pivot"][0] * sizes[i][0], rd[f"{i:02d}"]["pivot"][1] * sizes[i][1]) for i in range(n)]
+    kc = [cover_k(sizes[i], piv[i], P, W, H) for i in range(n)]
+    C = [sig[i] * kc[i] for i in range(n)]                     # the canvas px per unit at which still i covers the canvas
+    if cfg.get("scale"):                                       # canvas px per unit, per still (the zoom curve, chosen by hand)
+        S = [float(x) for x in cfg["scale"]]
+    else:                                                      # a first curve: the cover scales, smoothed around the loop
+        lc = np.log(np.clip(C, np.median(C) / 1.6, np.median(C) * 1.6)); ker = np.float64([1, 2, 3, 2, 1]); ker /= ker.sum()
+        S = list(np.exp(np.convolve(np.concatenate([lc[-2:], lc, lc[:2]]), ker, mode="valid")))
+    rolls = []
+    for i in range(n):
+        r = rd[f"{i:02d}"]; w, h = sizes[i]; ang = 0.0
+        if r.get("tiles") and (r["tiles"].get("fitted") or r["tiles"].get("nx", 1) > 1):      # a grid-fitted block: the floor's own horizon
+            ang = horizon_roll([(c[0] * w, c[1] * h) for c in r["tiles"]["quad"]], r["tiles"].get("nx", 1), r["tiles"].get("ny", 1), w)
+        elif r.get("level"):
+            (x0, y0), (x1, y1) = sorted(r["level"]); ang = np.degrees(np.arctan2((y1 - y0) * h, (x1 - x0) * w))
+        elif r.get("vertical"):
+            (x0, y0), (x1, y1) = sorted(r["vertical"], key=lambda q: q[1]); ang = -np.degrees(np.arctan2((x1 - x0) * w, (y1 - y0) * h))
+        ang = float(r.get("roll", ang))
+        rolls.append(ang if a.roll_min <= abs(ang) <= 8.0 else 0.0)
+    report, tiles, toned, M3s, cans = [], [], [], [], {}
+    for i in range(n):
+        im = cv2.imread(str(run / "raw" / f"{i:02d}_{dev[i]['name']}.jpg"))
+        g = white_gains(im, a.tone, a.white) if a.tone >= 0 else np.ones(3, np.float32)
+        toned.append((np.clip(im.astype(np.float32) * g, 0, 255).round().astype(np.uint8), g))
+        nd = cfg.get("nudge", {}).get(str(i), [0, 0])              # a hand correction of the reading, in canvas px
+        M3s.append(pin_matrix(piv[i], S[i] / sig[i], rolls[i], (P[0] + nd[0], P[1] + nd[1])))
+        cans[i] = warp_raw(toned[i][0], M3s[i], W, H)
+    fits = {}
+    qpx = lambda i: np.float32([[c[0] * sizes[i][0], c[1] * sizes[i][1]] for c in rd[f"{i:02d}"]["tiles"]["quad"]])    # noqa: E731
+    for rf in cfg.get("refine", []):                           # in order: a still fitted onto an already final neighbour
+        i, j = int(rf["still"]), int(rf["onto"])
+        if rf.get("by") == "tiles":                            # the two stills show one same block of tiles: the floor plane's map
+            Hm = M3s[j] @ cv2.getPerspectiveTransform(qpx(i), qpx(j)).astype(np.float64) @ np.linalg.inv(M3s[i])
+            info = {"method": "the same tile block in both stills"}
+        elif rf.get("by") == "body":                           # the object itself in both stills: a similarity on its own texture
+            Hm, info = similarity_onto(cans[i][0], cans[j][0], rf["box"], rf.get("min_inliers", 30))
+        elif rf.get("by") == "raw":                            # the two stills as shot (one standing spot): fitted before any warp
+            Hr, info = refine_onto(toned[i][0], toned[j][0], rf.get("band", [0.0, 1.0]), rf.get("band_onto", rf.get("band", [0.0, 1.0])), rf.get("min_inliers", 40))
+            Hm = None if Hr is None else M3s[j] @ Hr @ np.linalg.inv(M3s[i])
+        else:
+            Hm, info = refine_onto(cans[i][0], cans[j][0], rf.get("band", [0.3, 1.0]), rf.get("band_onto", rf.get("band", [0.3, 1.0])), rf.get("min_inliers", 40))
+        if Hm is None:
+            log(f"pin: refine {i} onto {j} FAILED {info}; the pinned similarity stays"); fits.setdefault(i, []).append({"onto": j, "failed": True, **info}); continue
+        q = Hm @ np.array([P[0], P[1], 1.0]); off = float(np.hypot(q[0] / q[2] - P[0], q[1] / q[2] - P[1]))
+        M3s[i] = Hm @ M3s[i]; cans[i] = warp_raw(toned[i][0], M3s[i], W, H)
+        fits.setdefault(i, []).append({"onto": j, "pivot_moved_px": round(off, 1), **info})
+        log(f"pin: refine {i} onto {j} ({info.get('method')}): {info.get('inliers')} inliers, residual {info.get('residual_px')} px, the pivot moved {off:.1f} px")
+    def retone(i, g2):
+        px = toned[i][0].astype(np.float32) * g2
+        px = np.where(px > 232, 232 + (px - 232) * 0.4, px)          # a knee: a raised sky or snow cap does not burn out
+        toned[i] = (np.clip(px, 0, 255).round().astype(np.uint8), toned[i][1] * g2)
+        cans[i] = warp_raw(toned[i][0], M3s[i], W, H)
+
+    st = cfg.get("snow_tone")
+    if st:                                                     # the snow's mid tone, levelled across the snowy stills
+        def anchor(i):
+            c = cans[i][0][cans[i][1] > 0].reshape(-1, 3).astype(np.float32)[::7]
+            y = c @ np.float32([0.114, 0.587, 0.299]); sat = (c.max(1) - c.min(1)) / np.maximum(c.max(1), 1.0)
+            lo, hi = np.percentile(y, [40, 90])
+            return np.median(c[(y >= lo) & (y <= hi) & (sat < 0.3)], axis=0)
+        med = {i: anchor(i) for i in st["stills"]}; target = np.median(np.array(list(med.values())), axis=0)
+        target = target.mean() + float(st.get("tint", 0.3)) * (target - target.mean())            # the shared target, pulled toward grey
+        for i in st["stills"]:
+            retone(i, np.clip((target / np.maximum(med[i], 1.0)) ** float(st.get("strength", 0.7)), 0.7, 1.6).astype(np.float32))
+        log(f"pin: snow tone target {np.round(target, 1)}; anchors " + " ".join(f"{i}:{np.round(med[i]).astype(int).tolist()}" for i in st["stills"]))
+    ft = cfg.get("floor_tone")
+    if ft:                                                     # the floor-mapped stills, matched to the reference still on the pixels they share:
+        y0 = int(float(ft.get("from_y", 0.6)) * H)             # the median ratio per channel over the lower part (a moved chair or the lump is a minority)
+        rc, rv = cans[int(ft["ref"])][:2]
+        for i in ft["stills"]:
+            ci, vi = cans[i][:2]
+            a_, b_ = rc[y0:].astype(np.float32), ci[y0:].astype(np.float32)
+            ok = (rv[y0:] > 0) & (vi[y0:] > 0) & (a_.min(2) > 50) & (a_.max(2) < 235) & (b_.min(2) > 30) & (b_.max(2) < 245)
+            g2 = np.clip(np.median((a_[ok] + 1) / (b_[ok] + 1), axis=0), 0.7, 1.5).astype(np.float32)
+            retone(i, g2); log(f"pin: floor tone {i}: gains {np.round(g2, 3)} on {int(ok.sum())} px")
+    lv = cfg.get("level")
+    if lv:                                                     # the mean luminance below the sky band, smoothed around the loop; only the listed stills move
+        y0 = int(0.12 * H)
+        ym = lambda i: float((cans[i][0][y0:].astype(np.float32) @ np.float32([0.114, 0.587, 0.299]))[cans[i][1][y0:] > 0].mean())    # noqa: E731
+        for _ in range(2):
+            Y = np.array([ym(i) for i in range(n)]); sg = float(lv.get("sigma", 2.5))
+            d = np.minimum(np.abs(np.arange(n)[:, None] - np.arange(n)[None]), n - np.abs(np.arange(n)[:, None] - np.arange(n)[None]))
+            wgt = np.exp(-0.5 * (d / sg) ** 2); target = (wgt * Y[None]).sum(1) / wgt.sum(1)
+            for i in lv["stills"]:
+                retone(i, np.float32([np.clip((target[i] / Y[i]) ** float(lv.get("strength", 1.0)), 0.7, 1.4)] * 3))
+        log("pin: level, mean luminance per still " + " ".join(f"{i}:{ym(i):.0f}" for i in range(n)))
+    donors_of = {}
+    for key, specs in cfg.get("donors", {}).items():           # registered donors for the canvas a still does not cover
+        i = int(key)
+        for sp in specs:
+            j = int(sp["from"])
+            if sp.get("fit") == "none":                        # the donor's canvas as pinned (a strip of floor under the same pivot and scale)
+                dv = cans[j][1].copy(); r0, r1 = sp.get("rows", [0.0, 1.0])       # `rows`: the canvas rows this donor may fill
+                dv[:int(r0 * H)] = 0; dv[int(r1 * H):] = 0
+                donors_of.setdefault(i, []).append((f"still {j} (as pinned)", cans[j][0], dv))
+                continue
+            Hm, info = refine_onto(cans[j][0], cans[i][0], sp.get("band_from", sp.get("band", [0.0, 1.0])), sp.get("band", [0.0, 1.0]), sp.get("min_inliers", 20))
+            if Hm is None:
+                log(f"pin: donor {j} for {i} FAILED {info}"); continue
+            dc, dv, _ = warp_raw(toned[j][0], Hm @ M3s[j], W, H)
+            donors_of.setdefault(i, []).append((f"still {j} ({info.get('inliers')} inliers)", dc, dv))
+            log(f"pin: donor {j} registered onto {i}: {info.get('inliers')} inliers, residual {info.get('residual_px')} px")
+    filled, donors = fill_holes(cans, donors_of, a.feather * W) if a.fill else ({i: c[0] for i, c in cans.items()}, {})
+    for i in range(n):
+        can, cov = filled[i], cans[i][1]; g = toned[i][1]; k = float(np.sqrt(abs(np.linalg.det(M3s[i][:2, :2]))))
+        cv2.imwrite(str(out / f"k{i}.png"), can); cv2.imwrite(str(out / f"cover{i}.png"), cov)
+        hole = float((cov == 0).mean())
+        report.append({"i": i, "name": dev[i]["name"], "pivot_px": [round(piv[i][0], 1), round(piv[i][1], 1)], "unit_px": round(sig[i], 1),
+                       "cover_k": round(kc[i], 3), "k": round(k, 3), "canvas_px_per_unit": round(S[i], 1), "cover_scale": round(C[i], 1),
+                       "roll_deg": round(rolls[i], 2), "hole_share": round(hole, 4), "gains_bgr": [round(float(x), 3) for x in g],
+                       "yards": {y: round(v, 1) for j, y, v in rows if j == i}, "refine": fits.get(i), "donors": donors.get(i), "M3": [[round(float(x), 6) for x in r] for r in M3s[i]]})
+        log(f"pin: {i:02d} {dev[i]['name']:>4} unit {sig[i]:7.1f} px  k {k:.3f} (cover {kc[i]:.3f})  S {S[i]:6.1f} (cover {C[i]:6.1f})  roll {rolls[i]:+.1f}  hole {hole:.3f}  gains {np.round(g, 2)}")
+        t = cv2.resize(can, (320, int(round(320 * H / W))), interpolation=cv2.INTER_AREA)
+        if not a.fill:
+            t[cv2.resize(cov, (t.shape[1], t.shape[0]), interpolation=cv2.INTER_NEAREST) == 0] //= 3
+        c = (int(P[0] * 320 / W), int(P[1] * 320 / W))
+        cv2.line(t, (0, c[1]), (319, c[1]), (0, 255, 255), 1); cv2.line(t, (c[0], 0), (c[0], t.shape[0] - 1), (0, 255, 255), 1)
+        cv2.putText(t, f"{i} [{dev[i]['name']}] k{k:.2f}", (6, 24), 0, 0.7, (0, 0, 0), 4); cv2.putText(t, f"{i} [{dev[i]['name']}] k{k:.2f}", (6, 24), 0, 0.7, (0, 255, 255), 2)
+        tiles.append(t)
+    per = (n + 1) // 2
+    while len(tiles) % per:
+        tiles.append(np.zeros_like(tiles[0]))
+    cv2.imwrite(str(out / "strip.jpg"), np.vstack([np.hstack(tiles[r:r + per]) for r in range(0, len(tiles), per)]), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    (out / "pin.json").write_text(json.dumps({"canvas": [W, H], "pivot": list(P), "yardsticks": m, "residuals_log": res, "stills": report}, indent=1))
+    (out / "prep.json").write_text(json.dumps({"seq": out.name, "canvas": [W, H], "method": "loop_pin.py pin (one similarity per still about the pivot)",
+                                               "frames": [{"source": d["source"], "k": r["k"], "roll_deg": r["roll_deg"]} for d, r in zip(dev, report)]}, indent=1))
+    log(f"pin: yardsticks {json.dumps({y: (round(v, 3) if v else None) for y, v in m.items()})}")
+    log(f"pin: residuals (log) {res}")
+
+def cmd_page(a):
+    """One page for the pinned sequence's renders: the pinned stills, each candidate's clip and numbers, what to look at."""
+    import html
+    run = Path(a.run); notes = json.loads(Path(a.notes).read_text()); e = html.escape
+    pin = json.loads((run / "in" / a.seq / "pin.json").read_text())
+    h = ["<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>",
+         f"<title>{e(notes['title'])}</title><style>:root{{--bg:#fafaf8;--fg:#1b1b1b;--mut:#666;--card:#fff;--line:#ddd}}",
+         "@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#aaa;--card:#1e1e1e;--line:#333}}",
+         "body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;margin:0 auto;padding:16px;max-width:1500px}",
+         ".c{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:18px 0}.m{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}",
+         "video,img.g{max-height:720px;max-width:100%}img.k{max-width:100%;height:auto}td,th{padding:2px 10px 2px 0;text-align:left;font-variant-numeric:tabular-nums;vertical-align:top}",
+         "p.mut{color:var(--mut)}code{font-size:13px}h2{margin:4px 0 6px}</style></head><body>",
+         f"<h1>{e(notes['title'])}</h1><p>{e(notes['intro'])}</p>"]
+    for v in notes["variants"]:
+        d = run / a.seq / v["name"]; m = json.loads((d / "measure.json").read_text()); rel = f"{a.seq}/{v['name']}"
+        h.append(f"<section class='c'><h2>{e(v['name'])}: {e(v['head'])}</h2>")
+        for label in ("What to look at", "What is generated or filled", "The skeptic"):
+            if v.get(label):
+                h.append(f"<p><b>{e(label)}.</b> {e(v[label])}</p>")
+        h.append(f"<div class='m'><video src='{rel}/loop.mp4' autoplay loop muted playsinline controls></video><img class='g' src='{rel}/loop.gif' alt='the loop as a gif'></div>")
+        h.append("<table><tr><th>frames</th><th>seconds</th><th>size</th><th>generated frames</th><th>step mean / max (at frame)</th><th>step into frame 0</th><th>gif</th><th>md5 of the mp4</th></tr>"
+                 f"<tr><td>{m['frames']}</td><td>{m['seconds']}</td><td>{m['canvas'][0]}×{m['canvas'][1]}</td><td>{m['generated_frames']} ({m['generated_share']:.0%})</td>"
+                 f"<td>{m['step_mean']} / {m['step_max']} ({m['step_max_at']})</td><td>{m['seam_step']}</td><td>{m['gif_bytes'] / 1e6:.1f} MB</td><td><code>{m['md5_mp4'][:8]}</code></td></tr></table>")
+        h.append(f"<p class='mut'><a href='{rel}/sheet.jpg'>contact sheet</a> (a red g marks a generated frame) · <a href='{rel}/measure.json'>measure.json</a> · <a href='{rel}/plan.json'>plan.json</a></p></section>")
+    h.append(f"<section class='c'><h2>The 18 stills as pinned</h2><p>{e(notes['stills'])}</p><img class='k' src='in/{a.seq}/strip.jpg' alt='the pinned stills'>")
+    h.append("<table><tr><th>still</th><th>file</th><th>px per floor tile on the canvas</th><th>magnification</th><th>roll, degrees</th><th>canvas the still does not cover</th><th>filled from</th></tr>")
+    for st in pin["stills"]:
+        don = "; ".join(f"{k} {v:.1%}" for k, v in (st.get("donors") or {}).items() if v > 0) or "–"
+        h.append(f"<tr><td>{st['i']}</td><td>{e(st['name'])}</td><td>{st['canvas_px_per_unit']}</td><td>{st['k']}</td><td>{st['roll_deg']}</td><td>{st['hole_share']:.1%}</td><td>{e(don)}</td></tr>")
+    h.append(f"</table></section><p class='mut'>{e(notes['footer'])}</p></body></html>")
+    out = run / "index.html"; out.write_text("\n".join(h))
+    import hashlib
+    print(json.dumps({"page": str(out), "md5": hashlib.md5(out.read_bytes()).hexdigest()}))
+
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    p = sp.add_parser("develop"); p.add_argument("src"); p.add_argument("--out", required=True)
+    p.add_argument("--order", required=True, help="the stills' names without extension, in sequence order")
+    p = sp.add_parser("pin"); p.add_argument("run"); p.add_argument("--out", required=True)
+    p.add_argument("--readings", required=True, help="the readers' JSON files, comma-separated (keys 00, 01, ...)")
+    p.add_argument("--cfg", help="JSON: groups (same-body stills), override (per-still corrections), scale (canvas px per unit per still)")
+    p.add_argument("--canvas", default="1080x1620"); p.add_argument("--pivot", default="0.55,0.90", help="the pivot's place on the canvas (fractions)")
+    p.add_argument("--tone", type=float, default=0.8, help="how far the brightest twentieth is pulled to neutral (0 to 1); below 0 leaves the tone as shot")
+    p.add_argument("--fill", action="store_true", help="fill uncovered canvas from the registered donors of the cfg, then from the still's own mirrored edge")
+    p.add_argument("--feather", type=float, default=0.02, help="the fill's blend edge, as a fraction of the canvas width")
+    p.add_argument("--white", type=float, default=236.0); p.add_argument("--roll-min", type=float, default=0.7)
+    p = sp.add_parser("page"); p.add_argument("run"); p.add_argument("--seq", required=True); p.add_argument("--notes", required=True)
+    a = ap.parse_args()
+    {"develop": cmd_develop, "pin": cmd_pin, "page": cmd_page}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()

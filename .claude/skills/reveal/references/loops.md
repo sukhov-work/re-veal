@@ -5,7 +5,8 @@ The sources: the duck loop of 2026-10-20/21 (two stills, a morph with hand ancho
 DECISIONS 2026-10-21 lines two to four), the box sequence of 2026-10-09 (seven stills of a repaint, one gradual
 clip; `benchmarks/2026-10-09-fabra-boxes.md`, `TRANSITIONS.md §12.24`, `mem:project/wip-2026-10-09-fabra-boxes`),
 and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, four rounds; `TRANSITIONS.md §13.24–13.26`,
-`benchmarks/2026-10-30-halloween.md`, `research/2026-10-30/`). The tool is `scripts/research/loop_seq.py`
+`benchmarks/2026-10-30-halloween.md`, `research/2026-10-30/`). Later rows carry their own date and sheet: the seasons, the angel, the fir and the snowman
+(`benchmarks/2026-12-24-snowman.md`: 18 stills pinned on one object by `scripts/research/loop_pin.py`). The tool is `scripts/research/loop_seq.py`
 (prep · render · page; the plan grammar in `scripts/research/plans/loops/SCHEMA.md`). Neither `reveal.py` nor
 `transitions.py` changes for this work (owner rule); the UI flow is backlog T68.
 
@@ -93,6 +94,7 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
 | A repaint of fixed objects (the boxes) | the `draw` of 2026-10-09: the objects pinned on their own features, one dissolve with a per-pixel order, no segment boundary | 3 s + a 3 s hold; 4:5 for Instagram | joined per-pair clips (visible stops) |
 | Three stills of one view across seasons (a landscape) | `sheets`: two diagonal sheets entering from opposite sides over the held base still, `motion: lateral`, `carry` 0, `overlap_alpha` 0.5, a contact shadow, `edge_depth` 120 from the depth model's map, buildings as Poisson plates with lead 4 / linger 14, a 75 % output crop on a 3600 px prep (`seasons_s6.json`) | `n` (135), `hold` (30), `edge_depth`, `shadow_px`, `lead`/`linger`; many narrow bands by `gen_seasons_bands.py` with depth `layer`s | content motion inside a sheet (`carry` above 0), a pattern of cells, the DIS morph (tears the sky), a reflect or wrap fill beyond the canvas |
 | Two portrait stills with a gag object (a lamp as a halo) | `angel_a2.json` (accepted 2026-11-04): the gag locked by `prep --lock-window` on three windows drawn on the still, whole-frame RIFE (`matte.all`) with `margin` 0.04 and the mouth on a `local` `snap` ease, holds 14 and 12 with 12 in-betweens each way, a 1.8 % `breath` about the object, a `parallax` sway of 1.4 % of W at depth distance 1 with the object's plane as the reference; `angel_a3.json` adds the `glow` at 15 % | `breath.z`, `parallax.amp` and `amp2`, `glow.gain`, the holds and `n`, the local box | a far-field or all-keypoint registration when the gag object moved between the shots (it changes shape or doubles); an ECC inside a ring; a depth-blended two-fit warp |
+| Many stills of one object from many spots over days, no shared background (the snowman, 2026-12-24) | `scripts/research/loop_pin.py` in place of `prep`: readers mark the object's floor contact and a yardstick per still (a block of floor tiles, a square table, the body's width); every still is pinned on the contact at one scale; the stills with bare floor are mapped on one same tile block and polished by a feature fit on the floor rows; two stills of one body from two distances are fitted on the body's own texture; the first and last stills are fitted to each other as shot. RIFE only between stills of one view, 4 to 6 frame dissolves elsewhere, the thaw as one RIFE chain with `soft` 0.75, a `breath` of 8 % (`snowman.json`, `plans/pins/snowman.json`) | the zoom curve (`scale`, canvas px per tile per still), `--pivot`, each dissolve's `n`, the chain's `n` and `soft` | `prep` (its fit locks on the skyline, rows 0.02 to 0.3 of the frame); RIFE across a change of view or over people (a smear for 6 frames); a dissolve above 8 frames where a prop moved (two chairs); an unregistered neighbour as a fill (a picture inside a picture); a fill whose donor ends at the blend edge (a hard line) |
 | Any loop | the gif at 25 fps (40 ms exact), the mp4 at crf 14, the seam a still or a declared cut | `gif_long` 540 | 30 fps gifs (33 ms is not storable; they run 10 % fast) |
 
 ## 5. What failed; reopen only with new evidence
@@ -154,6 +156,22 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
   brick, and a small fairy light adds about 2 levels at its radii. For a light that answers a gesture, write a lit copy of
   the still (`loop_develop.py lit`: a warm-colour mask, three radii) and join it by a `dissolve`; `loop_seq.py` stays
   unchanged (2026-12-13).
+- A snow body is not built where the first ball lay (the snowman set, 2026-12-24). The readers carried the pivot of the
+  empty stills from the first ball and from the last remains; with the first and last stills fitted to each other, the
+  two spots lay 701 px apart on a 1080 px canvas. Pin on the body where there is one, fit the two empty ends to each
+  other, and take the change of framing at a pair where snow hides the floor.
+- Furniture is not a landmark across days: the table stood 0.2 and 0.6 tile elsewhere in two stills. Carry a spot
+  through tile joints and a drain cover.
+- The `breath` stands still at the loop's start and at its middle (its speed follows sin 2πu). A hold within 5 frames
+  of either reads as a freeze: steps of 0.0 to 0.3 on 5 frames in the snowman's second render. Start the timeline with a
+  one-frame key and put a dissolve at frame N/2.
+- A fill's blend needs the donor under the whole blend edge. With the donor ending at the edge, the result steps by
+  half the difference between the two photos and draws a line (the L-shaped edge the first skeptic pass found).
+- Readers' contact points alone left a 45 px slide between a close view and a wide view of the same snowman. A
+  similarity fitted on the body's own texture (`refine` with `by: "body"`, 101 inliers) removed it.
+- A tone anchor read in a fixed box picks up furniture and shadows (gains of 0.7 to 2.2 on neighbours). The snowman set
+  uses the snow's mid tone (low-saturation pixels between the 40th and 90th percentile) and then levels the mean
+  luminance around the loop (116 to 120 on stills 0 to 11).
 
 ## 9. The record (every round)
 His grades verbatim in the sheet · the DECISIONS line with the order verbatim, the md5s and the tiers · the sheet's
