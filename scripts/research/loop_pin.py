@@ -515,15 +515,26 @@ def cmd_anchors(a):
     soft_bg = [json.loads(Path(f).read_text()) for f in (a.soft.split(",") if a.soft else [])]
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     plan = json.loads(Path(a.plan).read_text())
-    step = [st for st in plan["timeline"] if "through" in st][0]
-    knots = [int(plan["timeline"][0]["key"])] + [int(k) for k in step["through"]] + [int(step["to"])]
-    legs_on = set(cfg.get("legs", [])); out, rep = [], []
-    for i, j in zip(knots[:-1], knots[1:]):
+    legs_on = set(cfg.get("legs", [])); rep = []; chains = []; cur_still = None
+    for st in plan["timeline"]:                              # every chain step, from the still the timeline stands on
+        if "key" in st:
+            cur_still = int(st["key"]); continue
+        if "through" in st:
+            chains.append((st, [cur_still] + [int(k) for k in st["through"]] + [int(st["to"])]))
+        cur_still = int(st["to"])
+    outline = json.loads(Path(cfg["outline_file"]).read_text()) if cfg.get("outline_file") else {}
+    for step, knots in chains:
+      out = []
+      for i, j in zip(knots[:-1], knots[1:]):
         key = f"{i}_{j}"
         if key not in legs_on:
             out.append(None); continue
         A, B = body(i), body(j); rows, still = [], None
-        if A and B:
+        oa, ob = outline.get(str(i)), outline.get(str(j))
+        if oa and ob and key in cfg.get("outline_legs", []):   # a precise reading of the same body in both stills: every landmark both have, exactly
+            skip = set(cfg.get("outline_skip", [])) | {"hidden", "err", "chest"}
+            rows += [[*oa[k], *ob[k]] for k in oa if k in ob and k not in skip]
+        elif A and B:
             names = ["L", "R", "cL", "cR", "ball_top"] + (["top"] if (A["figure"] or A["top"][1] < A["ball_top"][1] - 5) and key not in cfg.get("no_top", []) else [])
             rows += [[*A[k], *B[k]] for k in names]
         elif B and not A:                                  # the body appears: it swells out of a small disc of floor at the pivot
@@ -544,7 +555,9 @@ def cmd_anchors(a):
         free_top = key in cfg.get("free_top", [])           # a body that grows to the frame's top: the top border is left free, so the wall above it slides out of the frame
         rows += ring_rows + [[x, y, x, y] for x, y in [[0, H / 2], [W - 1, H / 2], [0, H - 1], [W / 2, H - 1], [W - 1, H - 1]] + ([] if free_top else [[0, 0], [W / 2, 0], [W - 1, 0]])]
         base = folds(rows) if nb else (0.0, 1.0, 0.0)
-        cand = [q for q in bg.get(key, []) if float(q.get("sure", 1.0)) >= a.min_sure and key not in cfg.get("no_background", [])]
+        on_outline = bool(oa and ob and key in cfg.get("outline_legs", []))
+        own = tuple(cfg.get("outline_exclude", [])) if on_outline else ()     # the other readers' points on the body itself: left out where the outline reading rules
+        cand = [q for q in bg.get(key, []) if float(q.get("sure", 1.0)) >= a.min_sure and key not in cfg.get("no_background", []) and not q["what"].startswith(own or ("\0",))]
         groups = {}                                         # a mass's points join or stay out together (the text before the colon names the mass)
         for q in cand:
             groups.setdefault(q["what"].split(":")[0], []).append(q)
@@ -577,7 +590,8 @@ def cmd_anchors(a):
             for f_ in soft_bg:
                 grp = {}
                 for q in f_.get(key, []):
-                    grp.setdefault(q["what"].split(":")[0], []).append(q)
+                    if not q["what"].startswith(own or ("\0",)):
+                        grp.setdefault(q["what"].split(":")[0], []).append(q)
                 for name, qs in grp.items():                # a mass and its partner: the same thing a short way off moves there; anything else slides out and in
                     mv = float(np.hypot(*(np.mean([q["b"] for q in qs], axis=0) - np.mean([q["a"] for q in qs], axis=0))))     # how far the mass's centre is from its partner's
                     same = [x.strip() for x in name.split("->")]            # "yellow chair -> yellow chair": the same thing by its name on both sides
@@ -587,17 +601,42 @@ def cmd_anchors(a):
                         pa, pb = np.array([q["a"] for q in qs], float), np.array([q["b"] for q in qs], float)
                         ca, cb = pa.mean(0), pb.mean(0)
                         if not near_body(ca):
-                            oa = out_of_frame(ca, 0.5 * (pa.max(0) - pa.min(0)))
-                            soft_a += [[*q["a"], q["a"][0] + oa[0], q["a"][1] + oa[1]] for q in qs if 0 <= q["a"][0] < W and 0 <= q["a"][1] < H]
+                            va = out_of_frame(ca, 0.5 * (pa.max(0) - pa.min(0)))
+                            soft_a += [[*q["a"], q["a"][0] + va[0], q["a"][1] + va[1]] for q in qs if 0 <= q["a"][0] < W and 0 <= q["a"][1] < H]
                         if not near_body(cb):
-                            ob = out_of_frame(cb, 0.5 * (pb.max(0) - pb.min(0)))
-                            soft_b += [[*q["b"], q["b"][0] + ob[0], q["b"][1] + ob[1]] for q in qs if 0 <= q["b"][0] < W and 0 <= q["b"][1] < H]
-        if (soft or soft_a or soft_b) and A and B:          # a shield: points inside the body that keep its own move, so the drift of things around it stays out of it
+                            vb = out_of_frame(cb, 0.5 * (pb.max(0) - pb.min(0)))
+                            soft_b += [[*q["b"], q["b"][0] + vb[0], q["b"][1] + vb[1]] for q in qs if 0 <= q["b"][0] < W and 0 <= q["b"][1] < H]
+        if (soft or soft_a or soft_b) and on_outline:       # the shield of a precisely read body: a grid inside its silhouette that keeps the exact fit's own move
+            order = ["contact_l", "base_l", "neck1_l", "mid_l", "neck2_l", "head_l", "wreath_l", "wreath_top", "wreath_r", "head_r", "neck2_r", "mid_r", "neck1_r", "base_r", "contact_r"]
+            poly = np.float32([oa[k] for k in order if k in oa]).reshape(-1, 1, 2)
+            ex = np.float32(rows); xAB = T.mls_affine(ex[:, :2], ex[:, 2:], H, W)
+            x0, y0, x1, y1 = poly[:, 0, 0].min(), poly[:, 0, 1].min(), poly[:, 0, 0].max(), poly[:, 0, 1].max()
+            stepg = float(cfg.get("shield_step", 40))
+            segs = [(np.float32(o_[u]), np.float32(o_[v])) for o_ in (oa, ob) for u, v in cfg.get("shield_gaps", []) if u in o_ and v in o_]
+
+            def near_seg(pt):                                # a thing slung across the body (the gun) keeps a lane free of shield points, so it can move
+                for u, v in segs:
+                    w_ = v - u; tt = float(np.clip(np.dot(pt - u, w_) / max(float(np.dot(w_, w_)), 1e-6), 0, 1))
+                    if np.hypot(*(pt - (u + tt * w_))) < float(cfg.get("shield_gap_px", 70)):
+                        return True
+                return False
+            for gy in np.arange(y0, y1 + 1, stepg):
+                for gx in np.arange(x0, x1 + 1, stepg):
+                    if near_seg(np.float32([gx, gy])):
+                        continue
+                    if cv2.pointPolygonTest(poly, (float(gx), float(gy)), True) >= -12 and 0 <= gx < W and 0 <= gy < H:
+                        d = xAB[int(gy), int(gx)]
+                        soft.append([float(gx), float(gy), float(gx + d[0]), float(gy + d[1])])
+        elif (soft or soft_a or soft_b) and A and B:        # a shield: points inside the body that keep its own move, so the drift of things around it stays out of it
             def inside(S_):
                 top_y = min(S_["top"][1], S_["ball_top"][1]); cy = 0.5 * (top_y + S_["P"][1]); cx = 0.5 * (S_["L"][0] + S_["R"][0])
                 rx, ry = 0.5 * (S_["R"][0] - S_["L"][0]), 0.5 * (S_["P"][1] - top_y)
                 return [[cx + rx * rr * np.cos(th), cy + ry * rr * np.sin(th)] for rr in (0.0, 0.4, 0.75, 1.0, 1.12) for th in np.linspace(0, 2 * np.pi, 1 if rr == 0 else 12, endpoint=False)]
             soft += [[*u, *v] for u, v in zip(inside(A), inside(B))]
+        if on_outline:
+            soft += [[*oa[k], *ob[k]] for k in cfg.get("outline_soft", []) if k in oa and k in ob]      # landmarks that move far (a gun re-slung): followed on average, not exactly
+            for g in cfg.get("grow", {}).get(key, []):       # {"names": [...], "from": "chest"}: those landmarks of the second still start at one point of the first
+                soft_b += [[*ob[k], *oa[g["from"]]] for k in g["names"] if k in ob and g["from"] in oa]
         rnd = lambda L_: [[round(float(v), 1) for v in r_] for r_ in L_]      # noqa: E731
         entry = {"pairs": rows}
         if still:
@@ -636,9 +675,23 @@ def cmd_anchors(a):
                     "max_move_px": round(fin[2], 1), "det_min": round(fin[1], 2), "fold_share": round(fin[0], 4), "still": still, "free_top": free_top})
         log(f"anchors: {rep[-1]}")
         out.append(entry if len(entry) > 1 else rows)
-    step["leg_anchors"] = out
+      if any(e is not None for e in out):
+          step["leg_anchors"] = out
+      else:
+          step.pop("leg_anchors", None)
     Path(a.plan).write_text(json.dumps(plan, indent=1))
     (prep / "anchors.json").write_text(json.dumps({"legs": rep, "plan": a.plan}, indent=1))
+
+
+def cmd_zoom(a):
+    """A copy of a pinned still scaled about the pivot (`k<index>.png`): the far end of a hold that keeps moving."""
+    prep = Path(a.prep); pin = json.loads((prep / "pin.json").read_text()); W, H = pin["canvas"]; P = pin["pivot"]
+    im = cv2.imread(str(prep / f"k{a.still}.png"))
+    M = np.float32([[a.z, 0, P[0] * (1 - a.z)], [0, a.z, P[1] * (1 - a.z)]])
+    cv2.imwrite(str(prep / f"k{a.index}.png"), cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101))
+    rec = prep / "zoom.json"; d = json.loads(rec.read_text()) if rec.exists() else {}
+    d[str(a.index)] = {"from": a.still, "z": a.z, "about": P}; rec.write_text(json.dumps(d, indent=1))
+    log(f"zoom: k{a.index}.png = k{a.still}.png scaled {a.z} about {P}")
 
 
 
@@ -656,12 +709,14 @@ def main():
     p.add_argument("--feather", type=float, default=0.02, help="the fill's blend edge, as a fraction of the canvas width")
     p.add_argument("--white", type=float, default=236.0); p.add_argument("--roll-min", type=float, default=0.7)
     p = sp.add_parser("page"); p.add_argument("run"); p.add_argument("--seq", required=True); p.add_argument("--notes", required=True)
+    p = sp.add_parser("zoom"); p.add_argument("prep"); p.add_argument("--still", type=int, required=True); p.add_argument("--index", type=int, required=True)
+    p.add_argument("--z", type=float, required=True)
     p = sp.add_parser("anchors"); p.add_argument("run"); p.add_argument("--seq", required=True); p.add_argument("--plan", required=True)
     p.add_argument("--readings", required=True); p.add_argument("--cfg", required=True); p.add_argument("--bg", default="", help="anchor readers' JSON files, comma-separated")
     p.add_argument("--min-sure", type=float, default=0.6)
     p.add_argument("--soft", default="", help="pairing readers' JSON files: forced pairs of unlike masses, followed on average")
     a = ap.parse_args()
-    {"develop": cmd_develop, "pin": cmd_pin, "page": cmd_page, "anchors": cmd_anchors}[a.cmd](a)
+    {"develop": cmd_develop, "pin": cmd_pin, "page": cmd_page, "anchors": cmd_anchors, "zoom": cmd_zoom}[a.cmd](a)
 
 
 if __name__ == "__main__":

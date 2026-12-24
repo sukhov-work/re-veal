@@ -416,3 +416,21 @@ Three keys, all off unless a plan names them. A plan without them renders as bef
     A body that vanishes sinks into a disc of cfg `seed_px` at the pivot. cfg `two_sided` warps both stills on a leg
     where a body appears; cfg `top_xy` gives a hand-read top for a body that leans.
   - `PREP/anchors.json` reports per leg the counts, the largest move and the fold share.
+- Several chains (2026-12-24, round 3). `anchors` fills every `through` step of the plan, each from the still the
+  timeline stands on, so a chain can be split by a hold. A leg outside cfg `legs` gets `null`.
+- A hold that keeps moving. `loop_pin.py zoom PREP --still 11 --index 18 --z 1.018` writes `k18.png`, still 11 scaled
+  about the pivot (`PREP/zoom.json` records it). The plan then holds with a small chain,
+  `{"to": 11, "through": [18], "n": 24, "method": "rife", "ease": "linear", "soft": 0.5}`: a slow push-in and return,
+  no anchors. In `snowman_c4.json` its steps run from 1.0 to 5.9; a `key` hold of the same length would read 0.
+- A precise outline (cfg `outline_file`, `outline_legs`). Where a reader marked the same landmarks of one body in both
+  stills of a leg (contact, widest rows, necks, head, eyes, mouth, hat, vest), those pairs are the leg's exact body
+  anchors in place of the coarse six.
+  - cfg `outline_skip` leaves landmarks out of the exact fit, and cfg `outline_soft` follows them on average instead
+    (the gun, which is re-slung between the two stills and moves up to 264 px).
+  - cfg `outline_exclude`: the other readers' points on the same body, by the start of `what`, are left out on such a
+    leg. Two readings of one eye differ by a few px and would pull against each other.
+  - cfg `grow`: landmarks the second still adds (`{"names": [...], "from": "chest"}`) start at one point of the first.
+  - The shield on such a leg is a grid (cfg `shield_step`, 40 px) inside the outline's silhouette, each point carrying
+    the exact fit's own move. The coarse ellipse shield pulled the head's landmarks 25 to 111 px apart at mid-leg on
+    these legs; with the grid they land 0 to 3 px apart on 9→10 and 2 to 18 px on 10→11 (the gun stays 162 to 203 px).
+

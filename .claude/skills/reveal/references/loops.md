@@ -81,6 +81,10 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
   ("ugly lame regular cross-dissolves / hard cuts"; "contionious smooth surreal transformation with every part of one
   frame flowing to next"). The loop's closing is a leg like the others. A chain with no held frame has the right pace
   ("as fluent as i wanted").
+- In a long transformation the finished subject gets a glimpse: a hold of about 1 s on that one still, moving, before the
+  next phase, with the rest a little faster to keep the length ("adding hold ( in dynamic way) on frame 10.jpg ( final
+  snowman ) for around 1 sec before melting out"; the loop at 9 s; 2026-12-24). A candidate he calls "almost perfect"
+  is changed only where he says ("do not change anything excpet").
 - A portrait pair with a gag object (2026-11-04, the angel loop): a breath about the object with a depth sway around its plane
   (a2) and the same with the object's light blooming in step (a3) are "fine" (his word; the effort closed). The lock on the gag
   object (`--lock-window`), whole-frame RIFE with a 4 % margin and the mouth on its own `snap` ease are the registered base.
@@ -189,6 +193,12 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
   drifts toward its partner and nothing folds.
 - A feature fit "on the body" inside a wide box locks on the background. Snow has no matchable texture across views (16
   matches inside a tight box): place the body by its outline and check with an edge overlay of the two stills.
+- A shield or any soft row can pull exact anchors apart. On the snowman's dressing legs the exact fit alone brought the
+  two stills' head landmarks together (0 px apart at mid-leg); with a shield built from the coarse outline they landed
+  25 to 111 px apart, which is the doubled head three skeptic passes named. Print, per leg, how far apart each landmark
+  of the two stills lands at t 0.5, with and without the soft rows, before rendering.
+- A loop variable that reuses a name (`oa` for a slide vector and for the outline's table) silently emptied the
+  outline's soft and grow rows for two renders: the builder's report must show the count of every kind of row.
 
 ## 9. The record (every round)
 His grades verbatim in the sheet · the DECISIONS line with the order verbatim, the md5s and the tiers · the sheet's

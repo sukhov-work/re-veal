@@ -317,6 +317,53 @@
   "soft_fold_cap": 0.015,
   "soft_sigma": 110,
   "slide_clear": 0.7,
-  "slide_fold_cap": 0.08
+  "slide_fold_cap": 0.08,
+  "outline_file": "scripts/research/plans/pins/snowman_outline.json",
+  "outline_legs": [
+   "9_10",
+   "10_11"
+  ],
+  "outline_exclude": [
+   "left eye",
+   "right eye",
+   "mouth",
+   "nose tip",
+   "nozzle",
+   "head's top",
+   "wreath hat",
+   "vest",
+   "gun",
+   "side of the head",
+   "body ->"
+  ],
+  "grow": {
+   "9_10": [
+    {
+     "names": [
+      "vest_sl",
+      "vest_sr",
+      "vest_bl",
+      "vest_br",
+      "vest_v"
+     ],
+     "from": "chest"
+    }
+   ]
+  },
+  "outline_skip": [
+   "gun_muzzle",
+   "gun_stock",
+   "gun_body_l",
+   "gun_body_r"
+  ],
+  "outline_soft": [
+   "gun_muzzle",
+   "gun_stock",
+   "gun_body_l",
+   "gun_body_r"
+  ],
+  "shield_gaps": [],
+  "shield_gap_px": 70,
+  "shield_step": 24
  }
 }
