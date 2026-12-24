@@ -1,7 +1,7 @@
 {
  "seq": "snowman",
  "in": "benchmarks/runs/2026-12-24/snowman/in/snowman",
- "title": "c4: c3 at 9 s with a hold of about 1 s on 10.JPG that keeps moving, a thaw that accelerates out of it, and precise anchors on the legs 8.JPG, 9.png, 10.JPG",
+ "title": "c4: c3 at 9 s with a hold of about 1 s on 10.JPG that keeps moving, a first thaw leg that eases in and out of it, and precise anchors on the legs 8.JPG, 9.png, 10.JPG",
  "gag": "A terrace under snow grows a snowball, then a snowman, then an armed snowman in a vest; it thaws to a vest on the floor, the terrace is tidied, and the snow comes back.",
  "effects": [
   {
@@ -16823,13 +16823,13 @@
   {
    "to": 12,
    "through": [],
-   "n": 12,
+   "n": 13,
    "method": "rife",
-   "ease": "accel",
+   "ease": "linear",
    "weights": [
     1.0
    ],
-   "soft": 0.0,
+   "soft": 0.75,
    "knot_margin": 0.0,
    "rife_scales": [
     0.5
@@ -17561,7 +17561,7 @@
     16,
     17
    ],
-   "n": 78,
+   "n": 77,
    "method": "rife",
    "ease": "linear",
    "weights": [
