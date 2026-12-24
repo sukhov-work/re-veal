@@ -76,6 +76,11 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
   edges keep a slant and move laterally ("lateral should be movement itself"); the depth cue bends the EDGE by the depth map
   (`edge_depth`), never the pixels; buildings take the coming season early and keep it late by Poisson plates ("very subtly");
   a pattern of cells (bands, a lattice, chevrons) is "simple 2d … junky". s6 of that day ("perfect") is the reference plan.
+- A long sequence of one subject is one continuous surreal transformation (2026-12-24, the snowman loop). Every leg is a
+  morph in which each part of one still flows into the next; a cross-dissolve or a quick soft cut on any leg is refused
+  ("ugly lame regular cross-dissolves / hard cuts"; "contionious smooth surreal transformation with every part of one
+  frame flowing to next"). The loop's closing is a leg like the others. A chain with no held frame has the right pace
+  ("as fluent as i wanted").
 - A portrait pair with a gag object (2026-11-04, the angel loop): a breath about the object with a depth sway around its plane
   (a2) and the same with the object's light blooming in step (a3) are "fine" (his word; the effort closed). The lock on the gag
   object (`--lock-window`), whole-frame RIFE with a 4 % margin and the mouth on its own `snap` ease are the registered base.
@@ -94,7 +99,7 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
 | A repaint of fixed objects (the boxes) | the `draw` of 2026-10-09: the objects pinned on their own features, one dissolve with a per-pixel order, no segment boundary | 3 s + a 3 s hold; 4:5 for Instagram | joined per-pair clips (visible stops) |
 | Three stills of one view across seasons (a landscape) | `sheets`: two diagonal sheets entering from opposite sides over the held base still, `motion: lateral`, `carry` 0, `overlap_alpha` 0.5, a contact shadow, `edge_depth` 120 from the depth model's map, buildings as Poisson plates with lead 4 / linger 14, a 75 % output crop on a 3600 px prep (`seasons_s6.json`) | `n` (135), `hold` (30), `edge_depth`, `shadow_px`, `lead`/`linger`; many narrow bands by `gen_seasons_bands.py` with depth `layer`s | content motion inside a sheet (`carry` above 0), a pattern of cells, the DIS morph (tears the sky), a reflect or wrap fill beyond the canvas |
 | Two portrait stills with a gag object (a lamp as a halo) | `angel_a2.json` (accepted 2026-11-04): the gag locked by `prep --lock-window` on three windows drawn on the still, whole-frame RIFE (`matte.all`) with `margin` 0.04 and the mouth on a `local` `snap` ease, holds 14 and 12 with 12 in-betweens each way, a 1.8 % `breath` about the object, a `parallax` sway of 1.4 % of W at depth distance 1 with the object's plane as the reference; `angel_a3.json` adds the `glow` at 15 % | `breath.z`, `parallax.amp` and `amp2`, `glow.gain`, the holds and `n`, the local box | a far-field or all-keypoint registration when the gag object moved between the shots (it changes shape or doubles); an ECC inside a ring; a depth-blended two-fit warp |
-| Many stills of one object from many spots over days, no shared background (the snowman, 2026-12-24; UNGRADED: two candidates on the page, holds with soft cuts in `snowman.json` against no inner hold in `snowman_c2.json`) | `scripts/research/loop_pin.py` in place of `prep`: readers mark the object's floor contact and a yardstick per still (a block of floor tiles, a square table, the body's width); every still is pinned on the contact at one scale; the stills with bare floor are mapped on one same tile block and polished by a feature fit on the floor rows; two stills of one body from two distances are fitted on the body's own texture; the first and last stills are fitted to each other as shot. RIFE only between stills of one view, 4 to 6 frame dissolves elsewhere, the thaw as one RIFE chain with `soft` 0.75, a `breath` of 8 % (`snowman.json`, `plans/pins/snowman.json`) | the zoom curve (`scale`, canvas px per tile per still), `--pivot`, each dissolve's `n`, the chain's `n` and `soft` | `prep` (its fit locks on the skyline, rows 0.02 to 0.3 of the frame); RIFE across a change of view or over people (a smear for 6 frames); a dissolve above 8 frames where a prop moved (two chairs); an unregistered neighbour as a fill (a picture inside a picture); a fill whose donor ends at the blend edge (a hard line) |
+| Many stills of one object from many spots over days, no shared background (the snowman, 2026-12-24; round 1 refused for its dissolves, round 2 UNGRADED) | `scripts/research/loop_pin.py` in place of `prep`: readers mark the object's floor contact and a yardstick per still; every still is pinned on the contact at one scale; stills with bare floor are mapped on one same tile block; the first and last stills are fitted to each other as shot. Then ONE RIFE chain over every leg with no held frame (`snowman_c3.json`): on each leg where the picture changes much, `leg_anchors` warp both stills toward each other first. The anchors are the body's outline from the readers' table, same-object points of furniture and walls, and forced pairs that give every mass a partner (also an unlike one), followed on average (`soft`). The thaw's body anchors sit in a ring of held points, so the body sinks and the floor stays. | the zoom curve (`scale`), `--pivot`, the chain's `n`, `weights` and `soft` (0.45), `rife_scales` (0.5 on anchored legs), the anchor builder's fold caps and `soft_sigma` | `prep` (its fit locks on the skyline); a dissolve on any leg (refused: "garbage in terms of transitions"); transitions.py's morph on stills of different views (it falls back to its pan-and-zoom, a double exposure); RIFE alone where two stills differ much (scale 1 smears, scale 0.25 overlays two outlines); every forced pair as an exact anchor (9 to 20 % of the picture folds); an unregistered neighbour as a fill |
 | Any loop | the gif at 25 fps (40 ms exact), the mp4 at crf 14, the seam a still or a declared cut | `gif_long` 540 | 30 fps gifs (33 ms is not storable; they run 10 % fast) |
 
 ## 5. What failed; reopen only with new evidence
@@ -172,6 +177,18 @@ and the Halloween loops of 2026-10-30 (ten sequences of 2–6 handheld stills, f
 - A tone anchor read in a fixed box picks up furniture and shadows (gains of 0.7 to 2.2 on neighbours). The snowman set
   uses the snow's mid tone (low-saturation pixels between the 40th and 90th percentile) and then levels the mean
   luminance around the loop (116 to 120 on stills 0 to 11).
+- RIFE has a flow scale (Practical-RIFE's `--scale`; `rife_scale` and `rife_scales` in a plan since 2026-12-24). Between
+  two stills that differ much, scale 1 smears and 0.25 stays crisp but shows two outlines. Neither is a morph without
+  matched points.
+- transitions.py's morph needs a geometric fit or anchors. On 11 of the snowman's 18 pairs it found neither and rendered
+  its pan-and-zoom, which is a double exposure (`probe.json` names the method per pair: read it before trusting a strip).
+- A body's outline as anchors makes a ball grow and a snowman sink, where RIFE alone overlays the two shapes. The readers'
+  table already holds the points (left, right, top, contact).
+- Forced pairs of unlike masses contradict each other: as exact anchors they fold 9 to 20 % of the picture. Followed on
+  average (a Gaussian-weighted mean of the pairs' moves, gain lowered until the fold share stays under 1 %), each mass
+  drifts toward its partner and nothing folds.
+- A feature fit "on the body" inside a wide box locks on the background. Snow has no matchable texture across views (16
+  matches inside a tight box): place the body by its outline and check with an edge overlay of the two stills.
 
 ## 9. The record (every round)
 His grades verbatim in the sheet · the DECISIONS line with the order verbatim, the md5s and the tiers · the sheet's

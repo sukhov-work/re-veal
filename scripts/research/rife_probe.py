@@ -157,18 +157,21 @@ def load_rife():
     return net, info
 
 
-def rife_at(net, bgr0, bgr1, t):
-    """Practical-RIFE's inference_img.py path at scale 1: BGR / 255, padded to a multiple of 64, IFNet with
-    scale_list [16, 8, 4, 2, 1], merged[-1], cropped back. Returns uint8 BGR."""
+def rife_at(net, bgr0, bgr1, t, scale=1.0):
+    """Practical-RIFE's inference_img.py path: BGR / 255, padded to a multiple of 64 / scale, IFNet with
+    scale_list [16, 8, 4, 2, 1] / scale, merged[-1], cropped back. Returns uint8 BGR. `scale` 1 (the default) is the
+    path every earlier render took. Below 1 (0.5, 0.25: inference_img.py's --scale) the flow is estimated on a coarser
+    pyramid: it follows a larger change between the two stills and smears less (2026-12-24, the snowman loop)."""
     import torch
     import torch.nn.functional as F
     h, w = bgr0.shape[:2]
     x0 = torch.from_numpy(bgr0.transpose(2, 0, 1).copy()).float()[None] / 255.0
     x1 = torch.from_numpy(bgr1.transpose(2, 0, 1).copy()).float()[None] / 255.0
-    ph, pw = ((h - 1) // 64 + 1) * 64, ((w - 1) // 64 + 1) * 64
+    m = 64 if scale == 1.0 else int(round(64 / scale))
+    ph, pw = ((h - 1) // m + 1) * m, ((w - 1) // m + 1) * m
     pad = (0, pw - w, 0, ph - h)
     x0, x1 = F.pad(x0, pad), F.pad(x1, pad)
-    _, _, merged = net(torch.cat((x0, x1), 1), float(t), [16, 8, 4, 2, 1])
+    _, _, merged = net(torch.cat((x0, x1), 1), float(t), [16, 8, 4, 2, 1] if scale == 1.0 else [v / scale for v in (16, 8, 4, 2, 1)])
     y = merged[-1][0, :, :h, :w].clamp(0, 1).numpy().transpose(1, 2, 0)
     return np.round(y * 255.0).astype(np.uint8)
 

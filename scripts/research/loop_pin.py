@@ -473,6 +473,147 @@ def cmd_page(a):
     print(json.dumps({"page": str(out), "md5": hashlib.md5(out.read_bytes()).hexdigest()}))
 
 
+def cmd_anchors(a):
+    """Matching points per leg of a plan's RIFE chain (`leg_anchors`): the object's outline from the readers' table,
+    background points from anchor readers, and the canvas border held in place. Writes them into the plan."""
+    run = Path(a.run); prep = run / "in" / a.seq
+    pin = json.loads((prep / "pin.json").read_text()); dev = json.loads((run / "develop.json").read_text())
+    rd = json.loads(Path(a.readings).read_text()); cfg = json.loads(Path(a.cfg).read_text()).get("anchors", {})
+    W, H = pin["canvas"]; n = len(dev)
+    bg = {}
+    for f in (a.bg.split(",") if a.bg else []):           # in the order given: an earlier file's pairs are tried first
+        for k, v in json.loads(Path(f).read_text()).items():
+            bg.setdefault(k, []).extend(v)
+
+    def body(i):                                           # the outline's points on the canvas, or None where the still has no body
+        r = rd[f"{i:02d}"]; b = r.get("body") or {}
+        if b.get("left") is None:
+            return None
+        w, h = dev[i]["size"]; M = np.array(pin["stills"][i]["M3"])
+        f = lambda x, y: (M @ [x * w, y * h, 1.0])[:2] / (M @ [x * w, y * h, 1.0])[2]      # noqa: E731
+        L, R = f(b["left"], b["wide_y"]), f(b["right"], b["wide_y"]); Pv = f(*r["pivot"])
+        cx, wd = 0.5 * (L[0] + R[0]), R[0] - L[0]; top = f(0.5 * (b["left"] + b["right"]), b["top"])
+        bt = cfg.get("ball_top", {}).get(str(i))            # where a small figure stands on the ball, the ball's own top (a fraction of the still's height)
+        ball_top = f(0.5 * (b["left"] + b["right"]), bt) if bt is not None else (top if b["what"] == "ball" else np.array([cx, Pv[1] - float(cfg.get("base_height", 0.8)) * wd]))
+        if str(i) in cfg.get("top_xy", {}):                # a hand-read top (canvas px) where the body leans
+            top = np.array(cfg["top_xy"][str(i)], np.float64); cxt = top[0]
+        else:
+            cxt = cx
+        return {"L": L, "R": R, "cL": np.array([cx - 0.3 * wd, Pv[1]]), "cR": np.array([cx + 0.3 * wd, Pv[1]]), "top": np.array([cxt, top[1]]),
+                "ball_top": np.array([cx, ball_top[1]]), "P": Pv, "figure": bt is not None}
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    import transitions as T
+
+    def folds(rows):                                       # the warp's worst stretch on a quarter-size grid: the share of it that folds or nearly does
+        pts = np.float32(rows) / 4.0
+        d = T.mls_affine(pts[:, :2], pts[:, 2:], H // 4, W // 4, stride=4)
+        jx, jy = np.gradient(d[..., 0], axis=1), np.gradient(d[..., 0], axis=0); kx, ky = np.gradient(d[..., 1], axis=1), np.gradient(d[..., 1], axis=0)
+        det = (1 + jx) * (1 + ky) - jy * kx
+        return float((det < 0.15).mean()), float(det.min()), float(np.hypot(d[..., 0], d[..., 1]).max() * 4)
+
+    soft_bg = [json.loads(Path(f).read_text()) for f in (a.soft.split(",") if a.soft else [])]
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    plan = json.loads(Path(a.plan).read_text())
+    step = [st for st in plan["timeline"] if "through" in st][0]
+    knots = [int(plan["timeline"][0]["key"])] + [int(k) for k in step["through"]] + [int(step["to"])]
+    legs_on = set(cfg.get("legs", [])); out, rep = [], []
+    for i, j in zip(knots[:-1], knots[1:]):
+        key = f"{i}_{j}"
+        if key not in legs_on:
+            out.append(None); continue
+        A, B = body(i), body(j); rows, still = [], None
+        if A and B:
+            names = ["L", "R", "cL", "cR", "ball_top"] + (["top"] if (A["figure"] or A["top"][1] < A["ball_top"][1] - 5) and key not in cfg.get("no_top", []) else [])
+            rows += [[*A[k], *B[k]] for k in names]
+        elif B and not A:                                  # the body appears: it swells out of a small disc of floor at the pivot
+            Pv, rr = B["P"], float(cfg.get("seed_px", 25)); still = None if key in cfg.get("two_sided", []) else "a"
+            rows += [[Pv[0] - rr, Pv[1], *B["L"]], [Pv[0] + rr, Pv[1], *B["R"]], [Pv[0], Pv[1] - rr, *B["top"]], [Pv[0] - 0.3 * rr, Pv[1] + 2, *B["cL"]], [Pv[0] + 0.3 * rr, Pv[1] + 2, *B["cR"]]]
+        elif A and not B:                                  # the body vanishes: it sinks into a small disc of floor at the pivot; the still without it is not warped
+            Pv, rr = A["P"], float(cfg.get("seed_px", 25)); still = None if key in cfg.get("two_sided", []) else "b"
+            rows += [[*A["L"], Pv[0] - rr, Pv[1]], [*A["R"], Pv[0] + rr, Pv[1]], [*A["top"], Pv[0], Pv[1] - rr], [*A["cL"], Pv[0] - 0.3 * rr, Pv[1] + 2], [*A["cR"], Pv[0] + 0.3 * rr, Pv[1] + 2]]
+        if key in cfg.get("ring", []) and (A or B):         # a ring of held points around the body: the warp stays inside it, the floor beyond does not move
+            pts = np.array([q for S_ in (A, B) if S_ for q in (S_["L"], S_["R"], S_["top"], S_["cL"], S_["cR"])])
+            c0, half = 0.5 * (pts.min(0) + pts.max(0)), 0.5 * (pts.max(0) - pts.min(0)) * float(cfg.get("ring_scale", 1.4)) + 30
+            ringp = [[c0[0] + half[0] * np.cos(th), c0[1] + half[1] * np.sin(th)] for th in np.linspace(0, 2 * np.pi, 12, endpoint=False)]
+            ring_rows = [[x, y, x, y] for x, y in ringp if 0 <= x < W and 0 <= y < H]
+        else:
+            ring_rows = []
+        rows += [list(map(float, e)) for e in cfg.get("extra", {}).get(key, [])]      # hand-read pairs for this leg (canvas px)
+        nb = len(rows)
+        free_top = key in cfg.get("free_top", [])           # a body that grows to the frame's top: the top border is left free, so the wall above it slides out of the frame
+        rows += ring_rows + [[x, y, x, y] for x, y in [[0, H / 2], [W - 1, H / 2], [0, H - 1], [W / 2, H - 1], [W - 1, H - 1]] + ([] if free_top else [[0, 0], [W / 2, 0], [W - 1, 0]])]
+        base = folds(rows) if nb else (0.0, 1.0, 0.0)
+        cand = [q for q in bg.get(key, []) if float(q.get("sure", 1.0)) >= a.min_sure and key not in cfg.get("no_background", [])]
+        groups = {}                                         # a mass's points join or stay out together (the text before the colon names the mass)
+        for q in cand:
+            groups.setdefault(q["what"].split(":")[0], []).append(q)
+        kept, cur, cap = 0, base, base[0] + float(cfg.get("fold_cap", 0.01))
+        for name, qs in (groups.items() if (still is None or key in cfg.get("two_sided", [])) else []):
+            if max(np.hypot(q["a"][0] - q["b"][0], q["a"][1] - q["b"][1]) for q in qs) > float(cfg.get("max_move", 400)):
+                continue
+            trial = rows + [[*q["a"], *q["b"]] for q in qs]
+            f = folds(trial)
+            if f[0] <= min(cur[0] + float(cfg.get("fold_step", 0.002)), cap) and f[1] >= min(cur[1], 0.05) - 0.05:
+                rows, cur, kept = trial, f, kept + len(qs)
+        rows = [[round(float(v), 1) for v in r_] for r_ in rows]
+        soft, soft_a, soft_b = [], [], []
+        like_sure, like_move, slide = float(cfg.get("like_sure", 0.85)), float(cfg.get("like_move", 300)), float(cfg.get("slide_px", 380))
+
+        def out_of_frame(pt):                               # the same point moved straight out through the nearest of the left, right and top edges
+            x, y = pt; d = {"l": x, "r": W - 1 - x, "t": y}; e = min(d, key=d.get)
+            return [x - slide, y] if e == "l" else [x + slide, y] if e == "r" else [x, y - slide]
+        if key not in cfg.get("no_soft", []):
+            for f_ in soft_bg:
+                grp = {}
+                for q in f_.get(key, []):
+                    grp.setdefault(q["what"].split(":")[0], []).append(q)
+                for name, qs in grp.items():                # a mass and its partner: the same thing a short way off moves there; anything else slides out and in
+                    mv = max(np.hypot(q["a"][0] - q["b"][0], q["a"][1] - q["b"][1]) for q in qs)
+                    if min(float(q.get("sure", 1.0)) for q in qs) >= like_sure and mv <= like_move:
+                        soft += [[*q["a"], *q["b"]] for q in qs]
+                    else:
+                        ca, cb = np.mean([q["a"] for q in qs], axis=0), np.mean([q["b"] for q in qs], axis=0)
+                        oa, ob = np.array(out_of_frame(ca)) - ca, np.array(out_of_frame(cb)) - cb
+                        soft_a += [[*q["a"], q["a"][0] + oa[0], q["a"][1] + oa[1]] for q in qs if 0 <= q["a"][0] < W and 0 <= q["a"][1] < H]
+                        soft_b += [[*q["b"], q["b"][0] + ob[0], q["b"][1] + ob[1]] for q in qs if 0 <= q["b"][0] < W and 0 <= q["b"][1] < H]
+        if (soft or soft_a or soft_b) and A and B:          # a shield: points inside the body that keep its own move, so the drift of things around it stays out of it
+            def inside(S_):
+                top_y = min(S_["top"][1], S_["ball_top"][1]); cy = 0.5 * (top_y + S_["P"][1]); cx = 0.5 * (S_["L"][0] + S_["R"][0])
+                rx, ry = 0.5 * (S_["R"][0] - S_["L"][0]), 0.5 * (S_["P"][1] - top_y)
+                return [[cx + rx * rr * np.cos(th), cy + ry * rr * np.sin(th)] for rr in (0.0, 0.4, 0.75, 1.0, 1.12) for th in np.linspace(0, 2 * np.pi, 1 if rr == 0 else 12, endpoint=False)]
+            soft += [[*u, *v] for u, v in zip(inside(A), inside(B))]
+        rnd = lambda L_: [[round(float(v), 1) for v in r_] for r_ in L_]      # noqa: E731
+        entry = {"pairs": rows}
+        if still:
+            entry["still"] = still
+        gain_used = None; seed_leg = bool(A) != bool(B)
+        if soft or soft_a or soft_b:                        # followed on average, at the largest gain that keeps both warps from folding
+            import loop_seq as LS
+
+            def share_of(d):
+                d = d[::4, ::4] / 4.0
+                jx, jy = np.gradient(d[..., 0], axis=1), np.gradient(d[..., 0], axis=0); kx, ky = np.gradient(d[..., 1], axis=1), np.gradient(d[..., 1], axis=0)
+                return float((((1 + jx) * (1 + ky) - jy * kx) < (0.0 if seed_leg else 0.15)).mean())      # a body that swells from a disc compresses hard without folding
+            for g in (1.0, 0.8, 0.6, 0.45, 0.3):
+                entry.update({"soft": rnd(soft), "soft_a": rnd(soft_a), "soft_b": rnd(soft_b), "sigma": float(cfg.get("soft_sigma", 140)), "gain": g})
+                fA, fB = LS.anchor_fields(entry, (H, W), 1.0)
+                if max(share_of(fA), share_of(fB)) <= (0.0 if seed_leg else cur[0]) + float(cfg.get("soft_fold_cap", 0.01)):
+                    gain_used = g; break
+            else:
+                for k_ in ("soft", "soft_a", "soft_b", "sigma", "gain"):
+                    entry.pop(k_)
+        soft = soft + soft_a + soft_b
+        fin = folds(rows)
+        rep.append({"leg": key, "body": nb, "background_kept": kept, "background_offered": len(cand), "soft_pairs": len(soft) if gain_used else 0, "soft_gain": gain_used,
+                    "max_move_px": round(fin[2], 1), "det_min": round(fin[1], 2), "fold_share": round(fin[0], 4), "still": still, "free_top": free_top})
+        log(f"anchors: {rep[-1]}")
+        out.append(entry if len(entry) > 1 else rows)
+    step["leg_anchors"] = out
+    Path(a.plan).write_text(json.dumps(plan, indent=1))
+    (prep / "anchors.json").write_text(json.dumps({"legs": rep, "plan": a.plan}, indent=1))
+
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -488,8 +629,12 @@ def main():
     p.add_argument("--feather", type=float, default=0.02, help="the fill's blend edge, as a fraction of the canvas width")
     p.add_argument("--white", type=float, default=236.0); p.add_argument("--roll-min", type=float, default=0.7)
     p = sp.add_parser("page"); p.add_argument("run"); p.add_argument("--seq", required=True); p.add_argument("--notes", required=True)
+    p = sp.add_parser("anchors"); p.add_argument("run"); p.add_argument("--seq", required=True); p.add_argument("--plan", required=True)
+    p.add_argument("--readings", required=True); p.add_argument("--cfg", required=True); p.add_argument("--bg", default="", help="anchor readers' JSON files, comma-separated")
+    p.add_argument("--min-sure", type=float, default=0.6)
+    p.add_argument("--soft", default="", help="pairing readers' JSON files: forced pairs of unlike masses, followed on average")
     a = ap.parse_args()
-    {"develop": cmd_develop, "pin": cmd_pin, "page": cmd_page}[a.cmd](a)
+    {"develop": cmd_develop, "pin": cmd_pin, "page": cmd_page, "anchors": cmd_anchors}[a.cmd](a)
 
 
 if __name__ == "__main__":

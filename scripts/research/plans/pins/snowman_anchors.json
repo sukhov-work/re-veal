@@ -1,0 +1,2496 @@
+{
+"16_17": [
+{
+"a": [
+2.0,
+123.0
+],
+"b": [
+62.9,
+128.0
+],
+"what": "parapet cap, front top edge near the left frame edge (place along the edge estimated)",
+"sure": 0.5
+},
+{
+"a": [
+196.3,
+113.0
+],
+"b": [
+240.3,
+123.3
+],
+"what": "parapet cap, inner corner, top edge",
+"sure": 0.95
+},
+{
+"a": [
+196.3,
+194.7
+],
+"b": [
+238.0,
+203.5
+],
+"what": "parapet cap, inner corner, lower edge",
+"sure": 0.85
+},
+{
+"a": [
+411.0,
+120.7
+],
+"b": [
+448.0,
+135.7
+],
+"what": "parapet cap, first panel joint right of the corner, top",
+"sure": 0.95
+},
+{
+"a": [
+917.3,
+144.7
+],
+"b": [
+927.3,
+167.3
+],
+"what": "parapet cap, second panel joint right of the corner, top",
+"sure": 0.95
+},
+{
+"a": [
+912.3,
+246.3
+],
+"b": [
+920.0,
+261.3
+],
+"what": "parapet cap, second panel joint right of the corner, bottom",
+"sure": 0.95
+},
+{
+"a": [
+1077.0,
+152.3
+],
+"b": [
+1075.5,
+177.1
+],
+"what": "parapet cap, front top edge near the right frame edge (place along the edge computed from the cap joints)",
+"sure": 0.8
+},
+{
+"a": [
+956.0,
+40.5
+],
+"b": [
+918.7,
+61.5
+],
+"what": "skyline, white satellite dish, top",
+"sure": 0.85
+},
+{
+"a": [
+546.0,
+657.0
+],
+"b": [
+544.5,
+658.0
+],
+"what": "long planter, black tie bow, centre",
+"sure": 0.9
+},
+{
+"a": [
+988.0,
+653.5
+],
+"b": [
+983.5,
+653.5
+],
+"what": "round planter, burlap right-most point",
+"sure": 0.85
+},
+{
+"a": [
+158.0,
+880.5
+],
+"b": [
+409.5,
+953.5
+],
+"what": "left chair, seat cushion front-right corner, top fold (green chairs paired by place in the row)",
+"sure": 0.75
+},
+{
+"a": [
+171.5,
+1240.0
+],
+"b": [
+389.5,
+1371.0
+],
+"what": "left chair, front-right foot (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+888.5,
+831.0
+],
+"b": [
+752.5,
+1057.5
+],
+"what": "right chair, seat cushion front-left corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.7
+},
+{
+"a": [
+899.5,
+1127.0
+],
+"b": [
+757.0,
+1421.5
+],
+"what": "right chair, front-left foot (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+545.0,
+1571.0
+],
+"b": [
+849.5,
+1561.5
+],
+"what": "low table, right corner of the top, inner side of the rim",
+"sure": 0.9
+},
+{
+"a": [
+944,
+1392
+],
+"b": [
+948,
+1389
+],
+"what": "floor, crossing of two tile joints",
+"sure": 0.85
+},
+{
+"a": [
+848,
+1230
+],
+"b": [
+848,
+1229
+],
+"what": "floor, crossing of two tile joints",
+"sure": 0.85
+},
+{
+"a": [
+546,
+945
+],
+"b": [
+541,
+947
+],
+"what": "floor, crossing of two tile joints",
+"sure": 0.85
+}
+],
+"17_0": [
+{
+"a": [
+41.1,
+129.0
+],
+"b": [
+2.0,
+113.0
+],
+"what": "parapet cap, front top edge near the left frame edge (place along the edge estimated)",
+"sure": 0.5
+},
+{
+"a": [
+240.3,
+123.3
+],
+"b": [
+214.0,
+106.0
+],
+"what": "parapet cap, inner corner, top edge",
+"sure": 0.95
+},
+{
+"a": [
+920.0,
+261.3
+],
+"b": [
+916.0,
+255.7
+],
+"what": "parapet cap, second panel joint right of the corner, bottom",
+"sure": 0.95
+},
+{
+"a": [
+1077.0,
+177.2
+],
+"b": [
+1071.8,
+159.1
+],
+"what": "parapet cap, front top edge near the right frame edge (place along the edge computed from the cap joints)",
+"sure": 0.8
+},
+{
+"a": [
+534.5,
+651.0
+],
+"b": [
+540.0,
+677.0
+],
+"what": "long planter, black tie bow, top loop",
+"sure": 0.75
+},
+{
+"a": [
+382.0,
+465.0
+],
+"b": [
+293.0,
+455.0
+],
+"what": "left chair, backrest top-right (green chairs paired by place in the row)",
+"sure": 0.75
+},
+{
+"a": [
+431.5,
+1002.5
+],
+"b": [
+345.5,
+1069.5
+],
+"what": "left chair, seat cushion front-right corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+389.5,
+1371.0
+],
+"b": [
+313.0,
+1507.0
+],
+"what": "left chair, front-right foot (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+747.0,
+489.0
+],
+"b": [
+628.5,
+490.0
+],
+"what": "yellow chair, backrest top-left",
+"sure": 0.95
+},
+{
+"a": [
+960.5,
+539.0
+],
+"b": [
+856.0,
+545.0
+],
+"what": "yellow chair, backrest top-right",
+"sure": 0.95
+},
+{
+"a": [
+488.5,
+764.5
+],
+"b": [
+369.0,
+817.0
+],
+"what": "yellow chair, seat front-left corner",
+"sure": 0.8
+},
+{
+"a": [
+672.5,
+853.0
+],
+"b": [
+577.5,
+910.0
+],
+"what": "yellow chair, seat front-right corner",
+"sure": 0.75
+},
+{
+"a": [
+463.5,
+1113.0
+],
+"b": [
+361.5,
+1243.0
+],
+"what": "yellow chair, front-left foot",
+"sure": 0.9
+},
+{
+"a": [
+652.0,
+1228.0
+],
+"b": [
+575.0,
+1372.0
+],
+"what": "yellow chair, front-right foot",
+"sure": 0.95
+},
+{
+"a": [
+1058.0,
+510.0
+],
+"b": [
+976.0,
+461.0
+],
+"what": "right chair, backrest top-left (green chairs paired by place in the row)",
+"sure": 0.65
+},
+{
+"a": [
+752.5,
+1057.5
+],
+"b": [
+713.5,
+1068.5
+],
+"what": "right chair, seat cushion front-left corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+757.0,
+1421.5
+],
+"b": [
+741.5,
+1508.0
+],
+"what": "right chair, front-left foot (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+212.0,
+1323.0
+],
+"b": [
+107.0,
+1608.0
+],
+"what": "low table, far left corner of the top",
+"sure": 0.55
+}
+],
+"0_1": [
+{
+"a": [
+2.0,
+113.0
+],
+"b": [
+128.1,
+123.0
+],
+"what": "parapet cap, front top edge near the left frame edge (place along the edge estimated)",
+"sure": 0.45
+},
+{
+"a": [
+214.0,
+106.0
+],
+"b": [
+300.3,
+118.3
+],
+"what": "parapet cap, inner corner, top edge",
+"sure": 0.95
+},
+{
+"a": [
+916.0,
+255.7
+],
+"b": [
+888.3,
+237.0
+],
+"what": "parapet cap, second panel joint right of the corner, bottom",
+"sure": 0.95
+},
+{
+"a": [
+1077.0,
+159.4
+],
+"b": [
+1040.8,
+159.1
+],
+"what": "parapet cap, front top edge near the right frame edge (place along the edge computed from the cap joints)",
+"sure": 0.8
+},
+{
+"a": [
+362.0,
+647.0
+],
+"b": [
+419.5,
+523.5
+],
+"what": "long planter, upper cord at the left end",
+"sure": 0.75
+},
+{
+"a": [
+293.0,
+455.0
+],
+"b": [
+317.0,
+395.0
+],
+"what": "left chair, backrest top-right (green chairs paired by place in the row)",
+"sure": 0.75
+},
+{
+"a": [
+345.5,
+1069.5
+],
+"b": [
+337.5,
+814.5
+],
+"what": "left chair, seat cushion front-right corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+313.0,
+1507.0
+],
+"b": [
+316.0,
+1045.0
+],
+"what": "left chair, front-right foot (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+628.5,
+490.0
+],
+"b": [
+606.0,
+421.0
+],
+"what": "yellow chair, backrest top-left",
+"sure": 0.95
+},
+{
+"a": [
+856.0,
+545.0
+],
+"b": [
+783.5,
+464.0
+],
+"what": "yellow chair, backrest top-right",
+"sure": 0.95
+},
+{
+"a": [
+369.0,
+817.0
+],
+"b": [
+381.5,
+652.5
+],
+"what": "yellow chair, seat front-left corner",
+"sure": 0.8
+},
+{
+"a": [
+577.5,
+910.0
+],
+"b": [
+534.0,
+712.5
+],
+"what": "yellow chair, seat front-right corner",
+"sure": 0.8
+},
+{
+"a": [
+361.5,
+1243.0
+],
+"b": [
+380.5,
+893.0
+],
+"what": "yellow chair, front-left foot",
+"sure": 0.85
+},
+{
+"a": [
+575.0,
+1372.0
+],
+"b": [
+525.5,
+969.5
+],
+"what": "yellow chair, front-right foot",
+"sure": 0.9
+},
+{
+"a": [
+976.0,
+461.0
+],
+"b": [
+884.0,
+412.0
+],
+"what": "right chair, backrest top-left (green chairs paired by place in the row)",
+"sure": 0.7
+},
+{
+"a": [
+713.5,
+1068.5
+],
+"b": [
+623.5,
+828.5
+],
+"what": "right chair, seat cushion front-left corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+741.5,
+1508.0
+],
+"b": [
+632.5,
+1066.0
+],
+"what": "right chair, front-left foot (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+107.0,
+1608.0
+],
+"b": [
+97.5,
+1147.5
+],
+"what": "low table, far left corner of the top",
+"sure": 0.6
+}
+],
+"1_2": [
+{
+"a": [
+129.0,
+123.0
+],
+"b": [
+2.0,
+118.0
+],
+"what": "parapet cap, front top edge near the left frame edge (place along the edge estimated)",
+"sure": 0.45
+},
+{
+"a": [
+300.3,
+118.3
+],
+"b": [
+186.0,
+106.3
+],
+"what": "parapet cap, inner corner, top edge",
+"sure": 0.9
+},
+{
+"a": [
+888.3,
+237.0
+],
+"b": [
+787.7,
+219.0
+],
+"what": "parapet cap, second panel joint right of the corner, bottom",
+"sure": 0.95
+},
+{
+"a": [
+1077.0,
+161.2
+],
+"b": [
+967.6,
+151.8
+],
+"what": "parapet cap, front top edge near the right frame edge (place along the edge computed from the cap joints)",
+"sure": 0.75
+},
+{
+"a": [
+833.0,
+648.0
+],
+"b": [
+751.5,
+631.0
+],
+"what": "round planter, snow on the burlap fold",
+"sure": 0.65
+},
+{
+"a": [
+317.0,
+395.0
+],
+"b": [
+219.0,
+419.0
+],
+"what": "left chair, backrest top-right (green chairs paired by place in the row)",
+"sure": 0.6
+},
+{
+"a": [
+337.5,
+814.5
+],
+"b": [
+561.5,
+849.5
+],
+"what": "left chair, seat cushion front-right corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.65
+},
+{
+"a": [
+327.5,
+854.0
+],
+"b": [
+544.0,
+901.5
+],
+"what": "left chair, cushion bottom corner over the front-right leg (green chairs paired by place in the row)",
+"sure": 0.7
+},
+{
+"a": [
+606.0,
+421.0
+],
+"b": [
+256.0,
+424.0
+],
+"what": "yellow chair, backrest top-left",
+"sure": 0.9
+},
+{
+"a": [
+783.5,
+464.0
+],
+"b": [
+533.5,
+438.5
+],
+"what": "yellow chair, backrest top-right",
+"sure": 0.9
+},
+{
+"a": [
+534.0,
+712.5
+],
+"b": [
+455.0,
+722.5
+],
+"what": "yellow chair, seat front-right corner",
+"sure": 0.7
+},
+{
+"a": [
+525.5,
+969.5
+],
+"b": [
+458.5,
+988.0
+],
+"what": "yellow chair, front-right foot",
+"sure": 0.75
+},
+{
+"a": [
+884.0,
+412.0
+],
+"b": [
+795.0,
+398.0
+],
+"what": "right chair, backrest top-left (green chairs paired by place in the row)",
+"sure": 0.7
+},
+{
+"a": [
+623.5,
+828.5
+],
+"b": [
+572.0,
+823.5
+],
+"what": "right chair, seat cushion front-left corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+637.5,
+865.5
+],
+"b": [
+584.0,
+855.5
+],
+"what": "right chair, cushion bottom corner over the front-left leg (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+1055.5,
+1205.0
+],
+"b": [
+1022.0,
+1182.5
+],
+"what": "right chair, front-right foot, left side (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+97.5,
+1147.5
+],
+"b": [
+87.5,
+1177.0
+],
+"what": "low table, far left corner of the top",
+"sure": 0.85
+},
+{
+"a": [
+621.5,
+1396.0
+],
+"b": [
+644.0,
+1399.5
+],
+"what": "low table, right corner of the top",
+"sure": 0.9
+}
+],
+"9_10": [
+{
+"a": [
+335.5,
+548.5
+],
+"b": [
+198.5,
+381.0
+],
+"what": "wall foot, tile joint left of the long planter, top",
+"sure": 0.75
+},
+{
+"a": [
+336.5,
+592.0
+],
+"b": [
+198.5,
+417.0
+],
+"what": "wall foot, same tile joint where a bare twig crosses it",
+"sure": 0.65
+},
+{
+"a": [
+1077.0,
+220.0
+],
+"b": [
+944.0,
+103.0
+],
+"what": "parapet cap, lower edge at the right (place along the edge estimated)",
+"sure": 0.3
+},
+{
+"a": [
+176.5,
+914.5
+],
+"b": [
+144.5,
+848.5
+],
+"what": "left chair, seat cushion front-right corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+159.5,
+960.5
+],
+"b": [
+129.5,
+893.0
+],
+"what": "left chair, cushion bottom corner over the front-right leg (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+144.0,
+999.5
+],
+"b": [
+113.5,
+930.5
+],
+"what": "left chair, inner angle of frame and front-right leg (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+148.0,
+1208.5
+],
+"b": [
+113.0,
+1121.5
+],
+"what": "left chair, front-right foot (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+914.5,
+1043.5
+],
+"b": [
+808.3,
+919.0
+],
+"what": "right chair, front-left foot, left side (green chairs paired by place in the row)",
+"sure": 0.55
+},
+{
+"a": [
+1068.0,
+869.7
+],
+"b": [
+944.0,
+768.0
+],
+"what": "right chair, lower front edge of the seat cushion (place along the edge estimated) (green chairs paired by place in the row)",
+"sure": 0.35
+},
+{
+"a": [
+4.0,
+1366.0
+],
+"b": [
+4.0,
+1427.0
+],
+"what": "low table, back edge at the left frame edge (edge only, place along it unknown)",
+"sure": 0.3
+},
+{
+"a": [
+340.0,
+1510.0
+],
+"b": [
+340.0,
+1611.0
+],
+"what": "low table, back edge, second point (edge only, place along it unknown)",
+"sure": 0.25
+}
+],
+"10_11": [
+{
+"a": [
+198.5,
+381.0
+],
+"b": [
+269.0,
+599.5
+],
+"what": "wall foot, tile joint left of the long planter, top",
+"sure": 0.75
+},
+{
+"a": [
+198.5,
+417.0
+],
+"b": [
+270.5,
+642.0
+],
+"what": "wall foot, same tile joint where a bare twig crosses it",
+"sure": 0.65
+},
+{
+"a": [
+324.5,
+51.0
+],
+"b": [
+402.0,
+236.0
+],
+"what": "parapet cap, lower edge left of the wreath (place along the edge estimated)",
+"sure": 0.3
+},
+{
+"a": [
+944.0,
+103.0
+],
+"b": [
+1058.0,
+277.6
+],
+"what": "parapet cap, lower edge at the right (place along the edge estimated)",
+"sure": 0.3
+},
+{
+"a": [
+240.5,
+416.0
+],
+"b": [
+305.0,
+629.0
+],
+"what": "long planter, burlap left end under the snow",
+"sure": 0.65
+},
+{
+"a": [
+225.5,
+376.0
+],
+"b": [
+296.5,
+586.5
+],
+"what": "long planter, snow on the rim, left end",
+"sure": 0.6
+},
+{
+"a": [
+144.5,
+848.5
+],
+"b": [
+164.5,
+934.0
+],
+"what": "left chair, seat cushion front-right corner, outermost point (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+129.5,
+893.0
+],
+"b": [
+143.5,
+977.0
+],
+"what": "left chair, cushion bottom corner over the front-right leg (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+113.5,
+930.5
+],
+"b": [
+129.5,
+1017.0
+],
+"what": "left chair, inner angle of frame and front-right leg (green chairs paired by place in the row)",
+"sure": 0.85
+},
+{
+"a": [
+113.0,
+1121.5
+],
+"b": [
+125.5,
+1240.5
+],
+"what": "left chair, front-right foot (green chairs paired by place in the row)",
+"sure": 0.8
+},
+{
+"a": [
+808.3,
+919.0
+],
+"b": [
+891.0,
+1093.0
+],
+"what": "right chair, front-left foot, left side (green chairs paired by place in the row)",
+"sure": 0.55
+},
+{
+"a": [
+944.0,
+768.0
+],
+"b": [
+1049.5,
+910.5
+],
+"what": "right chair, lower front edge of the seat cushion (place along the edge estimated) (green chairs paired by place in the row)",
+"sure": 0.35
+},
+{
+"a": [
+4.0,
+1427.0
+],
+"b": [
+4.0,
+1303.0
+],
+"what": "low table, back edge at the left frame edge (edge only, place along it unknown)",
+"sure": 0.3
+},
+{
+"a": [
+340.0,
+1611.0
+],
+"b": [
+340.0,
+1417.0
+],
+"what": "low table, back edge, second point (edge only, place along it unknown)",
+"sure": 0.25
+}
+],
+"4_5": [
+{
+"a": [
+701,
+437
+],
+"b": [
+900,
+182
+],
+"what": "round pot: left shoulder of the burlap rim",
+"sure": 0.75
+},
+{
+"a": [
+728,
+496
+],
+"b": [
+922,
+250
+],
+"what": "round pot: left end of the dark cord",
+"sure": 0.8
+},
+{
+"a": [
+743,
+555
+],
+"b": [
+919,
+331
+],
+"what": "round pot: top of the left stand leg",
+"sure": 0.6
+},
+{
+"a": [
+665,
+577
+],
+"b": [
+800,
+291
+],
+"what": "box planter: burlap bottom near its right end",
+"sure": 0.4
+},
+{
+"a": [
+601,
+735
+],
+"b": [
+994,
+502
+],
+"what": "right chair (paired by place): seat cushion, near-left corner bulge",
+"sure": 0.6
+},
+{
+"a": [
+616,
+765
+],
+"b": [
+1000,
+532
+],
+"what": "right chair (paired by place): cushion meets the near-left leg",
+"sure": 0.6
+},
+{
+"a": [
+631,
+800
+],
+"b": [
+1011,
+570
+],
+"what": "right chair (paired by place): inner corner of the frame at the near-left leg",
+"sure": 0.6
+},
+{
+"a": [
+618,
+966
+],
+"b": [
+968,
+702
+],
+"what": "right chair (paired by place): near-left leg at the snow line",
+"sure": 0.4
+},
+{
+"a": [
+586,
+770
+],
+"b": [
+203,
+627
+],
+"what": "left chair (paired by place): seat cushion, right corner bulge",
+"sure": 0.45
+},
+{
+"a": [
+570,
+814
+],
+"b": [
+194,
+661
+],
+"what": "left chair (paired by place): cushion meets the right leg",
+"sure": 0.45
+},
+{
+"a": [
+554,
+850
+],
+"b": [
+173,
+703
+],
+"what": "left chair (paired by place): inner corner of the frame at the right leg",
+"sure": 0.4
+}
+],
+"5_6": [
+{
+"a": [
+900,
+182
+],
+"b": [
+780,
+697
+],
+"what": "round pot: left shoulder of the burlap rim",
+"sure": 0.85
+},
+{
+"a": [
+932,
+172
+],
+"b": [
+826,
+676
+],
+"what": "round pot: top of the bare burlap under the snow cap",
+"sure": 0.65
+},
+{
+"a": [
+922,
+250
+],
+"b": [
+806,
+744
+],
+"what": "round pot: left end of the dark cord",
+"sure": 0.85
+},
+{
+"a": [
+972,
+215
+],
+"b": [
+846,
+697
+],
+"what": "round pot: lower edge of the snow tongue on the burlap",
+"sure": 0.55
+},
+{
+"a": [
+982,
+302
+],
+"b": [
+863,
+770
+],
+"what": "round pot: left end of the snow patch in the burlap fold",
+"sure": 0.6
+},
+{
+"a": [
+994,
+502
+],
+"b": [
+902,
+790
+],
+"what": "right chair: seat cushion, near-left corner bulge",
+"sure": 0.8
+},
+{
+"a": [
+1000,
+532
+],
+"b": [
+916,
+822
+],
+"what": "right chair: cushion meets the near-left leg",
+"sure": 0.8
+},
+{
+"a": [
+1011,
+570
+],
+"b": [
+926,
+854
+],
+"what": "right chair: inner corner of the frame at the near-left leg",
+"sure": 0.8
+},
+{
+"a": [
+203,
+627
+],
+"b": [
+199,
+810
+],
+"what": "left chair: seat cushion, right corner bulge",
+"sure": 0.65
+},
+{
+"a": [
+194,
+661
+],
+"b": [
+180,
+867
+],
+"what": "left chair: cushion meets the right leg",
+"sure": 0.65
+},
+{
+"a": [
+173,
+703
+],
+"b": [
+160,
+904
+],
+"what": "left chair: inner corner of the frame at the right leg",
+"sure": 0.55
+},
+{
+"a": [
+618,
+695
+],
+"b": [
+615,
+530
+],
+"what": "tiny snowman: left eye twig, outer end",
+"sure": 0.8
+},
+{
+"a": [
+632,
+709
+],
+"b": [
+627,
+533
+],
+"what": "tiny snowman: left eye twig, inner end",
+"sure": 0.8
+},
+{
+"a": [
+652,
+716
+],
+"b": [
+645,
+534
+],
+"what": "tiny snowman: right eye twig, inner end",
+"sure": 0.85
+},
+{
+"a": [
+670,
+715
+],
+"b": [
+662,
+529
+],
+"what": "tiny snowman: right eye twig, outer end",
+"sure": 0.85
+},
+{
+"a": [
+678,
+811
+],
+"b": [
+677,
+628
+],
+"what": "tiny snowman: right arm twig, body end",
+"sure": 0.85
+},
+{
+"a": [
+709,
+803
+],
+"b": [
+702,
+605
+],
+"what": "tiny snowman: right arm twig, elbow",
+"sure": 0.85
+},
+{
+"a": [
+556,
+732
+],
+"b": [
+557,
+610
+],
+"what": "tiny snowman: left arm twig, outer end",
+"sure": 0.6
+},
+{
+"a": [
+215,
+1499
+],
+"b": [
+230,
+1503
+],
+"what": "floor: tile joint, left part (on the same line; place along it not known)",
+"sure": 0.4
+},
+{
+"a": [
+300,
+1426
+],
+"b": [
+290,
+1468
+],
+"what": "floor: tile joint, right part (on the same line; place along it not known)",
+"sure": 0.35
+},
+{
+"a": [
+30,
+1575
+],
+"b": [
+30,
+1575
+],
+"what": "floor: bottom strip of 6 is a copy of the floor of 5, stays put",
+"sure": 0.95
+},
+{
+"a": [
+300,
+1575
+],
+"b": [
+300,
+1575
+],
+"what": "floor: bottom strip of 6 is a copy of the floor of 5, stays put",
+"sure": 0.95
+},
+{
+"a": [
+570,
+1575
+],
+"b": [
+570,
+1575
+],
+"what": "floor: bottom strip of 6 is a copy of the floor of 5, stays put",
+"sure": 0.95
+},
+{
+"a": [
+840,
+1575
+],
+"b": [
+840,
+1575
+],
+"what": "floor: bottom strip of 6 is a copy of the floor of 5, stays put",
+"sure": 0.95
+},
+{
+"a": [
+1020,
+1575
+],
+"b": [
+1020,
+1575
+],
+"what": "floor: bottom strip of 6 is a copy of the floor of 5, stays put",
+"sure": 0.95
+}
+],
+"6_7": [
+{
+"a": [
+615,
+530
+],
+"b": [
+596,
+634
+],
+"what": "tiny snowman: left eye twig, outer end",
+"sure": 0.85
+},
+{
+"a": [
+627,
+533
+],
+"b": [
+613,
+638
+],
+"what": "tiny snowman: left eye twig, inner end",
+"sure": 0.85
+},
+{
+"a": [
+645,
+534
+],
+"b": [
+629,
+638
+],
+"what": "tiny snowman: right eye twig, inner end",
+"sure": 0.85
+},
+{
+"a": [
+662,
+529
+],
+"b": [
+643,
+633
+],
+"what": "tiny snowman: right eye twig, outer end",
+"sure": 0.85
+},
+{
+"a": [
+677,
+628
+],
+"b": [
+668,
+719
+],
+"what": "tiny snowman: right arm twig, body end",
+"sure": 0.8
+},
+{
+"a": [
+702,
+605
+],
+"b": [
+690,
+699
+],
+"what": "tiny snowman: right arm twig, elbow",
+"sure": 0.85
+},
+{
+"a": [
+712,
+614
+],
+"b": [
+711,
+706
+],
+"what": "tiny snowman: right arm twig, tip",
+"sure": 0.75
+},
+{
+"a": [
+557,
+610
+],
+"b": [
+525,
+715
+],
+"what": "tiny snowman: left arm twig, outer end",
+"sure": 0.6
+},
+{
+"a": [
+1072,
+500
+],
+"b": [
+474,
+517
+],
+"what": "right chair (paired by place): top-left corner of the snowy backrest; 600 px jump",
+"sure": 0.3
+}
+],
+"7_8": [
+{
+"a": [
+474,
+517
+],
+"b": [
+1072,
+285
+],
+"what": "right chair (paired by place): top-left corner of the snowy backrest; 600 px jump",
+"sure": 0.3
+},
+{
+"a": [
+467,
+600
+],
+"b": [
+1056,
+410
+],
+"what": "right chair (paired by place): left edge of the backrest; 590 px jump",
+"sure": 0.2
+}
+],
+"11_12": [
+{
+"a": [
+0,
+143
+],
+"b": [
+88,
+87
+],
+"what": "wall: cap face top, left frame edge of 11 (place in 12 from joint spacing)",
+"sure": 0.6
+},
+{
+"a": [
+0,
+237
+],
+"b": [
+86,
+184
+],
+"what": "wall: cap lower edge, left frame edge of 11 (place in 12 from joint spacing)",
+"sure": 0.6
+},
+{
+"a": [
+100,
+140
+],
+"b": [
+180,
+85
+],
+"what": "wall: left-wall cap joint, top",
+"sure": 0.9
+},
+{
+"a": [
+98,
+224
+],
+"b": [
+178,
+175
+],
+"what": "wall: left-wall cap joint, bottom",
+"sure": 0.9
+},
+{
+"a": [
+147,
+136
+],
+"b": [
+228,
+83
+],
+"what": "wall: cap face top at the inner corner",
+"sure": 0.75
+},
+{
+"a": [
+147,
+226
+],
+"b": [
+220,
+174
+],
+"what": "wall: cap lower edge at the inner corner",
+"sure": 0.75
+},
+{
+"a": [
+378,
+145
+],
+"b": [
+456,
+91
+],
+"what": "wall: first right-wall cap joint, top (under drooping snow in 11, placed on the straight edge)",
+"sure": 0.6
+},
+{
+"a": [
+375,
+235
+],
+"b": [
+449,
+190
+],
+"what": "wall: first right-wall cap joint, bottom",
+"sure": 0.75
+},
+{
+"a": [
+907,
+164
+],
+"b": [
+997,
+114
+],
+"what": "wall: second right-wall cap joint, top",
+"sure": 0.95
+},
+{
+"a": [
+902,
+265
+],
+"b": [
+980,
+227
+],
+"what": "wall: second right-wall cap joint, bottom",
+"sure": 0.95
+},
+{
+"a": [
+989,
+167
+],
+"b": [
+1079,
+118
+],
+"what": "wall: cap face top, right frame edge of 12 (place in 11 from joint spacing)",
+"sure": 0.65
+},
+{
+"a": [
+1000,
+271
+],
+"b": [
+1079,
+237
+],
+"what": "wall: cap lower edge, right frame edge of 12 (place in 11 from joint spacing)",
+"sure": 0.65
+},
+{
+"a": [
+911,
+432
+],
+"b": [
+970,
+395
+],
+"what": "wall: red vine crosses the panel joint",
+"sure": 0.5
+},
+{
+"a": [
+42,
+604
+],
+"b": [
+114,
+566
+],
+"what": "wall: skirting tile joint left of the corner, top",
+"sure": 0.8
+},
+{
+"a": [
+147,
+581
+],
+"b": [
+212,
+551
+],
+"what": "wall: skirting top at the inner corner",
+"sure": 0.85
+},
+{
+"a": [
+268,
+600
+],
+"b": [
+327,
+565
+],
+"what": "wall: skirting tile joint right of the corner, top",
+"sure": 0.75
+},
+{
+"a": [
+904,
+97
+],
+"b": [
+927,
+70
+],
+"what": "behind the wall: right satellite dish, centre",
+"sure": 0.8
+},
+{
+"a": [
+657,
+77
+],
+"b": [
+705,
+41
+],
+"what": "behind the wall: window sill, centre",
+"sure": 0.8
+},
+{
+"a": [
+310,
+630
+],
+"b": [
+367,
+606
+],
+"what": "box planter: left end of the upper cord",
+"sure": 0.55
+},
+{
+"a": [
+789,
+729
+],
+"b": [
+813,
+715
+],
+"what": "round pot: left end of the dark cord",
+"sure": 0.75
+},
+{
+"a": [
+803,
+819
+],
+"b": [
+821,
+804
+],
+"what": "round pot: top of the left stand leg",
+"sure": 0.8
+},
+{
+"a": [
+984,
+655
+],
+"b": [
+1013,
+640
+],
+"what": "round pot: right end of the burlap rim",
+"sure": 0.6
+},
+{
+"a": [
+164,
+922
+],
+"b": [
+199,
+932
+],
+"what": "left chair: seat cushion, right corner bulge",
+"sure": 0.9
+},
+{
+"a": [
+146,
+978
+],
+"b": [
+180,
+987
+],
+"what": "left chair: cushion meets the right leg",
+"sure": 0.9
+},
+{
+"a": [
+128,
+1017
+],
+"b": [
+163,
+1023
+],
+"what": "left chair: inner corner of the frame at the right leg",
+"sure": 0.9
+},
+{
+"a": [
+125,
+1241
+],
+"b": [
+160,
+1242
+],
+"what": "left chair: right leg foot, left side",
+"sure": 0.8
+},
+{
+"a": [
+155,
+1224
+],
+"b": [
+186,
+1239
+],
+"what": "left chair: right leg foot, right side",
+"sure": 0.65
+},
+{
+"a": [
+0,
+1040
+],
+"b": [
+36,
+1052
+],
+"what": "left chair: frame lower edge at the left frame edge of 11 (place in 12 by the leg's shift)",
+"sure": 0.55
+},
+{
+"a": [
+891,
+845
+],
+"b": [
+919,
+850
+],
+"what": "right chair: seat cushion, near-left corner bulge",
+"sure": 0.85
+},
+{
+"a": [
+912,
+879
+],
+"b": [
+934,
+890
+],
+"what": "right chair: cushion meets the near-left leg",
+"sure": 0.75
+},
+{
+"a": [
+920,
+913
+],
+"b": [
+939,
+924
+],
+"what": "right chair: inner corner of the frame at the near-left leg",
+"sure": 0.85
+},
+{
+"a": [
+891,
+1094
+],
+"b": [
+885,
+1124
+],
+"what": "right chair: near-left leg foot, left side (snow line in 11)",
+"sure": 0.6
+},
+{
+"a": [
+917,
+1114
+],
+"b": [
+910,
+1129
+],
+"what": "right chair: near-left leg foot, right side (snow line in 11)",
+"sure": 0.6
+},
+{
+"a": [
+0,
+1302
+],
+"b": [
+0,
+1372
+],
+"what": "table: edge nearest the snowman, at the left frame edge",
+"sure": 0.5
+},
+{
+"a": [
+270,
+1398
+],
+"b": [
+265,
+1491
+],
+"what": "table: edge nearest the snowman, middle",
+"sure": 0.5
+},
+{
+"a": [
+548,
+1503
+],
+"b": [
+538,
+1612
+],
+"what": "table: right corner of the top",
+"sure": 0.65
+},
+{
+"a": [
+18,
+814
+],
+"b": [
+156,
+1320
+],
+"what": "snowman: toy gun, stock end, upper corner",
+"sure": 0.8
+},
+{
+"a": [
+36,
+908
+],
+"b": [
+229,
+1353
+],
+"what": "snowman: toy gun, stock end, lower corner",
+"sure": 0.85
+},
+{
+"a": [
+191,
+875
+],
+"b": [
+331,
+1277
+],
+"what": "snowman: toy gun, bottom of the pistol grip",
+"sure": 0.85
+},
+{
+"a": [
+211,
+752
+],
+"b": [
+275,
+1238
+],
+"what": "snowman: toy gun, rear tip of the yellow body",
+"sure": 0.75
+},
+{
+"a": [
+455,
+673
+],
+"b": [
+409,
+1073
+],
+"what": "snowman: toy gun, rear end of the black top rail",
+"sure": 0.65
+},
+{
+"a": [
+492,
+758
+],
+"b": [
+509,
+1096
+],
+"what": "snowman: toy gun, rear end of the brown foregrip",
+"sure": 0.7
+},
+{
+"a": [
+692,
+645
+],
+"b": [
+606,
+914
+],
+"what": "snowman: toy gun, yellow meets orange, top",
+"sure": 0.75
+},
+{
+"a": [
+728,
+760
+],
+"b": [
+697,
+984
+],
+"what": "snowman: toy gun, lower front tip of the yellow body",
+"sure": 0.7
+},
+{
+"a": [
+756,
+671
+],
+"b": [
+671,
+917
+],
+"what": "snowman: toy gun, centre of the muzzle ring",
+"sure": 0.95
+},
+{
+"a": [
+769,
+603
+],
+"b": [
+693,
+698
+],
+"what": "snowman: vest, outer point of the right shoulder",
+"sure": 0.6
+},
+{
+"a": [
+667,
+559
+],
+"b": [
+532,
+659
+],
+"what": "snowman: vest, neck side of the right shoulder strap",
+"sure": 0.5
+},
+{
+"a": [
+410,
+617
+],
+"b": [
+407,
+750
+],
+"what": "snowman: vest, top of the left shoulder strap as seen",
+"sure": 0.35
+},
+{
+"a": [
+507,
+1014
+],
+"b": [
+509,
+1142
+],
+"what": "snowman: vest, front black band, upper left corner",
+"sure": 0.9
+},
+{
+"a": [
+520,
+1064
+],
+"b": [
+526,
+1184
+],
+"what": "snowman: vest, front black band, lower left corner",
+"sure": 0.9
+},
+{
+"a": [
+569,
+1118
+],
+"b": [
+565,
+1245
+],
+"what": "snowman: vest, lowest tip of the front panel",
+"sure": 0.95
+},
+{
+"a": [
+812,
+912
+],
+"b": [
+826,
+1003
+],
+"what": "snowman: vest, black band at the right side, top",
+"sure": 0.7
+},
+{
+"a": [
+810,
+970
+],
+"b": [
+826,
+1064
+],
+"what": "snowman: vest, black band at the right side, bottom",
+"sure": 0.7
+},
+{
+"a": [
+826,
+1014
+],
+"b": [
+832,
+1137
+],
+"what": "snowman: vest, bottom right corner",
+"sure": 0.85
+},
+{
+"a": [
+259,
+333
+],
+"b": [
+10,
+557
+],
+"what": "snowman: left arm twig, lower end of the white tape",
+"sure": 0.75
+},
+{
+"a": [
+292,
+427
+],
+"b": [
+107,
+619
+],
+"what": "snowman: left arm twig, second bud",
+"sure": 0.75
+},
+{
+"a": [
+348,
+527
+],
+"b": [
+236,
+683
+],
+"what": "snowman: left arm twig, third bud",
+"sure": 0.7
+},
+{
+"a": [
+387,
+600
+],
+"b": [
+318,
+737
+],
+"what": "snowman: left arm twig, fourth bud",
+"sure": 0.55
+},
+{
+"a": [
+815,
+550
+],
+"b": [
+679,
+793
+],
+"what": "snowman: right arm twig, first bud above the vest",
+"sure": 0.55
+},
+{
+"a": [
+906,
+471
+],
+"b": [
+763,
+739
+],
+"what": "snowman: right arm twig, second bud",
+"sure": 0.65
+},
+{
+"a": [
+992,
+431
+],
+"b": [
+838,
+711
+],
+"what": "snowman: right arm twig, third bud",
+"sure": 0.65
+},
+{
+"a": [
+1075,
+410
+],
+"b": [
+905,
+717
+],
+"what": "snowman: right arm twig, fourth bud",
+"sure": 0.6
+}
+]
+}

@@ -1,0 +1,6884 @@
+{
+"1_2": [
+{
+"a": [
+0,
+212
+],
+"b": [
+0,
+198
+],
+"what": "wall cap lower edge -> wall cap lower edge: x=0",
+"sure": 0.9
+},
+{
+"a": [
+540,
+207
+],
+"b": [
+540,
+201
+],
+"what": "wall cap lower edge -> wall cap lower edge: x=540",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+254
+],
+"b": [
+1079,
+244
+],
+"what": "wall cap lower edge -> wall cap lower edge: x=1079",
+"sure": 0.9
+},
+{
+"a": [
+250,
+356
+],
+"b": [
+195,
+395
+],
+"what": "left lounge chair -> left lounge chair: top",
+"sure": 0.9
+},
+{
+"a": [
+315,
+1048
+],
+"b": [
+537,
+1080
+],
+"what": "left lounge chair -> left lounge chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+616
+],
+"b": [
+0,
+755
+],
+"what": "left lounge chair -> left lounge chair: left",
+"sure": 0.9
+},
+{
+"a": [
+337,
+822
+],
+"b": [
+561,
+848
+],
+"what": "left lounge chair -> left lounge chair: right",
+"sure": 0.9
+},
+{
+"a": [
+606,
+420
+],
+"b": [
+258,
+421
+],
+"what": "yellow chair -> yellow chair: top",
+"sure": 0.9
+},
+{
+"a": [
+520,
+969
+],
+"b": [
+457,
+988
+],
+"what": "yellow chair -> yellow chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+376,
+660
+],
+"b": [
+256,
+645
+],
+"what": "yellow chair -> yellow chair: left",
+"sure": 0.9
+},
+{
+"a": [
+784,
+470
+],
+"b": [
+537,
+445
+],
+"what": "yellow chair -> yellow chair: right",
+"sure": 0.9
+},
+{
+"a": [
+930,
+377
+],
+"b": [
+850,
+360
+],
+"what": "right lounge chair -> right lounge chair: top",
+"sure": 0.9
+},
+{
+"a": [
+1067,
+1205
+],
+"b": [
+1042,
+1184
+],
+"what": "right lounge chair -> right lounge chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+625,
+812
+],
+"b": [
+572,
+830
+],
+"what": "right lounge chair -> right lounge chair: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+688
+],
+"b": [
+1079,
+680
+],
+"what": "right lounge chair -> right lounge chair: right",
+"sure": 0.9
+},
+{
+"a": [
+110,
+1147
+],
+"b": [
+95,
+1176
+],
+"what": "snowy table -> snowy table: top",
+"sure": 0.9
+},
+{
+"a": [
+625,
+1619
+],
+"b": [
+655,
+1619
+],
+"what": "snowy table -> snowy table: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1180
+],
+"b": [
+0,
+1205
+],
+"what": "snowy table -> snowy table: left",
+"sure": 0.9
+},
+{
+"a": [
+646,
+1445
+],
+"b": [
+674,
+1450
+],
+"what": "snowy table -> snowy table: right",
+"sure": 0.9
+},
+{
+"a": [
+5,
+738
+],
+"b": [
+3,
+912
+],
+"what": "grey chair at left edge -> grey chair at left edge: top",
+"sure": 0.9
+},
+{
+"a": [
+55,
+1160
+],
+"b": [
+25,
+1190
+],
+"what": "grey chair at left edge -> grey chair at left edge: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+870
+],
+"b": [
+0,
+1000
+],
+"what": "grey chair at left edge -> grey chair at left edge: left",
+"sure": 0.9
+},
+{
+"a": [
+83,
+1146
+],
+"b": [
+47,
+1183
+],
+"what": "grey chair at left edge -> grey chair at left edge: right",
+"sure": 0.9
+},
+{
+"a": [
+470,
+458
+],
+"b": [
+570,
+490
+],
+"what": "left burlap planter -> left burlap planter: top",
+"sure": 0.9
+},
+{
+"a": [
+440,
+617
+],
+"b": [
+590,
+704
+],
+"what": "left burlap planter -> left burlap planter: bottom",
+"sure": 0.9
+},
+{
+"a": [
+413,
+500
+],
+"b": [
+538,
+560
+],
+"what": "left burlap planter -> left burlap planter: left",
+"sure": 0.9
+},
+{
+"a": [
+588,
+550
+],
+"b": [
+683,
+600
+],
+"what": "left burlap planter -> left burlap planter: right",
+"sure": 0.9
+},
+{
+"a": [
+830,
+507
+],
+"b": [
+750,
+490
+],
+"what": "right burlap planter -> right burlap planter: top",
+"sure": 0.9
+},
+{
+"a": [
+790,
+700
+],
+"b": [
+715,
+697
+],
+"what": "right burlap planter -> right burlap planter: bottom",
+"sure": 0.9
+},
+{
+"a": [
+778,
+560
+],
+"b": [
+658,
+545
+],
+"what": "right burlap planter -> right burlap planter: left",
+"sure": 0.9
+},
+{
+"a": [
+853,
+530
+],
+"b": [
+768,
+540
+],
+"what": "right burlap planter -> right burlap planter: right",
+"sure": 0.9
+},
+{
+"a": [
+368,
+90
+],
+"b": [
+257,
+80
+],
+"what": "ivy over the cap -> ivy over the cap: top",
+"sure": 0.9
+},
+{
+"a": [
+552,
+214
+],
+"b": [
+447,
+195
+],
+"what": "ivy over the cap -> ivy over the cap: bottom",
+"sure": 0.9
+},
+{
+"a": [
+362,
+106
+],
+"b": [
+246,
+98
+],
+"what": "ivy over the cap -> ivy over the cap: left",
+"sure": 0.9
+},
+{
+"a": [
+675,
+127
+],
+"b": [
+568,
+117
+],
+"what": "ivy over the cap -> ivy over the cap: right",
+"sure": 0.9
+},
+{
+"a": [
+1040,
+38
+],
+"b": [
+900,
+2
+],
+"what": "roofs and red tree -> sunlit building: top",
+"sure": 0.7
+},
+{
+"a": [
+1030,
+128
+],
+"b": [
+990,
+100
+],
+"what": "roofs and red tree -> sunlit building: bottom",
+"sure": 0.7
+},
+{
+"a": [
+945,
+85
+],
+"b": [
+820,
+55
+],
+"what": "roofs and red tree -> sunlit building: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+85
+],
+"b": [
+1079,
+60
+],
+"what": "roofs and red tree -> sunlit building: right",
+"sure": 0.7
+},
+{
+"a": [
+1070,
+180
+],
+"b": [
+1060,
+122
+],
+"what": "dry grass at right edge -> dry grass at right edge: top",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+275
+],
+"b": [
+1076,
+375
+],
+"what": "dry grass at right edge -> dry grass at right edge: bottom",
+"sure": 0.9
+},
+{
+"a": [
+1008,
+225
+],
+"b": [
+948,
+190
+],
+"what": "dry grass at right edge -> dry grass at right edge: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+225
+],
+"b": [
+1079,
+250
+],
+"what": "dry grass at right edge -> dry grass at right edge: right",
+"sure": 0.9
+},
+{
+"a": [
+330,
+2
+],
+"b": [
+220,
+2
+],
+"what": "building facade -> blown-out white band above the cap: top",
+"sure": 0.7
+},
+{
+"a": [
+330,
+96
+],
+"b": [
+220,
+98
+],
+"what": "building facade -> blown-out white band above the cap: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+50
+],
+"b": [
+0,
+50
+],
+"what": "building facade -> blown-out white band above the cap: left",
+"sure": 0.7
+},
+{
+"a": [
+665,
+60
+],
+"b": [
+555,
+55
+],
+"what": "building facade -> blown-out white band above the cap: right",
+"sure": 0.7
+},
+{
+"a": [
+870,
+978
+],
+"b": [
+810,
+958
+],
+"what": "tiles under right chair -> tiles under right chair: top",
+"sure": 0.9
+},
+{
+"a": [
+1000,
+1135
+],
+"b": [
+930,
+1130
+],
+"what": "tiles under right chair -> tiles under right chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+765,
+1045
+],
+"b": [
+690,
+1005
+],
+"what": "tiles under right chair -> tiles under right chair: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+1060
+],
+"b": [
+1030,
+1050
+],
+"what": "tiles under right chair -> tiles under right chair: right",
+"sure": 0.9
+}
+],
+"4_5": [
+{
+"a": [
+0,
+48
+],
+"b": [
+0,
+0
+],
+"what": "wall cap lower edge -> top of the snow bank on the planters, at the frame top (man's back at x=0): x=0",
+"sure": 0.7
+},
+{
+"a": [
+540,
+57
+],
+"b": [
+540,
+0
+],
+"what": "wall cap lower edge -> top of the snow bank on the planters, at the frame top (man's back at x=0): x=540",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+107
+],
+"b": [
+1079,
+0
+],
+"what": "wall cap lower edge -> top of the snow bank on the planters, at the frame top (man's back at x=0): x=1079",
+"sure": 0.7
+},
+{
+"a": [
+170,
+260
+],
+"b": [
+150,
+5
+],
+"what": "left lounge backrest -> man's torso: top",
+"sure": 0.7
+},
+{
+"a": [
+100,
+630
+],
+"b": [
+130,
+600
+],
+"what": "left lounge backrest -> man's torso: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+430
+],
+"b": [
+0,
+300
+],
+"what": "left lounge backrest -> man's torso: left",
+"sure": 0.7
+},
+{
+"a": [
+265,
+420
+],
+"b": [
+190,
+330
+],
+"what": "left lounge backrest -> man's torso: right",
+"sure": 0.7
+},
+{
+"a": [
+250,
+440
+],
+"b": [
+170,
+560
+],
+"what": "green side of the left lounge backrest -> green chair behind the man: top",
+"sure": 0.7
+},
+{
+"a": [
+262,
+580
+],
+"b": [
+190,
+745
+],
+"what": "green side of the left lounge backrest -> green chair behind the man: bottom",
+"sure": 0.7
+},
+{
+"a": [
+215,
+520
+],
+"b": [
+127,
+600
+],
+"what": "green side of the left lounge backrest -> green chair behind the man: left",
+"sure": 0.7
+},
+{
+"a": [
+268,
+530
+],
+"b": [
+210,
+700
+],
+"what": "green side of the left lounge backrest -> green chair behind the man: right",
+"sure": 0.7
+},
+{
+"a": [
+290,
+295
+],
+"b": [
+380,
+85
+],
+"what": "yellow chair backrest -> man's head in the fur hat: top",
+"sure": 0.7
+},
+{
+"a": [
+420,
+490
+],
+"b": [
+290,
+625
+],
+"what": "yellow chair backrest -> man's head in the fur hat: bottom",
+"sure": 0.7
+},
+{
+"a": [
+268,
+400
+],
+"b": [
+212,
+420
+],
+"what": "yellow chair backrest -> man's head in the fur hat: left",
+"sure": 0.7
+},
+{
+"a": [
+577,
+318
+],
+"b": [
+700,
+380
+],
+"what": "yellow chair backrest -> man's head in the fur hat: right",
+"sure": 0.7
+},
+{
+"a": [
+410,
+484
+],
+"b": [
+560,
+556
+],
+"what": "yellow chair seat -> man's far hand: top",
+"sure": 0.7
+},
+{
+"a": [
+485,
+668
+],
+"b": [
+555,
+647
+],
+"what": "yellow chair seat -> man's far hand: bottom",
+"sure": 0.7
+},
+{
+"a": [
+270,
+550
+],
+"b": [
+473,
+590
+],
+"what": "yellow chair seat -> man's far hand: left",
+"sure": 0.7
+},
+{
+"a": [
+548,
+540
+],
+"b": [
+598,
+600
+],
+"what": "yellow chair seat -> man's far hand: right",
+"sure": 0.7
+},
+{
+"a": [
+240,
+583
+],
+"b": [
+345,
+763
+],
+"what": "left lounge seat -> man's near sleeve and hand: top",
+"sure": 0.7
+},
+{
+"a": [
+195,
+1025
+],
+"b": [
+240,
+887
+],
+"what": "left lounge seat -> man's near sleeve and hand: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+790
+],
+"b": [
+0,
+820
+],
+"what": "left lounge seat -> man's near sleeve and hand: left",
+"sure": 0.7
+},
+{
+"a": [
+588,
+745
+],
+"b": [
+608,
+800
+],
+"what": "left lounge seat -> man's near sleeve and hand: right",
+"sure": 0.7
+},
+{
+"a": [
+175,
+1050
+],
+"b": [
+100,
+900
+],
+"what": "left lounge front leg -> man's trouser leg and shoe: top",
+"sure": 0.7
+},
+{
+"a": [
+215,
+1243
+],
+"b": [
+200,
+1196
+],
+"what": "left lounge front leg -> man's trouser leg and shoe: bottom",
+"sure": 0.7
+},
+{
+"a": [
+160,
+1085
+],
+"b": [
+0,
+1130
+],
+"what": "left lounge front leg -> man's trouser leg and shoe: left",
+"sure": 0.7
+},
+{
+"a": [
+230,
+1235
+],
+"b": [
+245,
+1150
+],
+"what": "left lounge front leg -> man's trouser leg and shoe: right",
+"sure": 0.7
+},
+{
+"a": [
+565,
+815
+],
+"b": [
+650,
+676
+],
+"what": "left lounge right leg -> tiny snowman: top",
+"sure": 0.7
+},
+{
+"a": [
+566,
+1005
+],
+"b": [
+632,
+879
+],
+"what": "left lounge right leg -> tiny snowman: bottom",
+"sure": 0.7
+},
+{
+"a": [
+553,
+900
+],
+"b": [
+598,
+723
+],
+"what": "left lounge right leg -> tiny snowman: left",
+"sure": 0.7
+},
+{
+"a": [
+580,
+850
+],
+"b": [
+703,
+729
+],
+"what": "left lounge right leg -> tiny snowman: right",
+"sure": 0.7
+},
+{
+"a": [
+905,
+232
+],
+"b": [
+1070,
+370
+],
+"what": "right lounge chair -> right lounge chair: top",
+"sure": 0.9
+},
+{
+"a": [
+1055,
+1110
+],
+"b": [
+967,
+738
+],
+"what": "right lounge chair -> right lounge chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+602,
+730
+],
+"b": [
+995,
+500
+],
+"what": "right lounge chair -> right lounge chair: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+580
+],
+"b": [
+1079,
+590
+],
+"what": "right lounge chair -> right lounge chair: right",
+"sure": 0.9
+},
+{
+"a": [
+655,
+412
+],
+"b": [
+700,
+118
+],
+"what": "left burlap planter -> left burlap planter: top",
+"sure": 0.9
+},
+{
+"a": [
+690,
+580
+],
+"b": [
+800,
+291
+],
+"what": "left burlap planter -> left burlap planter: bottom",
+"sure": 0.9
+},
+{
+"a": [
+577,
+470
+],
+"b": [
+605,
+165
+],
+"what": "left burlap planter -> left burlap planter: left",
+"sure": 0.9
+},
+{
+"a": [
+727,
+450
+],
+"b": [
+898,
+215
+],
+"what": "left burlap planter -> left burlap planter: right",
+"sure": 0.9
+},
+{
+"a": [
+765,
+418
+],
+"b": [
+935,
+175
+],
+"what": "right burlap planter -> right burlap planter: top",
+"sure": 0.9
+},
+{
+"a": [
+775,
+577
+],
+"b": [
+1015,
+372
+],
+"what": "right burlap planter -> right burlap planter: bottom",
+"sure": 0.9
+},
+{
+"a": [
+701,
+445
+],
+"b": [
+900,
+193
+],
+"what": "right burlap planter -> right burlap planter: left",
+"sure": 0.9
+},
+{
+"a": [
+815,
+430
+],
+"b": [
+1079,
+270
+],
+"what": "right burlap planter -> right burlap planter: right",
+"sure": 0.9
+},
+{
+"a": [
+1050,
+37
+],
+"b": [
+1000,
+42
+],
+"what": "dry grass -> bare twigs over the right planter: top",
+"sure": 0.7
+},
+{
+"a": [
+1075,
+215
+],
+"b": [
+1070,
+180
+],
+"what": "dry grass -> bare twigs over the right planter: bottom",
+"sure": 0.7
+},
+{
+"a": [
+1005,
+55
+],
+"b": [
+858,
+150
+],
+"what": "dry grass -> bare twigs over the right planter: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+120
+],
+"b": [
+1079,
+110
+],
+"what": "dry grass -> bare twigs over the right planter: right",
+"sure": 0.7
+},
+{
+"a": [
+830,
+850
+],
+"b": [
+970,
+905
+],
+"what": "tiles under right chair -> bare paving right of the ball: top",
+"sure": 0.7
+},
+{
+"a": [
+960,
+1045
+],
+"b": [
+1000,
+1078
+],
+"what": "tiles under right chair -> bare paving right of the ball: bottom",
+"sure": 0.7
+},
+{
+"a": [
+742,
+945
+],
+"b": [
+922,
+1030
+],
+"what": "tiles under right chair -> bare paving right of the ball: left",
+"sure": 0.7
+},
+{
+"a": [
+1055,
+960
+],
+"b": [
+1079,
+1040
+],
+"what": "tiles under right chair -> bare paving right of the ball: right",
+"sure": 0.7
+},
+{
+"a": [
+50,
+1170
+],
+"b": [
+120,
+1205
+],
+"what": "snowy table -> trodden paving at bottom left: top",
+"sure": 0.7
+},
+{
+"a": [
+510,
+1619
+],
+"b": [
+430,
+1619
+],
+"what": "snowy table -> trodden paving at bottom left: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1400
+],
+"b": [
+0,
+1400
+],
+"what": "snowy table -> trodden paving at bottom left: left",
+"sure": 0.7
+},
+{
+"a": [
+665,
+1540
+],
+"b": [
+420,
+1510
+],
+"what": "snowy table -> trodden paving at bottom left: right",
+"sure": 0.7
+}
+],
+"5_6": [
+{
+"a": [
+0,
+0
+],
+"b": [
+0,
+272
+],
+"what": "top of the snow bank at the frame top -> top of the snow on the wall cap: x=0",
+"sure": 0.7
+},
+{
+"a": [
+540,
+0
+],
+"b": [
+540,
+312
+],
+"what": "top of the snow bank at the frame top -> top of the snow on the wall cap: x=540",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+0
+],
+"b": [
+1079,
+280
+],
+"what": "top of the snow bank at the frame top -> top of the snow on the wall cap: x=1079",
+"sure": 0.7
+},
+{
+"a": [
+150,
+5
+],
+"b": [
+60,
+478
+],
+"what": "man's torso -> snow-capped planter at left: top",
+"sure": 0.7
+},
+{
+"a": [
+130,
+600
+],
+"b": [
+40,
+698
+],
+"what": "man's torso -> snow-capped planter at left: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+300
+],
+"b": [
+0,
+550
+],
+"what": "man's torso -> snow-capped planter at left: left",
+"sure": 0.7
+},
+{
+"a": [
+190,
+330
+],
+"b": [
+162,
+555
+],
+"what": "man's torso -> snow-capped planter at left: right",
+"sure": 0.7
+},
+{
+"a": [
+470,
+92
+],
+"b": [
+480,
+355
+],
+"what": "man's head in the fur hat -> ivy and snow clump on the wall: top",
+"sure": 0.7
+},
+{
+"a": [
+290,
+625
+],
+"b": [
+440,
+610
+],
+"what": "man's head in the fur hat -> ivy and snow clump on the wall: bottom",
+"sure": 0.7
+},
+{
+"a": [
+212,
+420
+],
+"b": [
+357,
+485
+],
+"what": "man's head in the fur hat -> ivy and snow clump on the wall: left",
+"sure": 0.7
+},
+{
+"a": [
+700,
+380
+],
+"b": [
+600,
+570
+],
+"what": "man's head in the fur hat -> ivy and snow clump on the wall: right",
+"sure": 0.7
+},
+{
+"a": [
+560,
+556
+],
+"b": [
+540,
+618
+],
+"what": "man's far hand -> lower part of the snow clump: top",
+"sure": 0.7
+},
+{
+"a": [
+555,
+647
+],
+"b": [
+500,
+694
+],
+"what": "man's far hand -> lower part of the snow clump: bottom",
+"sure": 0.7
+},
+{
+"a": [
+473,
+590
+],
+"b": [
+422,
+650
+],
+"what": "man's far hand -> lower part of the snow clump: left",
+"sure": 0.7
+},
+{
+"a": [
+598,
+600
+],
+"b": [
+598,
+655
+],
+"what": "man's far hand -> lower part of the snow clump: right",
+"sure": 0.7
+},
+{
+"a": [
+345,
+763
+],
+"b": [
+330,
+742
+],
+"what": "man's near sleeve and hand -> snow mound behind the ball: top",
+"sure": 0.7
+},
+{
+"a": [
+240,
+887
+],
+"b": [
+215,
+1028
+],
+"what": "man's near sleeve and hand -> snow mound behind the ball: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+820
+],
+"b": [
+203,
+880
+],
+"what": "man's near sleeve and hand -> snow mound behind the ball: left",
+"sure": 0.7
+},
+{
+"a": [
+608,
+800
+],
+"b": [
+402,
+765
+],
+"what": "man's near sleeve and hand -> snow mound behind the ball: right",
+"sure": 0.7
+},
+{
+"a": [
+170,
+560
+],
+"b": [
+120,
+655
+],
+"what": "green chair behind the man -> left chair seat: top",
+"sure": 0.9
+},
+{
+"a": [
+190,
+745
+],
+"b": [
+150,
+878
+],
+"what": "green chair behind the man -> left chair seat: bottom",
+"sure": 0.9
+},
+{
+"a": [
+127,
+600
+],
+"b": [
+0,
+770
+],
+"what": "green chair behind the man -> left chair seat: left",
+"sure": 0.9
+},
+{
+"a": [
+210,
+700
+],
+"b": [
+206,
+770
+],
+"what": "green chair behind the man -> left chair seat: right",
+"sure": 0.9
+},
+{
+"a": [
+100,
+900
+],
+"b": [
+100,
+880
+],
+"what": "man's trouser leg and shoe -> left chair leg and frame: top",
+"sure": 0.7
+},
+{
+"a": [
+200,
+1196
+],
+"b": [
+175,
+1134
+],
+"what": "man's trouser leg and shoe -> left chair leg and frame: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1130
+],
+"b": [
+0,
+895
+],
+"what": "man's trouser leg and shoe -> left chair leg and frame: left",
+"sure": 0.7
+},
+{
+"a": [
+245,
+1150
+],
+"b": [
+195,
+920
+],
+"what": "man's trouser leg and shoe -> left chair leg and frame: right",
+"sure": 0.7
+},
+{
+"a": [
+650,
+676
+],
+"b": [
+648,
+510
+],
+"what": "tiny snowman head -> tiny snowman head: top",
+"sure": 0.9
+},
+{
+"a": [
+655,
+775
+],
+"b": [
+645,
+596
+],
+"what": "tiny snowman head -> tiny snowman head: bottom",
+"sure": 0.9
+},
+{
+"a": [
+598,
+723
+],
+"b": [
+597,
+563
+],
+"what": "tiny snowman head -> tiny snowman head: left",
+"sure": 0.9
+},
+{
+"a": [
+703,
+729
+],
+"b": [
+691,
+559
+],
+"what": "tiny snowman head -> tiny snowman head: right",
+"sure": 0.9
+},
+{
+"a": [
+625,
+702
+],
+"b": [
+621,
+531
+],
+"what": "tiny snowman eyes -> tiny snowman eyes: left eye",
+"sure": 0.9
+},
+{
+"a": [
+661,
+715
+],
+"b": [
+654,
+532
+],
+"what": "tiny snowman eyes -> tiny snowman eyes: right eye",
+"sure": 0.9
+},
+{
+"a": [
+655,
+780
+],
+"b": [
+645,
+600
+],
+"what": "tiny snowman body -> tiny snowman body: top",
+"sure": 0.9
+},
+{
+"a": [
+632,
+879
+],
+"b": [
+645,
+723
+],
+"what": "tiny snowman body -> tiny snowman body: bottom",
+"sure": 0.9
+},
+{
+"a": [
+612,
+820
+],
+"b": [
+572,
+650
+],
+"what": "tiny snowman body -> tiny snowman body: left",
+"sure": 0.9
+},
+{
+"a": [
+698,
+825
+],
+"b": [
+688,
+655
+],
+"what": "tiny snowman body -> tiny snowman body: right",
+"sure": 0.9
+},
+{
+"a": [
+700,
+118
+],
+"b": [
+830,
+547
+],
+"what": "left burlap planter -> snow heap and twigs over the planter: top",
+"sure": 0.7
+},
+{
+"a": [
+800,
+291
+],
+"b": [
+800,
+690
+],
+"what": "left burlap planter -> snow heap and twigs over the planter: bottom",
+"sure": 0.7
+},
+{
+"a": [
+605,
+165
+],
+"b": [
+720,
+650
+],
+"what": "left burlap planter -> snow heap and twigs over the planter: left",
+"sure": 0.7
+},
+{
+"a": [
+898,
+215
+],
+"b": [
+960,
+570
+],
+"what": "left burlap planter -> snow heap and twigs over the planter: right",
+"sure": 0.7
+},
+{
+"a": [
+935,
+175
+],
+"b": [
+1060,
+535
+],
+"what": "right burlap planter -> right end of the snow heap: top",
+"sure": 0.7
+},
+{
+"a": [
+1015,
+372
+],
+"b": [
+1010,
+680
+],
+"what": "right burlap planter -> right end of the snow heap: bottom",
+"sure": 0.7
+},
+{
+"a": [
+900,
+193
+],
+"b": [
+985,
+595
+],
+"what": "right burlap planter -> right end of the snow heap: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+270
+],
+"b": [
+1079,
+570
+],
+"what": "right burlap planter -> right end of the snow heap: right",
+"sure": 0.7
+},
+{
+"a": [
+760,
+293
+],
+"b": [
+830,
+677
+],
+"what": "snow at the planters' foot -> burlap planter: top",
+"sure": 0.7
+},
+{
+"a": [
+800,
+440
+],
+"b": [
+880,
+850
+],
+"what": "snow at the planters' foot -> burlap planter: bottom",
+"sure": 0.7
+},
+{
+"a": [
+690,
+330
+],
+"b": [
+785,
+740
+],
+"what": "snow at the planters' foot -> burlap planter: left",
+"sure": 0.7
+},
+{
+"a": [
+900,
+370
+],
+"b": [
+900,
+740
+],
+"what": "snow at the planters' foot -> burlap planter: right",
+"sure": 0.7
+},
+{
+"a": [
+1070,
+370
+],
+"b": [
+965,
+667
+],
+"what": "right chair -> right chair: top",
+"sure": 0.9
+},
+{
+"a": [
+967,
+738
+],
+"b": [
+912,
+930
+],
+"what": "right chair -> right chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+995,
+500
+],
+"b": [
+903,
+760
+],
+"what": "right chair -> right chair: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+590
+],
+"b": [
+1079,
+830
+],
+"what": "right chair -> right chair: right",
+"sure": 0.9
+},
+{
+"a": [
+970,
+905
+],
+"b": [
+985,
+872
+],
+"what": "bare paving right of the ball -> snow rubble under the right chair: top",
+"sure": 0.7
+},
+{
+"a": [
+1000,
+1078
+],
+"b": [
+1010,
+1070
+],
+"what": "bare paving right of the ball -> snow rubble under the right chair: bottom",
+"sure": 0.7
+},
+{
+"a": [
+922,
+1030
+],
+"b": [
+945,
+980
+],
+"what": "bare paving right of the ball -> snow rubble under the right chair: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+1040
+],
+"b": [
+1079,
+960
+],
+"what": "bare paving right of the ball -> snow rubble under the right chair: right",
+"sure": 0.7
+},
+{
+"a": [
+230,
+1230
+],
+"b": [
+170,
+1408
+],
+"what": "trodden paving at bottom left -> trodden paving at bottom left: top",
+"sure": 0.9
+},
+{
+"a": [
+430,
+1619
+],
+"b": [
+400,
+1619
+],
+"what": "trodden paving at bottom left -> trodden paving at bottom left: bottom",
+"sure": 0.9
+},
+{
+"a": [
+205,
+1515
+],
+"b": [
+222,
+1505
+],
+"what": "trodden paving at bottom left -> trodden paving at bottom left: left",
+"sure": 0.9
+},
+{
+"a": [
+308,
+1418
+],
+"b": [
+295,
+1465
+],
+"what": "trodden paving at bottom left -> trodden paving at bottom left: right",
+"sure": 0.9
+}
+],
+"6_7": [
+{
+"a": [
+0,
+310
+],
+"b": [
+0,
+455
+],
+"what": "wall cap, snow lip over the panel -> wall cap, snow lip (blurred; hidden by the men at x=0 and x=1079): x=0",
+"sure": 0.9
+},
+{
+"a": [
+540,
+352
+],
+"b": [
+540,
+455
+],
+"what": "wall cap, snow lip over the panel -> wall cap, snow lip (blurred; hidden by the men at x=0 and x=1079): x=540",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+325
+],
+"b": [
+1079,
+455
+],
+"what": "wall cap, snow lip over the panel -> wall cap, snow lip (blurred; hidden by the men at x=0 and x=1079): x=1079",
+"sure": 0.9
+},
+{
+"a": [
+60,
+478
+],
+"b": [
+245,
+258
+],
+"what": "snow-capped planter at left -> left man's head and hat: top",
+"sure": 0.7
+},
+{
+"a": [
+40,
+698
+],
+"b": [
+225,
+637
+],
+"what": "snow-capped planter at left -> left man's head and hat: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+550
+],
+"b": [
+30,
+560
+],
+"what": "snow-capped planter at left -> left man's head and hat: left",
+"sure": 0.7
+},
+{
+"a": [
+162,
+555
+],
+"b": [
+395,
+600
+],
+"what": "snow-capped planter at left -> left man's head and hat: right",
+"sure": 0.7
+},
+{
+"a": [
+120,
+655
+],
+"b": [
+260,
+640
+],
+"what": "left chair seat -> left man's torso: top",
+"sure": 0.7
+},
+{
+"a": [
+150,
+878
+],
+"b": [
+270,
+985
+],
+"what": "left chair seat -> left man's torso: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+770
+],
+"b": [
+0,
+700
+],
+"what": "left chair seat -> left man's torso: left",
+"sure": 0.7
+},
+{
+"a": [
+206,
+770
+],
+"b": [
+365,
+850
+],
+"what": "left chair seat -> left man's torso: right",
+"sure": 0.7
+},
+{
+"a": [
+80,
+905
+],
+"b": [
+40,
+895
+],
+"what": "snow under the left chair -> left man's hand: top",
+"sure": 0.7
+},
+{
+"a": [
+80,
+1060
+],
+"b": [
+60,
+1015
+],
+"what": "snow under the left chair -> left man's hand: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1000
+],
+"b": [
+0,
+960
+],
+"what": "snow under the left chair -> left man's hand: left",
+"sure": 0.7
+},
+{
+"a": [
+155,
+970
+],
+"b": [
+128,
+965
+],
+"what": "snow under the left chair -> left man's hand: right",
+"sure": 0.7
+},
+{
+"a": [
+178,
+875
+],
+"b": [
+170,
+1005
+],
+"what": "left chair leg -> left man's knee: top",
+"sure": 0.7
+},
+{
+"a": [
+175,
+1133
+],
+"b": [
+120,
+1275
+],
+"what": "left chair leg -> left man's knee: bottom",
+"sure": 0.7
+},
+{
+"a": [
+160,
+1080
+],
+"b": [
+15,
+1200
+],
+"what": "left chair leg -> left man's knee: left",
+"sure": 0.7
+},
+{
+"a": [
+195,
+940
+],
+"b": [
+260,
+1050
+],
+"what": "left chair leg -> left man's knee: right",
+"sure": 0.7
+},
+{
+"a": [
+290,
+1320
+],
+"b": [
+150,
+1255
+],
+"what": "snow rubble left of the ball -> left man's shoe: top",
+"sure": 0.7
+},
+{
+"a": [
+250,
+1430
+],
+"b": [
+160,
+1410
+],
+"what": "snow rubble left of the ball -> left man's shoe: bottom",
+"sure": 0.7
+},
+{
+"a": [
+180,
+1390
+],
+"b": [
+95,
+1350
+],
+"what": "snow rubble left of the ball -> left man's shoe: left",
+"sure": 0.7
+},
+{
+"a": [
+343,
+1385
+],
+"b": [
+217,
+1320
+],
+"what": "snow rubble left of the ball -> left man's shoe: right",
+"sure": 0.7
+},
+{
+"a": [
+330,
+742
+],
+"b": [
+430,
+758
+],
+"what": "snow mound behind the ball -> snow between left man and ball: top",
+"sure": 0.7
+},
+{
+"a": [
+215,
+1028
+],
+"b": [
+400,
+868
+],
+"what": "snow mound behind the ball -> snow between left man and ball: bottom",
+"sure": 0.7
+},
+{
+"a": [
+203,
+880
+],
+"b": [
+374,
+830
+],
+"what": "snow mound behind the ball -> snow between left man and ball: left",
+"sure": 0.7
+},
+{
+"a": [
+402,
+765
+],
+"b": [
+478,
+800
+],
+"what": "snow mound behind the ball -> snow between left man and ball: right",
+"sure": 0.7
+},
+{
+"a": [
+465,
+545
+],
+"b": [
+410,
+560
+],
+"what": "snow clump on the wall -> left man's right arm: top",
+"sure": 0.7
+},
+{
+"a": [
+500,
+694
+],
+"b": [
+480,
+790
+],
+"what": "snow clump on the wall -> left man's right arm: bottom",
+"sure": 0.7
+},
+{
+"a": [
+422,
+650
+],
+"b": [
+395,
+650
+],
+"what": "snow clump on the wall -> left man's right arm: left",
+"sure": 0.7
+},
+{
+"a": [
+600,
+655
+],
+"b": [
+570,
+770
+],
+"what": "snow clump on the wall -> left man's right arm: right",
+"sure": 0.7
+},
+{
+"a": [
+480,
+355
+],
+"b": [
+560,
+500
+],
+"what": "ivy on the wall -> snow bank between the men: top",
+"sure": 0.7
+},
+{
+"a": [
+500,
+500
+],
+"b": [
+540,
+680
+],
+"what": "ivy on the wall -> snow bank between the men: bottom",
+"sure": 0.7
+},
+{
+"a": [
+357,
+485
+],
+"b": [
+470,
+570
+],
+"what": "ivy on the wall -> snow bank between the men: left",
+"sure": 0.7
+},
+{
+"a": [
+660,
+350
+],
+"b": [
+672,
+520
+],
+"what": "ivy on the wall -> snow bank between the men: right",
+"sure": 0.7
+},
+{
+"a": [
+648,
+510
+],
+"b": [
+614,
+617
+],
+"what": "tiny snowman head -> tiny snowman head: top",
+"sure": 0.9
+},
+{
+"a": [
+645,
+596
+],
+"b": [
+618,
+700
+],
+"what": "tiny snowman head -> tiny snowman head: bottom",
+"sure": 0.9
+},
+{
+"a": [
+597,
+563
+],
+"b": [
+578,
+667
+],
+"what": "tiny snowman head -> tiny snowman head: left",
+"sure": 0.9
+},
+{
+"a": [
+691,
+559
+],
+"b": [
+660,
+652
+],
+"what": "tiny snowman head -> tiny snowman head: right",
+"sure": 0.9
+},
+{
+"a": [
+621,
+531
+],
+"b": [
+605,
+636
+],
+"what": "tiny snowman eyes -> tiny snowman eyes: left eye",
+"sure": 0.9
+},
+{
+"a": [
+654,
+532
+],
+"b": [
+637,
+636
+],
+"what": "tiny snowman eyes -> tiny snowman eyes: right eye",
+"sure": 0.9
+},
+{
+"a": [
+645,
+600
+],
+"b": [
+618,
+702
+],
+"what": "tiny snowman body -> tiny snowman body: top",
+"sure": 0.9
+},
+{
+"a": [
+645,
+723
+],
+"b": [
+618,
+801
+],
+"what": "tiny snowman body -> tiny snowman body: bottom",
+"sure": 0.9
+},
+{
+"a": [
+572,
+650
+],
+"b": [
+558,
+765
+],
+"what": "tiny snowman body -> tiny snowman body: left",
+"sure": 0.9
+},
+{
+"a": [
+688,
+655
+],
+"b": [
+678,
+767
+],
+"what": "tiny snowman body -> tiny snowman body: right",
+"sure": 0.9
+},
+{
+"a": [
+830,
+547
+],
+"b": [
+755,
+232
+],
+"what": "snow heap and twigs over the planter -> right man's head in the hood: top",
+"sure": 0.7
+},
+{
+"a": [
+800,
+690
+],
+"b": [
+820,
+545
+],
+"what": "snow heap and twigs over the planter -> right man's head in the hood: bottom",
+"sure": 0.7
+},
+{
+"a": [
+720,
+650
+],
+"b": [
+650,
+420
+],
+"what": "snow heap and twigs over the planter -> right man's head in the hood: left",
+"sure": 0.7
+},
+{
+"a": [
+985,
+590
+],
+"b": [
+942,
+380
+],
+"what": "snow heap and twigs over the planter -> right man's head in the hood: right",
+"sure": 0.7
+},
+{
+"a": [
+1060,
+535
+],
+"b": [
+940,
+303
+],
+"what": "right end of the snow heap -> right man's collar and shoulder: top",
+"sure": 0.7
+},
+{
+"a": [
+1010,
+680
+],
+"b": [
+1010,
+560
+],
+"what": "right end of the snow heap -> right man's collar and shoulder: bottom",
+"sure": 0.7
+},
+{
+"a": [
+985,
+595
+],
+"b": [
+945,
+400
+],
+"what": "right end of the snow heap -> right man's collar and shoulder: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+570
+],
+"b": [
+1079,
+420
+],
+"what": "right end of the snow heap -> right man's collar and shoulder: right",
+"sure": 0.7
+},
+{
+"a": [
+840,
+677
+],
+"b": [
+860,
+545
+],
+"what": "burlap planter -> right man's torso and sleeve: top",
+"sure": 0.7
+},
+{
+"a": [
+880,
+850
+],
+"b": [
+870,
+900
+],
+"what": "burlap planter -> right man's torso and sleeve: bottom",
+"sure": 0.7
+},
+{
+"a": [
+785,
+740
+],
+"b": [
+672,
+610
+],
+"what": "burlap planter -> right man's torso and sleeve: left",
+"sure": 0.7
+},
+{
+"a": [
+900,
+740
+],
+"b": [
+1060,
+640
+],
+"what": "burlap planter -> right man's torso and sleeve: right",
+"sure": 0.7
+},
+{
+"a": [
+965,
+667
+],
+"b": [
+1000,
+738
+],
+"what": "right chair -> right man's hands and thigh: top",
+"sure": 0.7
+},
+{
+"a": [
+912,
+930
+],
+"b": [
+955,
+982
+],
+"what": "right chair -> right man's hands and thigh: bottom",
+"sure": 0.7
+},
+{
+"a": [
+903,
+760
+],
+"b": [
+890,
+830
+],
+"what": "right chair -> right man's hands and thigh: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+830
+],
+"b": [
+1079,
+900
+],
+"what": "right chair -> right man's hands and thigh: right",
+"sure": 0.7
+},
+{
+"a": [
+985,
+872
+],
+"b": [
+905,
+945
+],
+"what": "snow rubble under the right chair -> right man's shin and shoe: top",
+"sure": 0.7
+},
+{
+"a": [
+1010,
+1070
+],
+"b": [
+957,
+1248
+],
+"what": "snow rubble under the right chair -> right man's shin and shoe: bottom",
+"sure": 0.7
+},
+{
+"a": [
+945,
+980
+],
+"b": [
+940,
+1080
+],
+"what": "snow rubble under the right chair -> right man's shin and shoe: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+960
+],
+"b": [
+1046,
+1160
+],
+"what": "snow rubble under the right chair -> right man's shin and shoe: right",
+"sure": 0.7
+},
+{
+"a": [
+170,
+1408
+],
+"b": [
+180,
+1479
+],
+"what": "paving at bottom left -> snow ridge in the foreground, left half: top",
+"sure": 0.7
+},
+{
+"a": [
+400,
+1619
+],
+"b": [
+400,
+1619
+],
+"what": "paving at bottom left -> snow ridge in the foreground, left half: bottom",
+"sure": 0.7
+},
+{
+"a": [
+105,
+1540
+],
+"b": [
+0,
+1540
+],
+"what": "paving at bottom left -> snow ridge in the foreground, left half: left",
+"sure": 0.7
+},
+{
+"a": [
+440,
+1500
+],
+"b": [
+500,
+1476
+],
+"what": "paving at bottom left -> snow ridge in the foreground, left half: right",
+"sure": 0.7
+}
+],
+"7_8": [
+{
+"a": [
+0,
+455
+],
+"b": [
+0,
+62
+],
+"what": "wall cap, snow lip (blurred; hidden by the men at x=0 and x=1079) -> wall cap, snow lip over the panel: x=0",
+"sure": 0.9
+},
+{
+"a": [
+540,
+455
+],
+"b": [
+540,
+55
+],
+"what": "wall cap, snow lip (blurred; hidden by the men at x=0 and x=1079) -> wall cap, snow lip over the panel: x=540",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+455
+],
+"b": [
+1079,
+50
+],
+"what": "wall cap, snow lip (blurred; hidden by the men at x=0 and x=1079) -> wall cap, snow lip over the panel: x=1079",
+"sure": 0.9
+},
+{
+"a": [
+245,
+258
+],
+"b": [
+535,
+80
+],
+"what": "left man's fur hat -> berry wreath: top",
+"sure": 0.7
+},
+{
+"a": [
+230,
+410
+],
+"b": [
+480,
+232
+],
+"what": "left man's fur hat -> berry wreath: bottom",
+"sure": 0.7
+},
+{
+"a": [
+110,
+370
+],
+"b": [
+285,
+162
+],
+"what": "left man's fur hat -> berry wreath: left",
+"sure": 0.7
+},
+{
+"a": [
+357,
+380
+],
+"b": [
+655,
+155
+],
+"what": "left man's fur hat -> berry wreath: right",
+"sure": 0.7
+},
+{
+"a": [
+230,
+415
+],
+"b": [
+315,
+463
+],
+"what": "left man's face and earflaps -> planter behind the snowman's chin: top",
+"sure": 0.7
+},
+{
+"a": [
+225,
+637
+],
+"b": [
+345,
+648
+],
+"what": "left man's face and earflaps -> planter behind the snowman's chin: bottom",
+"sure": 0.7
+},
+{
+"a": [
+30,
+560
+],
+"b": [
+283,
+490
+],
+"what": "left man's face and earflaps -> planter behind the snowman's chin: left",
+"sure": 0.7
+},
+{
+"a": [
+395,
+600
+],
+"b": [
+370,
+620
+],
+"what": "left man's face and earflaps -> planter behind the snowman's chin: right",
+"sure": 0.7
+},
+{
+"a": [
+260,
+640
+],
+"b": [
+240,
+562
+],
+"what": "left man's torso and arm -> snow bank at left: top",
+"sure": 0.7
+},
+{
+"a": [
+190,
+880
+],
+"b": [
+200,
+800
+],
+"what": "left man's torso and arm -> snow bank at left: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+700
+],
+"b": [
+0,
+615
+],
+"what": "left man's torso and arm -> snow bank at left: left",
+"sure": 0.7
+},
+{
+"a": [
+575,
+790
+],
+"b": [
+330,
+690
+],
+"what": "left man's torso and arm -> snow bank at left: right",
+"sure": 0.7
+},
+{
+"a": [
+40,
+895
+],
+"b": [
+40,
+803
+],
+"what": "left man's hand -> left chair seat: top",
+"sure": 0.7
+},
+{
+"a": [
+60,
+1015
+],
+"b": [
+20,
+985
+],
+"what": "left man's hand -> left chair seat: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+960
+],
+"b": [
+0,
+880
+],
+"what": "left man's hand -> left chair seat: left",
+"sure": 0.7
+},
+{
+"a": [
+128,
+965
+],
+"b": [
+152,
+890
+],
+"what": "left man's hand -> left chair seat: right",
+"sure": 0.7
+},
+{
+"a": [
+170,
+1005
+],
+"b": [
+130,
+950
+],
+"what": "left man's knee -> left chair leg: top",
+"sure": 0.7
+},
+{
+"a": [
+120,
+1275
+],
+"b": [
+140,
+1190
+],
+"what": "left man's knee -> left chair leg: bottom",
+"sure": 0.7
+},
+{
+"a": [
+15,
+1200
+],
+"b": [
+122,
+1000
+],
+"what": "left man's knee -> left chair leg: left",
+"sure": 0.7
+},
+{
+"a": [
+260,
+1050
+],
+"b": [
+164,
+1170
+],
+"what": "left man's knee -> left chair leg: right",
+"sure": 0.7
+},
+{
+"a": [
+150,
+1255
+],
+"b": [
+340,
+1362
+],
+"what": "left man's shoe -> trodden snow left of the base: top",
+"sure": 0.7
+},
+{
+"a": [
+160,
+1410
+],
+"b": [
+360,
+1470
+],
+"what": "left man's shoe -> trodden snow left of the base: bottom",
+"sure": 0.7
+},
+{
+"a": [
+95,
+1350
+],
+"b": [
+285,
+1395
+],
+"what": "left man's shoe -> trodden snow left of the base: left",
+"sure": 0.7
+},
+{
+"a": [
+217,
+1320
+],
+"b": [
+405,
+1430
+],
+"what": "left man's shoe -> trodden snow left of the base: right",
+"sure": 0.7
+},
+{
+"a": [
+430,
+758
+],
+"b": [
+300,
+730
+],
+"what": "snow between left man and ball -> snow floor beside the middle ball: top",
+"sure": 0.7
+},
+{
+"a": [
+400,
+868
+],
+"b": [
+280,
+830
+],
+"what": "snow between left man and ball -> snow floor beside the middle ball: bottom",
+"sure": 0.7
+},
+{
+"a": [
+374,
+830
+],
+"b": [
+255,
+785
+],
+"what": "snow between left man and ball -> snow floor beside the middle ball: left",
+"sure": 0.7
+},
+{
+"a": [
+478,
+800
+],
+"b": [
+335,
+790
+],
+"what": "snow between left man and ball -> snow floor beside the middle ball: right",
+"sure": 0.7
+},
+{
+"a": [
+240,
+900
+],
+"b": [
+215,
+867
+],
+"what": "left man's hip -> snow lump on the floor: top",
+"sure": 0.7
+},
+{
+"a": [
+265,
+985
+],
+"b": [
+215,
+946
+],
+"what": "left man's hip -> snow lump on the floor: bottom",
+"sure": 0.7
+},
+{
+"a": [
+200,
+950
+],
+"b": [
+168,
+910
+],
+"what": "left man's hip -> snow lump on the floor: left",
+"sure": 0.7
+},
+{
+"a": [
+300,
+940
+],
+"b": [
+254,
+905
+],
+"what": "left man's hip -> snow lump on the floor: right",
+"sure": 0.7
+},
+{
+"a": [
+560,
+500
+],
+"b": [
+660,
+448
+],
+"what": "snow bank between the men -> snow-capped planter right of the head: top",
+"sure": 0.7
+},
+{
+"a": [
+540,
+680
+],
+"b": [
+685,
+565
+],
+"what": "snow bank between the men -> snow-capped planter right of the head: bottom",
+"sure": 0.7
+},
+{
+"a": [
+470,
+570
+],
+"b": [
+610,
+500
+],
+"what": "snow bank between the men -> snow-capped planter right of the head: left",
+"sure": 0.7
+},
+{
+"a": [
+672,
+520
+],
+"b": [
+755,
+465
+],
+"what": "snow bank between the men -> snow-capped planter right of the head: right",
+"sure": 0.7
+},
+{
+"a": [
+605,
+636
+],
+"b": [
+372,
+322
+],
+"what": "tiny snowman head -> snowman head: left eye",
+"sure": 0.9
+},
+{
+"a": [
+637,
+636
+],
+"b": [
+455,
+335
+],
+"what": "tiny snowman head -> snowman head: right eye",
+"sure": 0.9
+},
+{
+"a": [
+614,
+617
+],
+"b": [
+490,
+232
+],
+"what": "tiny snowman head -> snowman head: top",
+"sure": 0.9
+},
+{
+"a": [
+755,
+232
+],
+"b": [
+860,
+320
+],
+"what": "right man's head in the hood -> snowy branches on the wall: top",
+"sure": 0.7
+},
+{
+"a": [
+820,
+545
+],
+"b": [
+850,
+470
+],
+"what": "right man's head in the hood -> snowy branches on the wall: bottom",
+"sure": 0.7
+},
+{
+"a": [
+650,
+420
+],
+"b": [
+700,
+400
+],
+"what": "right man's head in the hood -> snowy branches on the wall: left",
+"sure": 0.7
+},
+{
+"a": [
+942,
+380
+],
+"b": [
+1005,
+315
+],
+"what": "right man's head in the hood -> snowy branches on the wall: right",
+"sure": 0.7
+},
+{
+"a": [
+940,
+303
+],
+"b": [
+1078,
+280
+],
+"what": "right man's collar and shoulder -> right chair backrest at the frame edge: top",
+"sure": 0.7
+},
+{
+"a": [
+1010,
+560
+],
+"b": [
+1065,
+550
+],
+"what": "right man's collar and shoulder -> right chair backrest at the frame edge: bottom",
+"sure": 0.7
+},
+{
+"a": [
+945,
+400
+],
+"b": [
+1048,
+480
+],
+"what": "right man's collar and shoulder -> right chair backrest at the frame edge: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+420
+],
+"b": [
+1079,
+420
+],
+"what": "right man's collar and shoulder -> right chair backrest at the frame edge: right",
+"sure": 0.7
+},
+{
+"a": [
+860,
+545
+],
+"b": [
+825,
+465
+],
+"what": "right man's torso and sleeve -> burlap planter: top",
+"sure": 0.7
+},
+{
+"a": [
+870,
+900
+],
+"b": [
+830,
+720
+],
+"what": "right man's torso and sleeve -> burlap planter: bottom",
+"sure": 0.7
+},
+{
+"a": [
+672,
+610
+],
+"b": [
+718,
+535
+],
+"what": "right man's torso and sleeve -> burlap planter: left",
+"sure": 0.7
+},
+{
+"a": [
+1060,
+640
+],
+"b": [
+950,
+500
+],
+"what": "right man's torso and sleeve -> burlap planter: right",
+"sure": 0.7
+},
+{
+"a": [
+1000,
+738
+],
+"b": [
+1060,
+558
+],
+"what": "right man's hands and thigh -> right chair seat and leg: top",
+"sure": 0.7
+},
+{
+"a": [
+955,
+982
+],
+"b": [
+888,
+995
+],
+"what": "right man's hands and thigh -> right chair seat and leg: bottom",
+"sure": 0.7
+},
+{
+"a": [
+890,
+830
+],
+"b": [
+866,
+740
+],
+"what": "right man's hands and thigh -> right chair seat and leg: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+900
+],
+"b": [
+1079,
+820
+],
+"what": "right man's hands and thigh -> right chair seat and leg: right",
+"sure": 0.7
+},
+{
+"a": [
+905,
+945
+],
+"b": [
+960,
+835
+],
+"what": "right man's shin and shoe -> snow rubble under the right chair: top",
+"sure": 0.7
+},
+{
+"a": [
+957,
+1248
+],
+"b": [
+1000,
+1035
+],
+"what": "right man's shin and shoe -> snow rubble under the right chair: bottom",
+"sure": 0.7
+},
+{
+"a": [
+940,
+1080
+],
+"b": [
+902,
+925
+],
+"what": "right man's shin and shoe -> snow rubble under the right chair: left",
+"sure": 0.7
+},
+{
+"a": [
+1046,
+1160
+],
+"b": [
+1079,
+930
+],
+"what": "right man's shin and shoe -> snow rubble under the right chair: right",
+"sure": 0.7
+},
+{
+"a": [
+250,
+1477
+],
+"b": [
+250,
+1505
+],
+"what": "snow ridge in the foreground, left half -> table corner: top",
+"sure": 0.7
+},
+{
+"a": [
+250,
+1619
+],
+"b": [
+250,
+1619
+],
+"what": "snow ridge in the foreground, left half -> table corner: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1505
+],
+"b": [
+0,
+1412
+],
+"what": "snow ridge in the foreground, left half -> table corner: left",
+"sure": 0.7
+},
+{
+"a": [
+520,
+1477
+],
+"b": [
+500,
+1580
+],
+"what": "snow ridge in the foreground, left half -> table corner: right",
+"sure": 0.7
+}
+],
+"9_10": [
+{
+"a": [
+172,
+880
+],
+"b": [
+100,
+785
+],
+"what": "left chair cushion, frame and leg -> left chair: top",
+"sure": 0.9
+},
+{
+"a": [
+152,
+1210
+],
+"b": [
+118,
+1120
+],
+"what": "left chair cushion, frame and leg -> left chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1010
+],
+"b": [
+0,
+945
+],
+"what": "left chair cushion, frame and leg -> left chair: left",
+"sure": 0.9
+},
+{
+"a": [
+178,
+1000
+],
+"b": [
+146,
+850
+],
+"what": "left chair cushion, frame and leg -> left chair: right",
+"sure": 0.9
+},
+{
+"a": [
+10,
+790
+],
+"b": [
+10,
+610
+],
+"what": "snow cap on the left chair -> left man's forearm and glove: top",
+"sure": 0.7
+},
+{
+"a": [
+100,
+955
+],
+"b": [
+400,
+793
+],
+"what": "snow cap on the left chair -> left man's forearm and glove: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+880
+],
+"b": [
+0,
+700
+],
+"what": "snow cap on the left chair -> left man's forearm and glove: left",
+"sure": 0.7
+},
+{
+"a": [
+174,
+885
+],
+"b": [
+430,
+680
+],
+"what": "snow cap on the left chair -> left man's forearm and glove: right",
+"sure": 0.7
+},
+{
+"a": [
+100,
+202
+],
+"b": [
+150,
+0
+],
+"what": "left dark wall panel -> left man's torso and hood: top",
+"sure": 0.7
+},
+{
+"a": [
+40,
+572
+],
+"b": [
+20,
+590
+],
+"what": "left dark wall panel -> left man's torso and hood: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+400
+],
+"b": [
+0,
+300
+],
+"what": "left dark wall panel -> left man's torso and hood: left",
+"sure": 0.7
+},
+{
+"a": [
+214,
+225
+],
+"b": [
+292,
+25
+],
+"what": "left dark wall panel -> left man's torso and hood: right",
+"sure": 0.7
+},
+{
+"a": [
+120,
+552
+],
+"b": [
+92,
+415
+],
+"what": "low beige wall, left part -> left man's hanging glove: top",
+"sure": 0.7
+},
+{
+"a": [
+90,
+655
+],
+"b": [
+180,
+588
+],
+"what": "low beige wall, left part -> left man's hanging glove: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+620
+],
+"b": [
+74,
+500
+],
+"what": "low beige wall, left part -> left man's hanging glove: left",
+"sure": 0.7
+},
+{
+"a": [
+212,
+570
+],
+"b": [
+235,
+548
+],
+"what": "low beige wall, left part -> left man's hanging glove: right",
+"sure": 0.7
+},
+{
+"a": [
+280,
+200
+],
+"b": [
+440,
+0
+],
+"what": "dark wall panel left of the head -> right man's left sleeve: top",
+"sure": 0.7
+},
+{
+"a": [
+285,
+535
+],
+"b": [
+350,
+445
+],
+"what": "dark wall panel left of the head -> right man's left sleeve: bottom",
+"sure": 0.7
+},
+{
+"a": [
+216,
+380
+],
+"b": [
+325,
+432
+],
+"what": "dark wall panel left of the head -> right man's left sleeve: left",
+"sure": 0.7
+},
+{
+"a": [
+343,
+370
+],
+"b": [
+405,
+240
+],
+"what": "dark wall panel left of the head -> right man's left sleeve: right",
+"sure": 0.7
+},
+{
+"a": [
+290,
+545
+],
+"b": [
+310,
+335
+],
+"what": "low beige wall, right part -> snowy planter behind: top",
+"sure": 0.7
+},
+{
+"a": [
+290,
+640
+],
+"b": [
+275,
+490
+],
+"what": "low beige wall, right part -> snowy planter behind: bottom",
+"sure": 0.7
+},
+{
+"a": [
+216,
+590
+],
+"b": [
+224,
+378
+],
+"what": "low beige wall, right part -> snowy planter behind: left",
+"sure": 0.7
+},
+{
+"a": [
+345,
+590
+],
+"b": [
+384,
+395
+],
+"what": "low beige wall, right part -> snowy planter behind: right",
+"sure": 0.7
+},
+{
+"a": [
+300,
+628
+],
+"b": [
+362,
+445
+],
+"what": "snow bank under the low wall -> right man's left hand: top",
+"sure": 0.7
+},
+{
+"a": [
+250,
+740
+],
+"b": [
+262,
+585
+],
+"what": "snow bank under the low wall -> right man's left hand: bottom",
+"sure": 0.7
+},
+{
+"a": [
+212,
+690
+],
+"b": [
+241,
+553
+],
+"what": "snow bank under the low wall -> right man's left hand: left",
+"sure": 0.7
+},
+{
+"a": [
+343,
+700
+],
+"b": [
+385,
+480
+],
+"what": "snow bank under the low wall -> right man's left hand: right",
+"sure": 0.7
+},
+{
+"a": [
+790,
+208
+],
+"b": [
+800,
+0
+],
+"what": "dark wall panel right of the head -> right man's torso and right sleeve: top",
+"sure": 0.7
+},
+{
+"a": [
+790,
+470
+],
+"b": [
+745,
+490
+],
+"what": "dark wall panel right of the head -> right man's torso and right sleeve: bottom",
+"sure": 0.7
+},
+{
+"a": [
+668,
+350
+],
+"b": [
+708,
+340
+],
+"what": "dark wall panel right of the head -> right man's torso and right sleeve: left",
+"sure": 0.7
+},
+{
+"a": [
+920,
+350
+],
+"b": [
+970,
+340
+],
+"what": "dark wall panel right of the head -> right man's torso and right sleeve: right",
+"sure": 0.7
+},
+{
+"a": [
+690,
+508
+],
+"b": [
+820,
+512
+],
+"what": "snow on the long planter -> right man's right hand: top",
+"sure": 0.7
+},
+{
+"a": [
+735,
+600
+],
+"b": [
+775,
+703
+],
+"what": "snow on the long planter -> right man's right hand: bottom",
+"sure": 0.7
+},
+{
+"a": [
+628,
+520
+],
+"b": [
+752,
+655
+],
+"what": "snow on the long planter -> right man's right hand: left",
+"sure": 0.7
+},
+{
+"a": [
+785,
+550
+],
+"b": [
+868,
+640
+],
+"what": "snow on the long planter -> right man's right hand: right",
+"sure": 0.7
+},
+{
+"a": [
+890,
+532
+],
+"b": [
+890,
+530
+],
+"what": "round burlap pot -> right man's thigh: top",
+"sure": 0.7
+},
+{
+"a": [
+880,
+797
+],
+"b": [
+885,
+890
+],
+"what": "round burlap pot -> right man's thigh: bottom",
+"sure": 0.7
+},
+{
+"a": [
+786,
+600
+],
+"b": [
+803,
+780
+],
+"what": "round burlap pot -> right man's thigh: left",
+"sure": 0.7
+},
+{
+"a": [
+1022,
+575
+],
+"b": [
+962,
+560
+],
+"what": "round burlap pot -> right man's thigh: right",
+"sure": 0.7
+},
+{
+"a": [
+935,
+845
+],
+"b": [
+930,
+905
+],
+"what": "right chair's leg -> right man's lower leg and boot: top",
+"sure": 0.7
+},
+{
+"a": [
+930,
+1060
+],
+"b": [
+915,
+1410
+],
+"what": "right chair's leg -> right man's lower leg and boot: bottom",
+"sure": 0.7
+},
+{
+"a": [
+914,
+950
+],
+"b": [
+862,
+1330
+],
+"what": "right chair's leg -> right man's lower leg and boot: left",
+"sure": 0.7
+},
+{
+"a": [
+942,
+950
+],
+"b": [
+985,
+1095
+],
+"what": "right chair's leg -> right man's lower leg and boot: right",
+"sure": 0.7
+},
+{
+"a": [
+1070,
+658
+],
+"b": [
+1010,
+508
+],
+"what": "right chair seat -> right chair seat: top",
+"sure": 0.9
+},
+{
+"a": [
+1070,
+896
+],
+"b": [
+1070,
+825
+],
+"what": "right chair seat -> right chair seat: bottom",
+"sure": 0.9
+},
+{
+"a": [
+911,
+785
+],
+"b": [
+942,
+740
+],
+"what": "right chair seat -> right chair seat: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+780
+],
+"b": [
+1079,
+680
+],
+"what": "right chair seat -> right chair seat: right",
+"sure": 0.9
+},
+{
+"a": [
+1050,
+345
+],
+"b": [
+1060,
+222
+],
+"what": "snowy shrub at the right -> right chair's backrest: top",
+"sure": 0.7
+},
+{
+"a": [
+1000,
+540
+],
+"b": [
+1050,
+508
+],
+"what": "snowy shrub at the right -> right chair's backrest: bottom",
+"sure": 0.7
+},
+{
+"a": [
+905,
+470
+],
+"b": [
+990,
+420
+],
+"what": "snowy shrub at the right -> right chair's backrest: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+470
+],
+"b": [
+1079,
+360
+],
+"what": "snowy shrub at the right -> right chair's backrest: right",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1365
+],
+"b": [
+0,
+1425
+],
+"what": "snowy table -> snowy table: top",
+"sure": 0.9
+},
+{
+"a": [
+300,
+1619
+],
+"b": [
+180,
+1619
+],
+"what": "snowy table -> snowy table: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1500
+],
+"b": [
+0,
+1530
+],
+"what": "snowy table -> snowy table: left",
+"sure": 0.9
+},
+{
+"a": [
+512,
+1590
+],
+"b": [
+350,
+1615
+],
+"what": "snowy table -> snowy table: right",
+"sure": 0.9
+},
+{
+"a": [
+-36,
+1316
+],
+"b": [
+30,
+1316
+],
+"what": "left frame edge -> left man's shoe: top",
+"sure": 0.7
+},
+{
+"a": [
+-58,
+1388
+],
+"b": [
+8,
+1388
+],
+"what": "left frame edge -> left man's shoe: bottom",
+"sure": 0.7
+},
+{
+"a": [
+-66,
+1350
+],
+"b": [
+0,
+1350
+],
+"what": "left frame edge -> left man's shoe: left",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1345
+],
+"b": [
+66,
+1345
+],
+"what": "left frame edge -> left man's shoe: right",
+"sure": 0.7
+},
+{
+"a": [
+0,
+50
+],
+"b": [
+0,
+-98
+],
+"what": "wall cap: top of the snow at x=0 (above the frame in B, estimated)",
+"sure": 0.4
+},
+{
+"a": [
+540,
+37
+],
+"b": [
+540,
+-100
+],
+"what": "wall cap: top of the snow at x=540 (above the frame in B, estimated)",
+"sure": 0.4
+},
+{
+"a": [
+1079,
+82
+],
+"b": [
+1079,
+-26
+],
+"what": "wall cap: top of the snow at x=1079 (above the frame in B, estimated)",
+"sure": 0.5
+},
+{
+"a": [
+1079,
+221
+],
+"b": [
+1079,
+113
+],
+"what": "wall cap: lower edge at x=1079",
+"sure": 0.9
+},
+{
+"a": [
+383,
+325
+],
+"b": [
+441,
+372
+],
+"what": "left eye",
+"sure": 0.9
+},
+{
+"a": [
+465,
+340
+],
+"b": [
+527,
+399
+],
+"what": "right eye",
+"sure": 0.9
+},
+{
+"a": [
+423,
+503
+],
+"b": [
+455,
+535
+],
+"what": "mouth -> nozzle grip in the mouth",
+"sure": 0.9
+},
+{
+"a": [
+375,
+398
+],
+"b": [
+430,
+460
+],
+"what": "nose tip",
+"sure": 0.9
+},
+{
+"a": [
+490,
+236
+],
+"b": [
+555,
+276
+],
+"what": "head's top under the hat",
+"sure": 0.9
+},
+{
+"a": [
+320,
+171
+],
+"b": [
+362,
+198
+],
+"what": "wreath hat: left end",
+"sure": 0.9
+},
+{
+"a": [
+668,
+150
+],
+"b": [
+736,
+182
+],
+"what": "wreath hat: right end",
+"sure": 0.9
+},
+{
+"a": [
+706,
+598
+],
+"b": [
+755,
+608
+],
+"what": "body -> vest: right shoulder",
+"sure": 0.7
+},
+{
+"a": [
+366,
+770
+],
+"b": [
+360,
+797
+],
+"what": "body -> vest: left edge where it comes out from under the gun",
+"sure": 0.7
+},
+{
+"a": [
+360,
+1046
+],
+"b": [
+324,
+1038
+],
+"what": "body -> vest: left bottom corner",
+"sure": 0.7
+},
+{
+"a": [
+675,
+1210
+],
+"b": [
+682,
+1220
+],
+"what": "body -> vest: right bottom corner",
+"sure": 0.7
+},
+{
+"a": [
+375,
+690
+],
+"b": [
+93,
+630
+],
+"what": "body -> gun: stock end",
+"sure": 0.7
+},
+{
+"a": [
+565,
+670
+],
+"b": [
+598,
+708
+],
+"what": "body -> gun: muzzle",
+"sure": 0.7
+}
+],
+"10_11": [
+{
+"a": [
+100,
+785
+],
+"b": [
+158,
+895
+],
+"what": "left chair -> left chair cushion, frame and leg: top",
+"sure": 0.9
+},
+{
+"a": [
+118,
+1120
+],
+"b": [
+140,
+1240
+],
+"what": "left chair -> left chair cushion, frame and leg: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+945
+],
+"b": [
+0,
+1015
+],
+"what": "left chair -> left chair cushion, frame and leg: left",
+"sure": 0.9
+},
+{
+"a": [
+146,
+850
+],
+"b": [
+163,
+940
+],
+"what": "left chair -> left chair cushion, frame and leg: right",
+"sure": 0.9
+},
+{
+"a": [
+10,
+610
+],
+"b": [
+135,
+880
+],
+"what": "left man's forearm and glove -> snow cap on the left chair: top",
+"sure": 0.7
+},
+{
+"a": [
+400,
+793
+],
+"b": [
+110,
+942
+],
+"what": "left man's forearm and glove -> snow cap on the left chair: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+700
+],
+"b": [
+0,
+925
+],
+"what": "left man's forearm and glove -> snow cap on the left chair: left",
+"sure": 0.7
+},
+{
+"a": [
+430,
+680
+],
+"b": [
+162,
+898
+],
+"what": "left man's forearm and glove -> snow cap on the left chair: right",
+"sure": 0.7
+},
+{
+"a": [
+150,
+0
+],
+"b": [
+70,
+232
+],
+"what": "left man's torso and hood -> left dark wall panel: top",
+"sure": 0.7
+},
+{
+"a": [
+20,
+590
+],
+"b": [
+40,
+602
+],
+"what": "left man's torso and hood -> left dark wall panel: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+300
+],
+"b": [
+0,
+400
+],
+"what": "left man's torso and hood -> left dark wall panel: left",
+"sure": 0.7
+},
+{
+"a": [
+292,
+25
+],
+"b": [
+140,
+245
+],
+"what": "left man's torso and hood -> left dark wall panel: right",
+"sure": 0.7
+},
+{
+"a": [
+92,
+415
+],
+"b": [
+100,
+598
+],
+"what": "left man's hanging glove -> low beige wall, left part: top",
+"sure": 0.7
+},
+{
+"a": [
+180,
+588
+],
+"b": [
+100,
+690
+],
+"what": "left man's hanging glove -> low beige wall, left part: bottom",
+"sure": 0.7
+},
+{
+"a": [
+74,
+500
+],
+"b": [
+0,
+650
+],
+"what": "left man's hanging glove -> low beige wall, left part: left",
+"sure": 0.7
+},
+{
+"a": [
+235,
+548
+],
+"b": [
+205,
+620
+],
+"what": "left man's hanging glove -> low beige wall, left part: right",
+"sure": 0.7
+},
+{
+"a": [
+440,
+0
+],
+"b": [
+222,
+150
+],
+"what": "right man's left sleeve -> fir tuft on the left branch: top",
+"sure": 0.7
+},
+{
+"a": [
+350,
+445
+],
+"b": [
+240,
+290
+],
+"what": "right man's left sleeve -> fir tuft on the left branch: bottom",
+"sure": 0.7
+},
+{
+"a": [
+325,
+432
+],
+"b": [
+162,
+232
+],
+"what": "right man's left sleeve -> fir tuft on the left branch: left",
+"sure": 0.7
+},
+{
+"a": [
+405,
+240
+],
+"b": [
+294,
+165
+],
+"what": "right man's left sleeve -> fir tuft on the left branch: right",
+"sure": 0.7
+},
+{
+"a": [
+362,
+445
+],
+"b": [
+250,
+300
+],
+"what": "right man's left hand -> left branch arm: top",
+"sure": 0.7
+},
+{
+"a": [
+262,
+585
+],
+"b": [
+392,
+600
+],
+"what": "right man's left hand -> left branch arm: bottom",
+"sure": 0.7
+},
+{
+"a": [
+241,
+553
+],
+"b": [
+312,
+472
+],
+"what": "right man's left hand -> left branch arm: left",
+"sure": 0.7
+},
+{
+"a": [
+385,
+480
+],
+"b": [
+326,
+466
+],
+"what": "right man's left hand -> left branch arm: right",
+"sure": 0.7
+},
+{
+"a": [
+310,
+335
+],
+"b": [
+345,
+570
+],
+"what": "snowy planter behind -> long planter's left end: top",
+"sure": 0.9
+},
+{
+"a": [
+275,
+490
+],
+"b": [
+330,
+648
+],
+"what": "snowy planter behind -> long planter's left end: bottom",
+"sure": 0.9
+},
+{
+"a": [
+224,
+378
+],
+"b": [
+296,
+595
+],
+"what": "snowy planter behind -> long planter's left end: left",
+"sure": 0.9
+},
+{
+"a": [
+384,
+395
+],
+"b": [
+396,
+600
+],
+"what": "snowy planter behind -> long planter's left end: right",
+"sure": 0.9
+},
+{
+"a": [
+800,
+0
+],
+"b": [
+800,
+262
+],
+"what": "right man's torso and right sleeve -> dark wall panel right of the head: top",
+"sure": 0.7
+},
+{
+"a": [
+745,
+490
+],
+"b": [
+790,
+480
+],
+"what": "right man's torso and right sleeve -> dark wall panel right of the head: bottom",
+"sure": 0.7
+},
+{
+"a": [
+708,
+340
+],
+"b": [
+692,
+380
+],
+"what": "right man's torso and right sleeve -> dark wall panel right of the head: left",
+"sure": 0.7
+},
+{
+"a": [
+970,
+340
+],
+"b": [
+904,
+380
+],
+"what": "right man's torso and right sleeve -> dark wall panel right of the head: right",
+"sure": 0.7
+},
+{
+"a": [
+820,
+512
+],
+"b": [
+1079,
+405
+],
+"what": "right man's right hand -> right branch arm: top",
+"sure": 0.7
+},
+{
+"a": [
+775,
+703
+],
+"b": [
+738,
+636
+],
+"what": "right man's right hand -> right branch arm: bottom",
+"sure": 0.7
+},
+{
+"a": [
+752,
+655
+],
+"b": [
+866,
+498
+],
+"what": "right man's right hand -> right branch arm: left",
+"sure": 0.7
+},
+{
+"a": [
+868,
+640
+],
+"b": [
+874,
+508
+],
+"what": "right man's right hand -> right branch arm: right",
+"sure": 0.7
+},
+{
+"a": [
+890,
+530
+],
+"b": [
+880,
+590
+],
+"what": "right man's thigh -> round burlap pot: top",
+"sure": 0.7
+},
+{
+"a": [
+885,
+890
+],
+"b": [
+860,
+853
+],
+"what": "right man's thigh -> round burlap pot: bottom",
+"sure": 0.7
+},
+{
+"a": [
+803,
+780
+],
+"b": [
+772,
+645
+],
+"what": "right man's thigh -> round burlap pot: left",
+"sure": 0.7
+},
+{
+"a": [
+962,
+560
+],
+"b": [
+995,
+630
+],
+"what": "right man's thigh -> round burlap pot: right",
+"sure": 0.7
+},
+{
+"a": [
+930,
+905
+],
+"b": [
+905,
+900
+],
+"what": "right man's lower leg and boot -> right chair's leg: top",
+"sure": 0.7
+},
+{
+"a": [
+915,
+1410
+],
+"b": [
+905,
+1112
+],
+"what": "right man's lower leg and boot -> right chair's leg: bottom",
+"sure": 0.7
+},
+{
+"a": [
+862,
+1330
+],
+"b": [
+892,
+1000
+],
+"what": "right man's lower leg and boot -> right chair's leg: left",
+"sure": 0.7
+},
+{
+"a": [
+985,
+1095
+],
+"b": [
+917,
+1000
+],
+"what": "right man's lower leg and boot -> right chair's leg: right",
+"sure": 0.7
+},
+{
+"a": [
+1010,
+508
+],
+"b": [
+1070,
+702
+],
+"what": "right chair seat -> right chair seat: top",
+"sure": 0.9
+},
+{
+"a": [
+1070,
+825
+],
+"b": [
+1070,
+940
+],
+"what": "right chair seat -> right chair seat: bottom",
+"sure": 0.9
+},
+{
+"a": [
+942,
+740
+],
+"b": [
+891,
+845
+],
+"what": "right chair seat -> right chair seat: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+680
+],
+"b": [
+1079,
+820
+],
+"what": "right chair seat -> right chair seat: right",
+"sure": 0.9
+},
+{
+"a": [
+1060,
+222
+],
+"b": [
+1150,
+222
+],
+"what": "right chair's backrest -> right frame edge: top",
+"sure": 0.7
+},
+{
+"a": [
+1050,
+508
+],
+"b": [
+1140,
+508
+],
+"what": "right chair's backrest -> right frame edge: bottom",
+"sure": 0.7
+},
+{
+"a": [
+990,
+420
+],
+"b": [
+1080,
+420
+],
+"what": "right chair's backrest -> right frame edge: left",
+"sure": 0.7
+},
+{
+"a": [
+1079,
+360
+],
+"b": [
+1169,
+360
+],
+"what": "right chair's backrest -> right frame edge: right",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1425
+],
+"b": [
+0,
+1302
+],
+"what": "snowy table -> table: top",
+"sure": 0.9
+},
+{
+"a": [
+180,
+1619
+],
+"b": [
+390,
+1619
+],
+"what": "snowy table -> table: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1530
+],
+"b": [
+0,
+1480
+],
+"what": "snowy table -> table: left",
+"sure": 0.9
+},
+{
+"a": [
+350,
+1615
+],
+"b": [
+575,
+1545
+],
+"what": "snowy table -> table: right",
+"sure": 0.9
+},
+{
+"a": [
+30,
+1316
+],
+"b": [
+-36,
+1316
+],
+"what": "left man's shoe -> left frame edge: top",
+"sure": 0.7
+},
+{
+"a": [
+8,
+1388
+],
+"b": [
+-58,
+1388
+],
+"what": "left man's shoe -> left frame edge: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1350
+],
+"b": [
+-66,
+1350
+],
+"what": "left man's shoe -> left frame edge: left",
+"sure": 0.7
+},
+{
+"a": [
+66,
+1345
+],
+"b": [
+0,
+1345
+],
+"what": "left man's shoe -> left frame edge: right",
+"sure": 0.7
+},
+{
+"a": [
+402,
+325
+],
+"b": [
+348,
+264
+],
+"what": "side of the head -> left fir sprig: top",
+"sure": 0.7
+},
+{
+"a": [
+402,
+350
+],
+"b": [
+340,
+358
+],
+"what": "side of the head -> left fir sprig: bottom",
+"sure": 0.7
+},
+{
+"a": [
+390,
+338
+],
+"b": [
+288,
+310
+],
+"what": "side of the head -> left fir sprig: left",
+"sure": 0.7
+},
+{
+"a": [
+415,
+338
+],
+"b": [
+400,
+320
+],
+"what": "side of the head -> left fir sprig: right",
+"sure": 0.7
+},
+{
+"a": [
+680,
+320
+],
+"b": [
+692,
+237
+],
+"what": "side of the head -> right fir sprig: top",
+"sure": 0.7
+},
+{
+"a": [
+668,
+350
+],
+"b": [
+645,
+344
+],
+"what": "side of the head -> right fir sprig: bottom",
+"sure": 0.7
+},
+{
+"a": [
+660,
+336
+],
+"b": [
+615,
+312
+],
+"what": "side of the head -> right fir sprig: left",
+"sure": 0.7
+},
+{
+"a": [
+690,
+330
+],
+"b": [
+699,
+262
+],
+"what": "side of the head -> right fir sprig: right",
+"sure": 0.7
+},
+{
+"a": [
+0,
+-98
+],
+"b": [
+0,
+76
+],
+"what": "wall cap: top of the snow at x=0 (above the frame in A, estimated)",
+"sure": 0.4
+},
+{
+"a": [
+540,
+-100
+],
+"b": [
+540,
+78
+],
+"what": "wall cap: top of the snow at x=540 (above the frame in A, estimated)",
+"sure": 0.4
+},
+{
+"a": [
+1079,
+-26
+],
+"b": [
+1079,
+136
+],
+"what": "wall cap: top of the snow at x=1079 (above the frame in A, estimated)",
+"sure": 0.5
+},
+{
+"a": [
+1079,
+113
+],
+"b": [
+1079,
+278
+],
+"what": "wall cap: lower edge at x=1079",
+"sure": 0.9
+},
+{
+"a": [
+441,
+372
+],
+"b": [
+428,
+344
+],
+"what": "left eye",
+"sure": 0.9
+},
+{
+"a": [
+527,
+399
+],
+"b": [
+510,
+361
+],
+"what": "right eye",
+"sure": 0.9
+},
+{
+"a": [
+455,
+535
+],
+"b": [
+438,
+488
+],
+"what": "mouth: nozzle grip",
+"sure": 0.9
+},
+{
+"a": [
+408,
+578
+],
+"b": [
+400,
+540
+],
+"what": "nozzle: free end",
+"sure": 0.9
+},
+{
+"a": [
+430,
+460
+],
+"b": [
+415,
+395
+],
+"what": "nose tip",
+"sure": 0.9
+},
+{
+"a": [
+555,
+276
+],
+"b": [
+535,
+253
+],
+"what": "head's top under the hat",
+"sure": 0.9
+},
+{
+"a": [
+362,
+198
+],
+"b": [
+362,
+183
+],
+"what": "wreath hat: left end",
+"sure": 0.9
+},
+{
+"a": [
+736,
+182
+],
+"b": [
+699,
+185
+],
+"what": "wreath hat: right end",
+"sure": 0.9
+},
+{
+"a": [
+755,
+608
+],
+"b": [
+768,
+608
+],
+"what": "vest: right shoulder",
+"sure": 0.9
+},
+{
+"a": [
+360,
+797
+],
+"b": [
+348,
+812
+],
+"what": "vest: left edge where it comes out from under the gun",
+"sure": 0.9
+},
+{
+"a": [
+324,
+1038
+],
+"b": [
+374,
+1061
+],
+"what": "vest: left bottom corner",
+"sure": 0.9
+},
+{
+"a": [
+682,
+1220
+],
+"b": [
+575,
+1116
+],
+"what": "vest: right bottom corner",
+"sure": 0.9
+},
+{
+"a": [
+807,
+985
+],
+"b": [
+826,
+1008
+],
+"what": "vest: right side hem",
+"sure": 0.9
+},
+{
+"a": [
+93,
+630
+],
+"b": [
+27,
+855
+],
+"what": "gun: stock end",
+"sure": 0.9
+},
+{
+"a": [
+598,
+708
+],
+"b": [
+764,
+675
+],
+"what": "gun: muzzle",
+"sure": 0.9
+}
+],
+"11_12": [
+{
+"a": [
+120,
+884
+],
+"b": [
+150,
+868
+],
+"what": "left chair -> left chair: top",
+"sure": 0.9
+},
+{
+"a": [
+140,
+1240
+],
+"b": [
+173,
+1246
+],
+"what": "left chair -> left chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1040
+],
+"b": [
+0,
+1058
+],
+"what": "left chair -> left chair: left",
+"sure": 0.9
+},
+{
+"a": [
+164,
+935
+],
+"b": [
+200,
+935
+],
+"what": "left chair -> left chair: right",
+"sure": 0.9
+},
+{
+"a": [
+1075,
+702
+],
+"b": [
+1075,
+742
+],
+"what": "right chair -> right chair: top",
+"sure": 0.9
+},
+{
+"a": [
+905,
+1112
+],
+"b": [
+898,
+1130
+],
+"what": "right chair -> right chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+891,
+845
+],
+"b": [
+920,
+840
+],
+"what": "right chair -> right chair: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+888
+],
+"b": [
+1079,
+900
+],
+"what": "right chair -> right chair: right",
+"sure": 0.9
+},
+{
+"a": [
+880,
+590
+],
+"b": [
+890,
+598
+],
+"what": "round burlap pot -> round burlap pot: top",
+"sure": 0.9
+},
+{
+"a": [
+860,
+853
+],
+"b": [
+885,
+840
+],
+"what": "round burlap pot -> round burlap pot: bottom",
+"sure": 0.9
+},
+{
+"a": [
+772,
+645
+],
+"b": [
+790,
+645
+],
+"what": "round burlap pot -> round burlap pot: left",
+"sure": 0.9
+},
+{
+"a": [
+995,
+630
+],
+"b": [
+1012,
+630
+],
+"what": "round burlap pot -> round burlap pot: right",
+"sure": 0.9
+},
+{
+"a": [
+345,
+570
+],
+"b": [
+400,
+570
+],
+"what": "long planter (ends beside the body) -> long planter: top",
+"sure": 0.9
+},
+{
+"a": [
+330,
+648
+],
+"b": [
+395,
+735
+],
+"what": "long planter (ends beside the body) -> long planter: bottom",
+"sure": 0.9
+},
+{
+"a": [
+296,
+595
+],
+"b": [
+358,
+592
+],
+"what": "long planter (ends beside the body) -> long planter: left",
+"sure": 0.9
+},
+{
+"a": [
+735,
+580
+],
+"b": [
+778,
+605
+],
+"what": "long planter (ends beside the body) -> long planter: right",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1302
+],
+"b": [
+0,
+1378
+],
+"what": "table -> table: top",
+"sure": 0.9
+},
+{
+"a": [
+390,
+1619
+],
+"b": [
+300,
+1619
+],
+"what": "table -> table: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1480
+],
+"b": [
+0,
+1520
+],
+"what": "table -> table: left",
+"sure": 0.9
+},
+{
+"a": [
+575,
+1545
+],
+"b": [
+545,
+1617
+],
+"what": "table -> table: right",
+"sure": 0.9
+},
+{
+"a": [
+222,
+150
+],
+"b": [
+-78,
+440
+],
+"what": "fir tuft on the left branch -> left frame edge: top",
+"sure": 0.7
+},
+{
+"a": [
+240,
+290
+],
+"b": [
+-60,
+580
+],
+"what": "fir tuft on the left branch -> left frame edge: bottom",
+"sure": 0.7
+},
+{
+"a": [
+162,
+232
+],
+"b": [
+-138,
+522
+],
+"what": "fir tuft on the left branch -> left frame edge: left",
+"sure": 0.7
+},
+{
+"a": [
+294,
+165
+],
+"b": [
+-6,
+455
+],
+"what": "fir tuft on the left branch -> left frame edge: right",
+"sure": 0.7
+},
+{
+"a": [
+348,
+264
+],
+"b": [
+432,
+705
+],
+"what": "left fir sprig -> collapsed head, left side: top",
+"sure": 0.7
+},
+{
+"a": [
+340,
+358
+],
+"b": [
+425,
+765
+],
+"what": "left fir sprig -> collapsed head, left side: bottom",
+"sure": 0.7
+},
+{
+"a": [
+288,
+310
+],
+"b": [
+415,
+740
+],
+"what": "left fir sprig -> collapsed head, left side: left",
+"sure": 0.7
+},
+{
+"a": [
+400,
+320
+],
+"b": [
+445,
+735
+],
+"what": "left fir sprig -> collapsed head, left side: right",
+"sure": 0.7
+},
+{
+"a": [
+692,
+237
+],
+"b": [
+590,
+672
+],
+"what": "right fir sprig -> collapsed head, right side: top",
+"sure": 0.7
+},
+{
+"a": [
+645,
+344
+],
+"b": [
+575,
+740
+],
+"what": "right fir sprig -> collapsed head, right side: bottom",
+"sure": 0.7
+},
+{
+"a": [
+615,
+312
+],
+"b": [
+558,
+705
+],
+"what": "right fir sprig -> collapsed head, right side: left",
+"sure": 0.7
+},
+{
+"a": [
+699,
+262
+],
+"b": [
+600,
+700
+],
+"what": "right fir sprig -> collapsed head, right side: right",
+"sure": 0.7
+},
+{
+"a": [
+1200,
+800
+],
+"b": [
+1030,
+800
+],
+"what": "right frame edge -> fir sprig hanging at the right: top",
+"sure": 0.7
+},
+{
+"a": [
+1105,
+1090
+],
+"b": [
+935,
+1090
+],
+"what": "right frame edge -> fir sprig hanging at the right: bottom",
+"sure": 0.7
+},
+{
+"a": [
+1082,
+1070
+],
+"b": [
+912,
+1070
+],
+"what": "right frame edge -> fir sprig hanging at the right: left",
+"sure": 0.7
+},
+{
+"a": [
+1249,
+900
+],
+"b": [
+1079,
+900
+],
+"what": "right frame edge -> fir sprig hanging at the right: right",
+"sure": 0.7
+},
+{
+"a": [
+345,
+1275
+],
+"b": [
+320,
+1311
+],
+"what": "body's lower left side -> hanging nozzle: top",
+"sure": 0.7
+},
+{
+"a": [
+350,
+1345
+],
+"b": [
+312,
+1382
+],
+"what": "body's lower left side -> hanging nozzle: bottom",
+"sure": 0.7
+},
+{
+"a": [
+338,
+1335
+],
+"b": [
+308,
+1378
+],
+"what": "body's lower left side -> hanging nozzle: left",
+"sure": 0.7
+},
+{
+"a": [
+358,
+1290
+],
+"b": [
+331,
+1360
+],
+"what": "body's lower left side -> hanging nozzle: right",
+"sure": 0.7
+},
+{
+"a": [
+-10,
+1332
+],
+"b": [
+15,
+1332
+],
+"what": "left frame edge -> wreath on the table: top",
+"sure": 0.7
+},
+{
+"a": [
+-15,
+1434
+],
+"b": [
+10,
+1434
+],
+"what": "left frame edge -> wreath on the table: bottom",
+"sure": 0.7
+},
+{
+"a": [
+-25,
+1385
+],
+"b": [
+0,
+1385
+],
+"what": "left frame edge -> wreath on the table: left",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1345
+],
+"b": [
+25,
+1345
+],
+"what": "left frame edge -> wreath on the table: right",
+"sure": 0.7
+},
+{
+"a": [
+0,
+76
+],
+"b": [
+0,
+64
+],
+"what": "wall cap: top edge at x=0",
+"sure": 0.9
+},
+{
+"a": [
+540,
+78
+],
+"b": [
+540,
+68
+],
+"what": "wall cap: top edge at x=540",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+136
+],
+"b": [
+1079,
+88
+],
+"what": "wall cap: top edge at x=1079",
+"sure": 0.9
+},
+{
+"a": [
+392,
+600
+],
+"b": [
+392,
+782
+],
+"what": "left branch arm: root",
+"sure": 0.9
+},
+{
+"a": [
+320,
+470
+],
+"b": [
+215,
+682
+],
+"what": "left branch arm: middle",
+"sure": 0.9
+},
+{
+"a": [
+246,
+312
+],
+"b": [
+4,
+548
+],
+"what": "left branch arm: snow at the tip",
+"sure": 0.9
+},
+{
+"a": [
+738,
+636
+],
+"b": [
+660,
+820
+],
+"what": "right branch arm: root",
+"sure": 0.9
+},
+{
+"a": [
+870,
+503
+],
+"b": [
+838,
+710
+],
+"what": "right branch arm: middle",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+405
+],
+"b": [
+1012,
+775
+],
+"what": "right branch arm: outer end",
+"sure": 0.9
+},
+{
+"a": [
+428,
+344
+],
+"b": [
+450,
+768
+],
+"what": "left eye -> collapsed head",
+"sure": 0.7
+},
+{
+"a": [
+510,
+361
+],
+"b": [
+520,
+775
+],
+"what": "right eye -> collapsed head",
+"sure": 0.7
+},
+{
+"a": [
+415,
+395
+],
+"b": [
+440,
+810
+],
+"what": "nose tip -> collapsed head",
+"sure": 0.7
+},
+{
+"a": [
+438,
+488
+],
+"b": [
+462,
+865
+],
+"what": "mouth: nozzle grip -> collapsed head",
+"sure": 0.7
+},
+{
+"a": [
+535,
+253
+],
+"b": [
+500,
+662
+],
+"what": "head's top under the hat -> collapsed head's top",
+"sure": 0.9
+},
+{
+"a": [
+362,
+183
+],
+"b": [
+462,
+672
+],
+"what": "wreath hat: left end -> collapsed head's crown",
+"sure": 0.7
+},
+{
+"a": [
+699,
+185
+],
+"b": [
+540,
+668
+],
+"what": "wreath hat: right end -> collapsed head's crown",
+"sure": 0.7
+},
+{
+"a": [
+768,
+608
+],
+"b": [
+702,
+704
+],
+"what": "vest: right shoulder",
+"sure": 0.9
+},
+{
+"a": [
+405,
+622
+],
+"b": [
+414,
+738
+],
+"what": "vest: left shoulder",
+"sure": 0.9
+},
+{
+"a": [
+374,
+1061
+],
+"b": [
+412,
+1203
+],
+"what": "vest: left bottom corner",
+"sure": 0.7
+},
+{
+"a": [
+575,
+1116
+],
+"b": [
+572,
+1244
+],
+"what": "vest: right bottom corner",
+"sure": 0.9
+},
+{
+"a": [
+826,
+1008
+],
+"b": [
+835,
+1130
+],
+"what": "vest: right side hem",
+"sure": 0.9
+},
+{
+"a": [
+27,
+855
+],
+"b": [
+195,
+1338
+],
+"what": "gun: stock end",
+"sure": 0.9
+},
+{
+"a": [
+213,
+762
+],
+"b": [
+276,
+1230
+],
+"what": "gun: stock meets the yellow body",
+"sure": 0.9
+},
+{
+"a": [
+764,
+675
+],
+"b": [
+690,
+918
+],
+"what": "gun: muzzle",
+"sure": 0.9
+}
+],
+"16_17": [
+{
+"a": [
+5,
+808
+],
+"b": [
+100,
+437
+],
+"what": "left chair -> left chair: top",
+"sure": 0.9
+},
+{
+"a": [
+172,
+1246
+],
+"b": [
+388,
+1374
+],
+"what": "left chair -> left chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+940
+],
+"b": [
+0,
+800
+],
+"what": "left chair -> left chair: left",
+"sure": 0.9
+},
+{
+"a": [
+182,
+940
+],
+"b": [
+432,
+1010
+],
+"what": "left chair -> left chair: right",
+"sure": 0.9
+},
+{
+"a": [
+1068,
+727
+],
+"b": [
+1072,
+495
+],
+"what": "right chair -> right chair: top",
+"sure": 0.9
+},
+{
+"a": [
+900,
+1130
+],
+"b": [
+757,
+1425
+],
+"what": "right chair -> right chair: bottom",
+"sure": 0.9
+},
+{
+"a": [
+888,
+850
+],
+"b": [
+752,
+1050
+],
+"what": "right chair -> right chair: left",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+955
+],
+"b": [
+1079,
+1240
+],
+"what": "right chair -> right chair: right",
+"sure": 0.9
+},
+{
+"a": [
+865,
+600
+],
+"b": [
+757,
+486
+],
+"what": "round burlap pot -> yellow chair: top",
+"sure": 0.7
+},
+{
+"a": [
+862,
+888
+],
+"b": [
+650,
+1229
+],
+"what": "round burlap pot -> yellow chair: bottom",
+"sure": 0.7
+},
+{
+"a": [
+768,
+640
+],
+"b": [
+481,
+790
+],
+"what": "round burlap pot -> yellow chair: left",
+"sure": 0.7
+},
+{
+"a": [
+990,
+660
+],
+"b": [
+962,
+545
+],
+"what": "round burlap pot -> yellow chair: right",
+"sure": 0.7
+},
+{
+"a": [
+430,
+574
+],
+"b": [
+430,
+575
+],
+"what": "long planter -> long planter: top",
+"sure": 0.9
+},
+{
+"a": [
+455,
+757
+],
+"b": [
+455,
+757
+],
+"what": "long planter -> long planter: bottom",
+"sure": 0.9
+},
+{
+"a": [
+388,
+640
+],
+"b": [
+389,
+640
+],
+"what": "long planter -> long planter: left",
+"sure": 0.9
+},
+{
+"a": [
+715,
+675
+],
+"b": [
+715,
+673
+],
+"what": "long planter -> long planter: right",
+"sure": 0.9
+},
+{
+"a": [
+262,
+1428
+],
+"b": [
+290,
+1352
+],
+"what": "table -> table (top: far edge; right: outer right end): top",
+"sure": 0.9
+},
+{
+"a": [
+300,
+1619
+],
+"b": [
+450,
+1619
+],
+"what": "table -> table (top: far edge; right: outer right end): bottom",
+"sure": 0.9
+},
+{
+"a": [
+0,
+1560
+],
+"b": [
+0,
+1560
+],
+"what": "table -> table (top: far edge; right: outer right end): left",
+"sure": 0.9
+},
+{
+"a": [
+588,
+1610
+],
+"b": [
+888,
+1610
+],
+"what": "table -> table (top: far edge; right: outer right end): right",
+"sure": 0.9
+},
+{
+"a": [
+38,
+1218
+],
+"b": [
+110,
+1371
+],
+"what": "wreath -> table's far left edge: top",
+"sure": 0.7
+},
+{
+"a": [
+65,
+1448
+],
+"b": [
+95,
+1455
+],
+"what": "wreath -> table's far left edge: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1340
+],
+"b": [
+0,
+1436
+],
+"what": "wreath -> table's far left edge: left",
+"sure": 0.7
+},
+{
+"a": [
+245,
+1345
+],
+"b": [
+200,
+1323
+],
+"what": "wreath -> table's far left edge: right",
+"sure": 0.7
+},
+{
+"a": [
+232,
+1378
+],
+"b": [
+210,
+1345
+],
+"what": "vest -> table top: top",
+"sure": 0.7
+},
+{
+"a": [
+75,
+1525
+],
+"b": [
+90,
+1545
+],
+"what": "vest -> table top: bottom",
+"sure": 0.7
+},
+{
+"a": [
+0,
+1480
+],
+"b": [
+0,
+1500
+],
+"what": "vest -> table top: left",
+"sure": 0.7
+},
+{
+"a": [
+257,
+1408
+],
+"b": [
+240,
+1338
+],
+"what": "vest -> table top: right",
+"sure": 0.7
+},
+{
+"a": [
+0,
+97
+],
+"b": [
+0,
+103
+],
+"what": "wall cap: top edge at x=0",
+"sure": 0.9
+},
+{
+"a": [
+540,
+93
+],
+"b": [
+540,
+107
+],
+"what": "wall cap: top edge at x=540",
+"sure": 0.9
+},
+{
+"a": [
+1079,
+118
+],
+"b": [
+1079,
+143
+],
+"what": "wall cap: top edge at x=1079",
+"sure": 0.9
+},
+{
+"a": [
+545,
+1560
+],
+"b": [
+850,
+1556
+],
+"what": "table: right top corner",
+"sure": 0.9
+},
+{
+"a": [
+815,
+918
+],
+"b": [
+462,
+1113
+],
+"what": "pot's left stand leg -> yellow chair's left foot",
+"sure": 0.7
+},
+{
+"a": [
+545,
+665
+],
+"b": [
+546,
+665
+],
+"what": "long planter: bow on the cord",
+"sure": 0.9
+},
+{
+"a": [
+505,
+1244
+],
+"b": [
+505,
+1245
+],
+"what": "floor crossing 1",
+"sure": 0.9
+},
+{
+"a": [
+714,
+1314
+],
+"b": [
+716,
+1314
+],
+"what": "floor crossing 2",
+"sure": 0.9
+},
+{
+"a": [
+943,
+1394
+],
+"b": [
+946,
+1391
+],
+"what": "floor crossing 3",
+"sure": 0.9
+},
+{
+"a": [
+798,
+1501
+],
+"b": [
+806,
+1498
+],
+"what": "floor crossing 4",
+"sure": 0.9
+}
+]
+}

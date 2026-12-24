@@ -641,13 +641,15 @@ class Rife:
     def __init__(self):
         self.net = None; self.info = None
 
-    def at(self, A, B, t):
+    def at(self, A, B, t, scale=1.0):
         if self.net is None:
             import rife_probe as R
             self.R = R
             self.net, self.info = R.load_rife()
             log(f"rife: loaded ({self.info['params']} params, {self.info['threads']} threads)")
-        return self.R.rife_at(self.net, A, B, float(t))
+        if scale == 1.0:                               # the path of every render before 2026-12-24
+            return self.R.rife_at(self.net, A, B, float(t))
+        return self.R.rife_at(self.net, A, B, float(t), scale=float(scale))
 
 
 _RIFE = Rife()
@@ -683,15 +685,16 @@ def frames_rife(A, B, n, ease, matte_cfg, out_rows, step=None):
         bm = cv2.GaussianBlur(bm, (0, 0), max(1.0, float(lc.get("feather", 0.01)) * W))
         locals_.append((bm[..., None], EASES[lc.get("ease", "snap")]))
     import rife_probe as R
+    sc = rife_scale_of(step.get("rife_scale", 1.0))       # `rife_scale` (default 1): 0.5 or 0.25 estimates the flow on a coarser pyramid
     out = []
     for i in range(n):
         u = (i + 1) / (n + 1)
         t = mg + (1 - 2 * mg) * EASES[ease](u)
         t0 = time.perf_counter()
-        X = _RIFE.at(A, B, t)
+        X = _RIFE.at(A, B, t, sc)
         for bm, le in locals_:
             tl = mg + (1 - 2 * mg) * le(u)
-            Xl = _RIFE.at(A, B, tl)
+            Xl = _RIFE.at(A, B, tl, sc)
             X = (bm * Xl.astype(np.float32) + (1 - bm) * X.astype(np.float32)).round().astype(np.uint8)
         sec = time.perf_counter() - t0
         bl = blend(A, B, t)
@@ -699,15 +702,85 @@ def frames_rife(A, B, n, ease, matte_cfg, out_rows, step=None):
         out.append(f)
         out_rows.append({"t": round(t, 4), "generated": "rife", "matte_share": round(float((m > 0.5).mean()), 4),
                          "dexp": R.dexp_share(X, A, B, m), "seconds": round(sec, 2)})
+        if sc != 1.0:
+            out_rows[-1]["rife_scale"] = sc
         tick(i + 1)
     return out, m
 
 
-def frames_chain(keys, knots, n, weights, ease, soft, method, matte_cfg, out_rows, margin=0.0):
+def rife_scale_of(v):
+    """A plan's RIFE flow scale: 1 (the default path), 0.5 or 0.25."""
+    v = float(v)
+    if v not in (1.0, 0.5, 0.25):
+        fail(f"rife_scale {v}: one of 1, 0.5, 0.25")
+    return v
+
+
+def soft_field(pts, disp, h, w, sigma, stride=8):
+    """A smooth field that follows point displacements on average: at each place the Gaussian-weighted mean of the
+    displacements near it, fading to nothing 2.5 sigma away from every point. Unlike an exact fit it cannot fold where
+    neighbouring points disagree; each mass drifts toward its partner."""
+    ys, xs = np.arange(0, h, stride, dtype=np.float32), np.arange(0, w, stride, dtype=np.float32)
+    gx, gy = np.meshgrid(xs, ys)
+    d2 = (gx[..., None] - pts[:, 0]) ** 2 + (gy[..., None] - pts[:, 1]) ** 2
+    wgt = np.exp(-d2 / (2.0 * sigma * sigma))
+    f = (wgt[..., None] * disp[None, None]).sum(2) / (wgt.sum(2) + float(np.exp(-2.5 ** 2 / 2)))[..., None]
+    return cv2.resize(f.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def anchor_fields(pairs, shape, px):
+    """A leg's anchors ([[ax, ay, bx, by], ...] in prep-canvas px, scaled by `px` for a draft) as two smooth displacement
+    fields, A toward B and B toward A (transitions.py's MLS, the deformation its morph builds from hand anchors).
+    A dict entry adds: `still` ("a" or "b": that still is not warped; the other grows out of or sinks into its anchors);
+    `soft` (more rows, followed on average by `soft_field` at `sigma` px and `gain`, on top of the exact fit)."""
+    import transitions as T
+    still, soft, sigma, gain, soft_a, soft_b = None, None, 140.0, 1.0, None, None
+    if isinstance(pairs, dict):                        # `soft_a`, `soft_b`: soft rows that move one still only (a thing with no partner slides out of or into the frame)
+        soft_a, soft_b = pairs.get("soft_a"), pairs.get("soft_b")
+        still, soft, sigma, gain, pairs = pairs.get("still"), pairs.get("soft"), float(pairs.get("sigma", 140.0)), float(pairs.get("gain", 1.0)), pairs["pairs"]
+    a = np.float32(pairs)
+    if a.ndim != 2 or a.shape[1] != 4 or len(a) < 3:
+        fail(f"leg_anchors: a leg takes 3 or more [ax, ay, bx, by] rows, got {np.shape(pairs)}")
+    a = a * float(px); h, w = shape[:2]
+    zero = np.zeros((h, w, 2), np.float32)
+    dAB = zero if still == "a" else T.mls_affine(a[:, :2], a[:, 2:], h, w)
+    dBA = zero if still == "b" else T.mls_affine(a[:, 2:], a[:, :2], h, w)
+    if soft or soft_a or soft_b:
+        at = lambda d, p: d[np.clip(p[:, 1].round().astype(int), 0, h - 1), np.clip(p[:, 0].round().astype(int), 0, w - 1)]     # noqa: E731
+        both = np.float32(soft).reshape(-1, 4) * float(px) if soft else np.zeros((0, 4), np.float32)
+        fa = np.vstack([both, np.float32(soft_a).reshape(-1, 4) * float(px)]) if soft_a else both                 # rows that move still A: from, to
+        fb = np.vstack([both[:, [2, 3, 0, 1]], np.float32(soft_b).reshape(-1, 4) * float(px)]) if soft_b else both[:, [2, 3, 0, 1]]     # rows that move still B: from, to
+        if still != "a" and len(fa):
+            dAB = dAB + gain * soft_field(fa[:, :2], (fa[:, 2:] - fa[:, :2]) - at(dAB, fa[:, :2]), h, w, sigma * float(px))
+        if still != "b" and len(fb):
+            dBA = dBA + gain * soft_field(fb[:, :2], (fb[:, 2:] - fb[:, :2]) - at(dBA, fb[:, :2]), h, w, sigma * float(px))
+    return dAB, dBA
+
+
+def warp_along(img, d, t):
+    """The picture carried a share t of the way along displacement field d (given on the picture's own grid): the map
+    x = u + t d(u) inverted by four fixed-point steps, so a large move lands where the anchors say."""
+    h, w = d.shape[:2]
+    gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    t = np.float32(t)
+    ux, uy = gx - t * d[..., 0], gy - t * d[..., 1]
+    for _ in range(4):
+        du = cv2.remap(d, ux, uy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        ux, uy = gx - t * du[..., 0], gy - t * du[..., 1]
+    return cv2.remap(img, ux, uy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+
+
+def frames_chain(keys, knots, n, weights, ease, soft, method, matte_cfg, out_rows, margin=0.0, scales=None, anchors=None, px=1.0):
     """n frames along the chain of stills `knots` (the current still first) under ONE global speed profile:
     u = ease(j / (n + 1)) picks the segment by its weight and the local t; `soft` slows the motion near each
     inner still without stopping (speed 1 - soft there). The inner stills are passed through, never held."""
     K = len(knots) - 1
+    if scales is not None and len(scales) != K:        # `rife_scales`: one flow scale per leg of the chain (default: 1 on every leg)
+        fail(f"rife_scales: {len(scales)} values for {K} legs")
+    scs = [rife_scale_of(v) for v in scales] if scales is not None else [1.0] * K
+    if anchors is not None and len(anchors) != K:      # `leg_anchors`: per leg, matching points of the two stills, or null (default: none)
+        fail(f"leg_anchors: {len(anchors)} entries for {K} legs")
+    fields = {}
     w = np.array(weights if weights else [1.0] * K, np.float64); w = w / w.sum()
     b = np.concatenate([[0.0], np.cumsum(w)])
     mattes = {}
@@ -728,9 +801,21 @@ def frames_chain(keys, knots, n, weights, ease, soft, method, matte_cfg, out_row
         if method == "dissolve":
             f = blend(A, B, t).round().astype(np.uint8); row = {"generated": "none (blend)"}
         else:
-            t0 = time.perf_counter(); X = _RIFE.at(A, B, t); sec = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            if anchors is not None and anchors[i]:   # an anchored leg: both stills meet at the anchors' in-between places, and RIFE carries the rest
+                if i not in fields:
+                    fields[i] = anchor_fields(anchors[i], A.shape, px)
+                X = _RIFE.at(warp_along(A, fields[i][0], t), warp_along(B, fields[i][1], 1.0 - t), t, scs[i])
+                m = np.ones(A.shape[:2], np.float32); m3 = m[..., None]
+            else:
+                X = _RIFE.at(A, B, t, scs[i])
+            sec = time.perf_counter() - t0
             f = (m3 * X + (1 - m3) * blend(A, B, t)).round().astype(np.uint8)
             row = {"generated": "rife", "dexp": R.dexp_share(X, A, B, m), "seconds": round(sec, 2), "matte_share": round(float((m > 0.5).mean()), 4)}
+            if scs[i] != 1.0:
+                row["rife_scale"] = scs[i]
+            if anchors is not None and anchors[i]:
+                row["anchors"] = len(anchors[i]["pairs"] if isinstance(anchors[i], dict) else anchors[i])
         out.append(f)
         row.update({"u": round(float(u), 4), "segment": [int(knots[i]), int(knots[i + 1])], "t": round(float(t), 4)})
         out_rows.append(row)
@@ -1752,7 +1837,8 @@ def render_plan(plan, out, fps, draft=0, frames_jpg=False):
             fr, info = frames_repaint(keys, knots, n, ease, step, matte_kw, seg_rows, src); log(f"render: repaint {info}")
         elif "through" in step:
             knots = [cur] + [int(k) for k in step["through"]] + [j]
-            fr = frames_chain(keys, knots, n, step.get("weights"), ease, float(step.get("soft", 0.0)), method, matte_kw, seg_rows, margin=float(step.get("knot_margin", 0.0)))
+            fr = frames_chain(keys, knots, n, step.get("weights"), ease, float(step.get("soft", 0.0)), method, matte_kw, seg_rows, margin=float(step.get("knot_margin", 0.0)), scales=step.get("rife_scales"), anchors=step.get("leg_anchors"),
+                              px=(W / float(json.loads((src / "prep.json").read_text())["canvas"][0]) if step.get("leg_anchors") else 1.0))
         elif method == "rife":
             fr, _ = frames_rife(A, B, n, ease, matte_cfg, seg_rows, step)
         elif method == "dissolve":

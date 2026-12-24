@@ -369,3 +369,50 @@ nothing to fit. It pins every still on the floor contact point of the object the
 - The tracked inputs of the snowman set are `plans/pins/snowman.json` (the cfg) and `plans/pins/snowman_readings.json`.
   With them and `--fill` at the defaults, `pin` reproduces the prep folder of the page: `k0`, `k4`, `k8`, `k13` and `k17`
   matched by md5 on 2026-12-24.
+
+## 2026-12-24 (second round of the snowman loop): a coarser RIFE scale and matched points on a chain's legs
+
+Three keys, all off unless a plan names them. A plan without them renders as before: a2 gave
+`c302623f293eacd069218fd7518e0967` and s6 `5908af3d5300046579548848679b0cbb` after they went in.
+- `rife_scale` on a `rife` step, and `rife_scales` on a `rife` step with `through` (one value per leg): 1 (the default
+  path), 0.5 or 0.25. Below 1, RIFE estimates its flow on a coarser pyramid (Practical-RIFE's `--scale`;
+  `rife_probe.rife_at(..., scale=)`). Between two stills that differ much, scale 1 smears and 0.25 keeps the picture
+  crisp but lets two outlines overlap; 0.5 after an anchored warp is what the snowman plan uses.
+- `leg_anchors` on a `rife` step with `through`: one entry per leg, `null` or a list of `[ax, ay, bx, by]` rows in
+  prep-canvas px (3 or more), the same point of the scene in the leg's first and second still.
+  - Both stills are warped toward each other along the anchors' field (transitions.py's `mls_affine`, the deformation
+    its morph builds from hand anchors): at position t the first still has moved a share t of the way and the second a
+    share 1 − t back. RIFE then makes the in-between of the two warped pictures over the whole frame.
+  - An entry may be a dict. `{"pairs": [...], "still": "a"}`: that still is not warped; a body that appears swells
+    out of a small disc at its place while the other still stays put (`"b"` for a body that vanishes).
+  - `"soft": [[ax, ay, bx, by], ...]` with `"sigma"` (px, default 140) and `"gain"` (default 1): more pairs, followed
+    on average. At each place the field adds the Gaussian-weighted mean of what the soft pairs still ask for after the
+    exact fit, fading to nothing 2.5 sigma away from every pair. Pairs that disagree do not fold the picture; each mass
+    drifts toward its partner.
+  - `"soft_a"` and `"soft_b"`: soft rows that move one still only, `[x, y, to_x, to_y]` in that still. A thing with no
+    like partner slides out of the frame in the first still (`soft_a`) while its counterpart slides in from outside
+    in the second (`soft_b`).
+  - `frames.json` rows of an anchored leg carry `anchors` (the count) and, off the default scale, `rife_scale`.
+  - A wrong count of entries, fewer than 3 rows in a leg, or a scale other than 1, 0.5, 0.25 prints a `FAILED:` line
+    and exits 2.
+- `loop_pin.py anchors RUN --seq NAME --plan PLAN --readings R.json --cfg CFG.json --bg A.json,B.json` writes
+  `leg_anchors` into the plan's chain step.
+  - The body: the outline's left, right, top and contact points from the readers' table (cfg `anchors.ball_top` gives
+    the ball's own top where a small figure stands on it). A body that appears takes the one-sided form.
+  - The background: point pairs marked by anchor readers (`{"a": [x, y], "b": [x, y], "what", "sure"}` per leg). A pair
+    joins only if `sure` reaches `--min-sure`, it moves at most cfg `max_move` px, and the warp folds no more with it
+    than without (the share of a quarter-size grid whose Jacobian determinant is below 0.15).
+  - `--soft P.json`: pairing readers' files (every mass of the first still paired with a mass of the second, also an
+    unlike one, four points per mass). A mass whose partner is the same thing (`sure` at or above cfg `like_sure`) and
+    lies within cfg `like_move` px goes into `soft`. Any other mass slides out through the nearest of the left, right
+    and top edges by cfg `slide_px` (`soft_a`), and its partner slides in the same way (`soft_b`). The gain is the
+    largest of 1, 0.8, 0.6, 0.45, 0.3 at which neither warp folds more than cfg `soft_fold_cap`.
+  - A shield: 49 points inside the body (rings of its outline's ellipse) join `soft` with the body's own move, so the
+    drift of the things around it stays out of it. Without them the ball dented and bulged (2026-12-24).
+  - A `--bg` pair joins the exact fit with its whole mass (the text before the colon in `what`).
+  - The canvas border is held by identity points; cfg `free_top` names the legs whose top border is left free. cfg
+    `extra` adds hand-read pairs per leg, and cfg `legs` names the legs that take anchors at all.
+  - cfg `ring` names legs whose body warp is closed in a ring of held points (a floor that must not move: the thaw).
+    A body that vanishes sinks into a disc of cfg `seed_px` at the pivot. cfg `two_sided` warps both stills on a leg
+    where a body appears; cfg `top_xy` gives a hand-read top for a body that leans.
+  - `PREP/anchors.json` reports per leg the counts, the largest move and the fold share.
