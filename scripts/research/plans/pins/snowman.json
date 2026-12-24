@@ -287,7 +287,7 @@
    "7": 0.512
   },
   "base_height": 0.8,
-  "seed_px": 60,
+  "seed_px": 150,
   "no_top": [
    "7_8"
   ],
@@ -314,8 +314,9 @@
   "fold_cap": 0.012,
   "like_sure": 0.85,
   "like_move": 300,
-  "slide_px": 320,
   "soft_fold_cap": 0.015,
-  "soft_sigma": 110
+  "soft_sigma": 110,
+  "slide_clear": 0.7,
+  "slide_fold_cap": 0.08
  }
 }

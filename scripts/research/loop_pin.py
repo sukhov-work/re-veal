@@ -560,23 +560,38 @@ def cmd_anchors(a):
         soft, soft_a, soft_b = [], [], []
         like_sure, like_move, slide = float(cfg.get("like_sure", 0.85)), float(cfg.get("like_move", 300)), float(cfg.get("slide_px", 380))
 
-        def out_of_frame(pt):                               # the same point moved straight out through the nearest of the left, right and top edges
+        def out_of_frame(pt, half):                         # the move that takes a mass out through the nearest of the left, right and top edges by `slide_clear` of the leg
             x, y = pt; d = {"l": x, "r": W - 1 - x, "t": y}; e = min(d, key=d.get)
-            return [x - slide, y] if e == "l" else [x + slide, y] if e == "r" else [x, y - slide]
+            far = (d[e] + half[1 if e == "t" else 0]) / float(cfg.get("slide_clear", 0.7))
+            return np.array([-far, 0.0]) if e == "l" else np.array([far, 0.0]) if e == "r" else np.array([0.0, -far])
+
+        def near_body(pt):                                  # a mass on or beside the body stays: sliding it would drag the body's edge
+            for S_ in (A, B):
+                if S_:
+                    top_y = min(S_["top"][1], S_["ball_top"][1]); cy = 0.5 * (top_y + S_["P"][1]); cx = 0.5 * (S_["L"][0] + S_["R"][0])
+                    rx, ry = 0.5 * (S_["R"][0] - S_["L"][0]) * 1.25, 0.5 * (S_["P"][1] - top_y) * 1.25
+                    if ((pt[0] - cx) / rx) ** 2 + ((pt[1] - cy) / ry) ** 2 < 1.0:
+                        return True
+            return False
         if key not in cfg.get("no_soft", []):
             for f_ in soft_bg:
                 grp = {}
                 for q in f_.get(key, []):
                     grp.setdefault(q["what"].split(":")[0], []).append(q)
                 for name, qs in grp.items():                # a mass and its partner: the same thing a short way off moves there; anything else slides out and in
-                    mv = max(np.hypot(q["a"][0] - q["b"][0], q["a"][1] - q["b"][1]) for q in qs)
-                    if min(float(q.get("sure", 1.0)) for q in qs) >= like_sure and mv <= like_move:
+                    mv = float(np.hypot(*(np.mean([q["b"] for q in qs], axis=0) - np.mean([q["a"] for q in qs], axis=0))))     # how far the mass's centre is from its partner's
+                    same = [x.strip() for x in name.split("->")]            # "yellow chair -> yellow chair": the same thing by its name on both sides
+                    if (min(float(q.get("sure", 1.0)) for q in qs) >= like_sure or (len(same) == 2 and same[0] == same[1])) and mv <= like_move:
                         soft += [[*q["a"], *q["b"]] for q in qs]
                     else:
-                        ca, cb = np.mean([q["a"] for q in qs], axis=0), np.mean([q["b"] for q in qs], axis=0)
-                        oa, ob = np.array(out_of_frame(ca)) - ca, np.array(out_of_frame(cb)) - cb
-                        soft_a += [[*q["a"], q["a"][0] + oa[0], q["a"][1] + oa[1]] for q in qs if 0 <= q["a"][0] < W and 0 <= q["a"][1] < H]
-                        soft_b += [[*q["b"], q["b"][0] + ob[0], q["b"][1] + ob[1]] for q in qs if 0 <= q["b"][0] < W and 0 <= q["b"][1] < H]
+                        pa, pb = np.array([q["a"] for q in qs], float), np.array([q["b"] for q in qs], float)
+                        ca, cb = pa.mean(0), pb.mean(0)
+                        if not near_body(ca):
+                            oa = out_of_frame(ca, 0.5 * (pa.max(0) - pa.min(0)))
+                            soft_a += [[*q["a"], q["a"][0] + oa[0], q["a"][1] + oa[1]] for q in qs if 0 <= q["a"][0] < W and 0 <= q["a"][1] < H]
+                        if not near_body(cb):
+                            ob = out_of_frame(cb, 0.5 * (pb.max(0) - pb.min(0)))
+                            soft_b += [[*q["b"], q["b"][0] + ob[0], q["b"][1] + ob[1]] for q in qs if 0 <= q["b"][0] < W and 0 <= q["b"][1] < H]
         if (soft or soft_a or soft_b) and A and B:          # a shield: points inside the body that keep its own move, so the drift of things around it stays out of it
             def inside(S_):
                 top_y = min(S_["top"][1], S_["ball_top"][1]); cy = 0.5 * (top_y + S_["P"][1]); cx = 0.5 * (S_["L"][0] + S_["R"][0])
@@ -595,14 +610,26 @@ def cmd_anchors(a):
                 d = d[::4, ::4] / 4.0
                 jx, jy = np.gradient(d[..., 0], axis=1), np.gradient(d[..., 0], axis=0); kx, ky = np.gradient(d[..., 1], axis=1), np.gradient(d[..., 1], axis=0)
                 return float((((1 + jx) * (1 + ky) - jy * kx) < (0.0 if seed_leg else 0.15)).mean())      # a body that swells from a disc compresses hard without folding
-            for g in (1.0, 0.8, 0.6, 0.45, 0.3):
-                entry.update({"soft": rnd(soft), "soft_a": rnd(soft_a), "soft_b": rnd(soft_b), "sigma": float(cfg.get("soft_sigma", 140)), "gain": g})
+            base_cap = (0.0 if seed_leg else cur[0])
+            for g in (1.0, 0.8, 0.6, 0.45, 0.3):              # first the like pairs and the shield, then the slides at their own gain and a wider cap
+                entry.update({"soft": rnd(soft), "sigma": float(cfg.get("soft_sigma", 140)), "gain": g}); entry.pop("soft_a", None); entry.pop("soft_b", None)
                 fA, fB = LS.anchor_fields(entry, (H, W), 1.0)
-                if max(share_of(fA), share_of(fB)) <= (0.0 if seed_leg else cur[0]) + float(cfg.get("soft_fold_cap", 0.01)):
+                if max(share_of(fA), share_of(fB)) <= base_cap + float(cfg.get("soft_fold_cap", 0.01)):
                     gain_used = g; break
             else:
-                for k_ in ("soft", "soft_a", "soft_b", "sigma", "gain"):
-                    entry.pop(k_)
+                gain_used = 0.3; entry["gain"] = 0.3
+            slide_gain = None
+            for gsl in ((1.0, 0.85, 0.7, 0.55, 0.4) if (soft_a or soft_b) else ()):
+                entry.update({"soft_a": rnd(soft_a), "soft_b": rnd(soft_b), "gain_slide": gsl})
+                fA, fB = LS.anchor_fields(entry, (H, W), 1.0)
+                slide_fold = max(share_of(fA), share_of(fB))
+                if slide_fold <= base_cap + float(cfg.get("slide_fold_cap", 0.08)):
+                    slide_gain = gsl; break
+            else:
+                if soft_a or soft_b:
+                    slide_gain = 0.4
+            if slide_gain is not None:
+                log(f"anchors: {key} slides: {len(soft_a)} + {len(soft_b)} rows at gain {slide_gain}, fold share {slide_fold:.3f}")
         soft = soft + soft_a + soft_b
         fin = folds(rows)
         rep.append({"leg": key, "body": nb, "background_kept": kept, "background_offered": len(cand), "soft_pairs": len(soft) if gain_used else 0, "soft_gain": gain_used,

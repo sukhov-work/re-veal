@@ -3,7 +3,7 @@ reader: the owner and the next session, cold
 shape: report
 date: 2026-12-24
 ---
-Provenance. An Opus 5.6 subagent at xhigh effort wrote this report on 2026-12-24 as the third skeptic pass on candidate c3 of the snowman loop (16 tool calls, 2.2 minutes), on the render that is on the round-2 page (md5 806600f6…). It is copied verbatim from `benchmarks/runs/2026-12-24/snowman/agents/skeptic_c3_pass3.md` (gitignored); its crops stay under `agents/skeptic_c3_pass3/` there.
+Provenance. An Opus 5.6 subagent at xhigh effort wrote this report on 2026-12-24 as the third skeptic pass on candidate c3 of the snowman loop (16 tool calls, 2.2 minutes), on a render (md5 806600f6…) now kept under `round10/c3`; the fourth pass judged the render that is on the page. It is copied verbatim from `benchmarks/runs/2026-12-24/snowman/agents/skeptic_c3_pass3.md` (gitignored); its crops stay under `agents/skeptic_c3_pass3/` there.
 The record of the session is `benchmarks/2026-12-24-snowman.md`.
 
 **NOT READY.** On leg 4>5 the yellow chair still stands inside the man's hat at frames 51-54. Its top right corner stays between x 577 and 603 while it fades, so the new slide-out does not show on this leg.

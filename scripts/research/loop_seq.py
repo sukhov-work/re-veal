@@ -737,6 +737,7 @@ def anchor_fields(pairs, shape, px):
     still, soft, sigma, gain, soft_a, soft_b = None, None, 140.0, 1.0, None, None
     if isinstance(pairs, dict):                        # `soft_a`, `soft_b`: soft rows that move one still only (a thing with no partner slides out of or into the frame)
         soft_a, soft_b = pairs.get("soft_a"), pairs.get("soft_b")
+        gs = float(pairs.get("gain_slide", pairs.get("gain", 1.0)))        # `gain_slide`: the one-still rows' own gain (default: `gain`)
         still, soft, sigma, gain, pairs = pairs.get("still"), pairs.get("soft"), float(pairs.get("sigma", 140.0)), float(pairs.get("gain", 1.0)), pairs["pairs"]
     a = np.float32(pairs)
     if a.ndim != 2 or a.shape[1] != 4 or len(a) < 3:
@@ -750,10 +751,12 @@ def anchor_fields(pairs, shape, px):
         both = np.float32(soft).reshape(-1, 4) * float(px) if soft else np.zeros((0, 4), np.float32)
         fa = np.vstack([both, np.float32(soft_a).reshape(-1, 4) * float(px)]) if soft_a else both                 # rows that move still A: from, to
         fb = np.vstack([both[:, [2, 3, 0, 1]], np.float32(soft_b).reshape(-1, 4) * float(px)]) if soft_b else both[:, [2, 3, 0, 1]]     # rows that move still B: from, to
+        ga = np.r_[np.full(len(both), gain, np.float32), np.full(len(fa) - len(both), gs, np.float32)][:, None]
+        gb = np.r_[np.full(len(both), gain, np.float32), np.full(len(fb) - len(both), gs, np.float32)][:, None]
         if still != "a" and len(fa):
-            dAB = dAB + gain * soft_field(fa[:, :2], (fa[:, 2:] - fa[:, :2]) - at(dAB, fa[:, :2]), h, w, sigma * float(px))
+            dAB = dAB + soft_field(fa[:, :2], ga * ((fa[:, 2:] - fa[:, :2]) - at(dAB, fa[:, :2])), h, w, sigma * float(px))
         if still != "b" and len(fb):
-            dBA = dBA + gain * soft_field(fb[:, :2], (fb[:, 2:] - fb[:, :2]) - at(dBA, fb[:, :2]), h, w, sigma * float(px))
+            dBA = dBA + soft_field(fb[:, :2], gb * ((fb[:, 2:] - fb[:, :2]) - at(dBA, fb[:, :2])), h, w, sigma * float(px))
     return dAB, dBA
 
 
