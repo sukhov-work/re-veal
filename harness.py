@@ -7,6 +7,7 @@ stdlib server. Run: python3 harness.py
 """
 
 import contextlib
+import inspect
 import io
 import json
 import logging
@@ -31,6 +32,7 @@ import reveal as rv
 
 PASS = 0
 FAIL = 0
+SKIPPED = 0                 # checks whose optional layer is absent
 
 
 def check(n, desc, cond):
@@ -812,7 +814,8 @@ check(76, "metrics carry sharpness + local_max as diagnostics",
 # ===========================================================================
 print("== Q. learned matcher (DISK + LightGlue, optional) ==")
 if not rv.learned_available():
-    print("  [--]  77-79 skipped: torch + kornia not installed (optional)")
+    print("  [--]  77-82 skipped: torch + kornia not installed (optional)")
+    SKIPPED += 6
 else:
     # the ONLY justification for the dependency: rescue what SIFT cannot do
     HH, WW = 900, 1200
@@ -1183,7 +1186,7 @@ httpd3.shutdown()
 check(85, "surface mode without a polygon: refused by the CLI, on two "
           "points, and over HTTP (400, no job left behind)",
       rc_ == 2 and "--subject" in msg and rc2_ == 2 and "polygon" in msg2
-      and st_ == 400 and b"--subject" in body_
+      and st_ == 400 and b"command line only" in body_
       and jobs0 == (len(rv.JOBS),
                     len(list((rv.WORKDIR / "jobs").iterdir()))))
 
@@ -1298,30 +1301,42 @@ try:
     rc_, _m = s_cli(*pe, "--out", TMP / "r98", "--emit")
 finally:
     rv.EMIT_LONG = _keep
+_keep, rv._ecc_refine = rv._ecc_refine, lambda gA_, gB_, H_, *a: (H_, None)
+try:                                               # ECC gives no result
+    rc3_, _m = s_cli(*pe, "--out", TMP / "r98n", "--emit")
+finally:
+    rv._ecc_refine = _keep
+n98 = json.loads((TMP / "r98n" / "geometry.json").read_text())
 g98 = json.loads((TMP / "r98" / "geometry.json").read_text())
 r98 = json.loads((TMP / "r98" / "metrics.json").read_text())
 m98 = r98["metrics"]
 qa, qb = np.array(g98["points_a"]), np.array(g98["points_b"])
 
 
-def p_err(H_):
+def p_err(H_, g_):
+    a_, b_ = (np.array(g_[k]) for k in ("points_a", "points_b"))
     return np.linalg.norm(cv2.perspectiveTransform(
-        qb.reshape(-1, 1, 2), H_).reshape(-1, 2) - qa, axis=1)
+        b_.reshape(-1, 1, 2), H_).reshape(-1, 2) - a_, axis=1)
 
 
-rms_h = float(np.sqrt((p_err(np.array(g98["H"])) ** 2).mean()))
-rep98 = m98["rmse_px"] * 2000 / 1600               # work px to full px
+# rmse_px is the feature fit's, and ECC moves H after it (match_4: 1.31 px
+# under H, 0.79 reported). The two agree only where ECC gave no result.
+rms_h = float(np.sqrt((p_err(np.array(n98["H"]), n98) ** 2).mean()))
+rep98 = n98["rmse_px"] * 2000 / 1600               # work px to full px
 kinds = [(e_["method"], len(e_["points"][0]), e_["inliers"])
          for e_ in (est, est_p, est_q, est_rep, est_str)]
 kp_ = {}
 sim2 = rv._estimate_similarity(ptsA_s, ptsB_s, lp, kp_)
-check(98, f"--emit: {len(qa)} inlier pairs = metrics.inliers, {rms_h:.2f} px "
-          f"rmse under H (reported {rep98:.2f}), {p_err(He_).max():.1f} px at "
-          f"most off the truth; the stills keep their bytes and a default "
-          f"run writes none of the three files",
+check(98, f"--emit: {len(qa)} inlier pairs = metrics.inliers, "
+          f"{p_err(He_, g98).max():.1f} px at most off the truth; without ECC "
+          f"they sit {rms_h:.3f} px rmse off H (reported {rep98:.3f}); the "
+          f"stills keep their bytes and a default run writes none of the "
+          f"three files",
       rc0_ == 0 and rc_ == 0
       and len(qa) == len(qb) == g98["inliers"] == m98["inliers"] >= 30
-      and rms_h <= rep98 + 0.05 and p_err(He_).max() < 5.0
+      and p_err(He_, g98).max() < 5.0 and m98["ecc_rho"] is not None
+      and rc3_ == 0 and len(n98["points_a"]) == n98["inliers"] >= 30
+      and abs(rms_h - rep98) < 0.01                # rounding: 0.006
       and corner_err(np.array(g98["H"]), He_, 2000, 1500) < 1.5
       and all(n_ == i_ for _t, n_, i_ in kinds)
       and int(kp_["mask"].sum()) == sim2[1]
@@ -1396,6 +1411,9 @@ said = []
 for k, v in over.items():
     rc_, msg = s_cli(p1, p2_, "--out", TMP / "r101", f"--{k}", v)
     said.append(rc_ == 2 and f"--{k} " in msg and "limits" in msg)
+rc_, msg = s_cli(p1, p2_, "--out", TMP / "r101", "--frame", "after",
+                 "--exposure", 150)
+said.append(rc_ == 2 and "--exposure " in msg and "limits" in msg)
 usage = io.StringIO()
 with contextlib.redirect_stdout(usage):
     try:
@@ -1435,10 +1453,234 @@ check(102, "a fit without points (phase correlation) emits empty lists",
       and g102["points_b"] == [] and g102["inliers"] == 0
       and g102["rmse_px"] is None)
 
+# -- the originals, and refusals that name their cause ----------------------
+def s_files(d_):
+    return {p_.name: p_.read_bytes() for p_ in d_.iterdir() if p_.is_file()}
+
+
+def s_stub(H_):
+    """A finished surface fit with the homography H_; no matcher ran."""
+    b_ = np.random.default_rng(0).uniform(100, 800, (60, 2))
+    a_ = cv2.perspectiveTransform(b_.reshape(-1, 1, 2), H_).reshape(-1, 2)
+    return {"H": H_, "start": "photos", "start_inliers": 60,
+            "groove_inliers": [60, 60], "windows": 60, "held_inliers": 60,
+            "held_windows": 60, "held_rmse": .1,
+            "matches": {"pA": a_, "pB": b_, "err": np.zeros(60), "thr": 3.0,
+                        "held": np.ones(60, bool), "score": np.ones(60)}}
+
+
+class s_patch:
+    """Names of the tool replaced while the block runs."""
+    def __init__(self, **names):
+        self.names = names
+
+    def __enter__(self):
+        self.was = {k: getattr(rv, k) for k in self.names}
+        for k, v in self.names.items():
+            setattr(rv, k, v)
+
+    def __exit__(self, *a):
+        for k, v in self.was.items():
+            setattr(rv, k, v)
+
+
+# every name, in every mode and option, as either photo: refused, untouched
+hit, tried = [], 0
+for mode_ in rv.MODES:
+    for k in range(8):
+        fr_, em_, vi_ = ("before", "after")[k & 1], bool(k & 2), bool(k & 4)
+        for name_ in rv.align_files(mode_, fr_, em_, vi_):
+            for turn in (0, 1):
+                d_ = TMP / "r103" / str(tried)
+                d_.mkdir(parents=True)
+                (d_ / name_).write_bytes(b"an original")
+                two = [d_ / name_, p2_] if turn == 0 else [p1, d_ / name_]
+                rc_, msg = s_cli(*two, "--out", d_, "--mode", mode_,
+                                 "--frame", fr_, *["--emit"] * em_,
+                                 *["--video"] * vi_, "--subject", box)
+                hit.append(rc_ == 2 and msg.startswith("FAILED:")
+                           and str(d_.resolve() / name_) in msg
+                           and ("BEFORE", "AFTER")[turn] + " photo" in msg
+                           and "--out" in msg and len(list(d_.iterdir())) == 1
+                           and s_files(d_) == {name_: b"an original"})
+                tried += 1
+# real photos: the two names the review found, a link each way, letter case
+real = []
+for i, (name_, opts) in enumerate((
+        ("before.jpg", ()), ("after.png", ("--frame", "after")),
+        ("before.jpg", "hard link"), ("before.jpg", "link in --out"),
+        ("before.jpg", "link to it"), ("before.jpg", "case"))):
+    d_, far = TMP / f"r103r{i}", TMP / f"r103f{i}"
+    d_.mkdir()
+    far.mkdir()
+    src, own = (p2_ if name_ == "after.png" else p1), d_ / name_
+    given_ = own
+    if opts in ("hard link", "link in --out"):
+        given_ = far / "photo.png"
+        shutil.copy(src, given_)
+        own.hardlink_to(given_) if opts == "hard link" \
+            else own.symlink_to(given_)
+    else:
+        shutil.copy(src, own)
+        if opts == "link to it":
+            given_ = far / "photo.jpg"
+            given_.symlink_to(own)
+        elif opts == "case":
+            given_ = d_ / name_.upper()
+            if not given_.exists():                # a disk that tells them
+                continue                           # apart cannot collide
+    two = [p1, given_] if name_ == "after.png" else [given_, p2_]
+    rc_, msg = s_cli(*two, "--out", d_, *(opts if i < 2 else ()))
+    real.append(rc_ == 2 and "--out" in msg and "photo:" in msg
+                and given_.read_bytes() == src.read_bytes()
+                and len(list(d_.iterdir())) == 1)
+# and a run that writes neither photo goes on, from the same folder
+d_ = TMP / "r103ok"
+d_.mkdir()
+shutil.copy(p1, d_ / "input_before.png")
+shutil.copy(p2_, d_ / "after.png")                 # a name of --frame after
+rc_, _m = s_cli(d_ / "input_before.png", d_ / "after.png", "--out", d_)
+kept = s_files(d_)
+check(103, f"align never writes over an input photo: {sum(hit)} of {tried} "
+           f"names, options and roles refused before anything is written, "
+           f"{sum(real)} of {len(real)} real photos (links and letter case "
+           f"too); other names in the same folder still run",
+      all(hit) and tried > 300 and all(real) and len(real) >= 5 and rc_ == 0
+      and kept.pop("input_before.png") == p1.read_bytes()
+      and kept.pop("after.png") == p2_.read_bytes()
+      and kept.get("before.jpg") == keep91[0])
+
+with s_patch(surface_fit=lambda *a: s_stub(H_true)):
+    rc_, _m = s_cli(p1, p2_, "--out", TMP / "r104", "--mode", "surface",
+                    "--subject", box, "--frame", "after", "--emit", "--video",
+                    "--seconds", "2.5")
+wrote = {(d_, *a_): set(s_files(TMP / d_)) == set(rv.align_files(*a_))
+         for d_, *a_ in (("r98d", "reshot"), ("r98", "reshot", "before", True),
+                         ("cli", "reshot", "before", False, True),
+                         ("r91", "reshot", "after", False, True),
+                         ("r104", "surface", "after", True, True))}
+check(104, "the names that guard compares are the files the runs wrote, for "
+           "five sets of options; none is a name the page gives an upload",
+      rc_ == 0 and all(wrote.values())
+      and not any(n_.startswith("input_") for m_ in rv.MODES
+                  for f_ in ("before", "after")
+                  for n_ in rv.align_files(m_, f_, True, True)))
+
+with s_patch(surface_fit=lambda *a: s_stub(np.diag([.3, .3, 1.]))):
+    rc_, msg = s_cli(p1, p2_, "--out", TMP / "r105", "--mode", "surface",
+                     "--subject", box)
+check(105, "a surface fit that shrinks AFTER to 0.09 of its area is refused "
+           "by the sanity gate and writes nothing",
+      rc_ == 2 and "bends the AFTER photo out of shape" in msg
+      and s_files(TMP / "r105") == {})
+
+
+def s_told(A_, B_, subject):
+    """What surface_fit says when it refuses, else its plane error. A crash
+    is no refusal: its text matches nothing, so its check turns red."""
+    try:
+        return s_err(rv.surface_fit(A_, B_, subject,
+                                    rv.profile("surface"))["H"], subject)
+    except rv.AlignError as e:
+        return str(e)
+    except Exception as e:
+        return f"CRASH {type(e).__name__}"
+
+
+def s_start(A_, B_, H_, mask, s):
+    """Groove matches that keep the start where it is, on the truth."""
+    a_ = np.float64([[x, y] for x in range(100, 2000, 200)
+                     for y in range(700, 1500, 200)])
+    return a_, cv2.perspectiveTransform(
+        a_.reshape(-1, 1, 2), np.linalg.inv(S_TRUE)).reshape(-1, 2)
+
+
+# the window stage alone, from the true start
+with s_patch(surface_ready=lambda s_: None, _groove_matches=s_start,
+             _surface_seed=lambda *a: (S_TRUE.copy(), "photos", 99)):
+    A_, B_, sub_ = s_pair(**S_HARD)
+    held_to = s_told(A_, B_, sub_)
+    faint = s_told(A_, s_pair(**{**S_HARD, "db": 0.})[1], sub_)
+    with s_patch(_window_matches=lambda *a: np.array(
+            [[100. + 50 * i, 300, .1, .1, .9, .5] for i in range(14)])):
+        line_ = s_told(A_, B_, sub_)               # 14 windows in one row
+check(106, f"the windows refuse a coat that hides the relief, and windows on "
+           f"one line, each in its own words; the same start on the plain "
+           f"repaint is refined ({str(held_to)[:4]} px off)",
+      not isinstance(held_to, str) and held_to < 1.5
+      and "too faint or too regular" in str(faint)
+      and "gave no consistent fit" in str(line_))
+
+
+def s_box(x, y, w_, h_):
+    return [(x, y), (x + w_, y), (x + w_, y + h_), (x, y + h_)]
+
+
+big_, half_ = (np.zeros((v, v * 4 // 3, 3), np.uint8) for v in (1500, 750))
+asked = []
+with s_patch(surface_ready=lambda s_: None,
+             _match_learned=lambda *a: asked.append(a)):
+    outside, flat_, box4, box7, band, small_ = (
+        str(s_told(v, v, q_)) for v, q_ in (
+            (big_, s_box(5000, 5000, 900, 900)),
+            (big_, [(100, 600), (900, 1000), (1700, 1400)]),
+            (big_, s_box(800, 800, 400, 300)),
+            (big_, s_box(600, 800, 700, 500)),
+            (big_, s_box(0, 900, 2000, 380)),
+            (half_, [(x / 2, y / 2) for x, y in S_FRONT])))
+room = []
+for q_ in (S_FRONT, s_box(600, 800, 800, 600)):    # both fit
+    try:
+        rv._subject_size(rv._subject_mask(big_.shape, q_), q_,
+                         rv.profile("surface"))
+        room.append(True)
+    except rv.AlignError:
+        room.append(False)
+check(107, "an outline outside the photo, one without an area, and a subject "
+           "or a photo too small for the windows are refused before any "
+           "matching, each for its own reason, with the sizes",
+      not asked and "lies outside the BEFORE photo" in outside
+      and "has no area" in flat_ and room == [True, True]
+      and all("too small for the surface mode" in v and "relief" not in v
+              for v in (box4, box7, band, small_))
+      and "400 x 300 px of a 2000 x 1500 px" in box4 and " 1 match" in box4
+      and "700 x 500 px of a 2000 x 1500 px" in box7 and " 8 match" in box7
+      and "2000 x 380 px" in band and "13 across, 1 down" in band
+      and "of a 1000 x 750 px" in small_ and "larger photos" in small_)
+
+
+def s_broken():
+    raise RuntimeError("weights file is damaged")
+
+
+lame = []
+for fake in (s_broken, lambda: (None,) * 4):       # at the load; at the run
+    with s_logs() as lg_, s_patch(
+            _learned_models=fake, learned_available=lambda: True,
+            learned_weights_cached=lambda deep=False: True):
+        rc_, msg = s_cli(p1, p2_, "--out", TMP / "r108", "--mode", "surface",
+                         "--subject", box)
+        stock_ = rv._match_learned(rv.gray_of(A), rv.gray_of(B), lp)
+    lame.append(rc_ == 2 and "The learned matcher failed" in msg
+                and "./setup.sh --learned" in msg and "relief" not in msg
+                and stock_ is None
+                and not any("SECOND START" in v for v in lg_.lines))
+with s_patch(_match_learned=lambda a_, b_, p_: None if a_.shape != (384, 512)
+             else (np.zeros((9, 2)),) * 2):        # sound, and finds nothing
+    try:
+        start_ = rv._surface_seed(A, B, rv.profile("surface"))[1]
+    except rv.AlignError as e:
+        start_ = str(e)
+check(108, "a learned matcher that fails at run time is named as the cause, "
+           "with the repair; one that finds nothing still leads to the "
+           "second start, and the stock ladder still goes on without it",
+      lame == [True, True] and start_ == "centred")
+
 # -- with the learned matcher -----------------------------------------------
 if not (rv.learned_available() and rv.learned_weights_cached()):
     print("  [--]  86-90, 92, 96-97 SKIPPED: the surface mode was NOT "
           "exercised (needs ./setup.sh --learned)")
+    SKIPPED += 8
 else:
     sp = rv.profile("surface")
     A_, B_, sub_ = s_pair(full=True, **S_FAINT)
@@ -1466,36 +1708,40 @@ else:
     check(87, f"a background behind the wall: strict passes {e_s:.0f} px off "
               f"({n_s} inliers), the surface mode lands {e87:.2f} px off",
           ok_s and e_s > 20 and rc_ == 0 and e87 < 1.5)
-    r87 = json.loads((TMP / "r87" / "metrics.json").read_text())
-    m87, s87 = r87["metrics"], r87["metrics"]["surface"]
-    z87 = np.load(TMP / "r87" / "matches.npz")
-    held_ = z87["held"]
-    ho = np.linalg.norm(cv2.perspectiveTransform(
-        z87["pB"].reshape(-1, 1, 2), H_).reshape(-1, 2) - z87["pA"], axis=1)
-    in87 = held_ & (ho < z87["thr"])
-    r_full = float(np.sqrt((ho[in87] ** 2).mean()))
-    g87 = json.loads((TMP / "r87" / "geometry.json").read_text())
-    check(96, f"its report is recomputed from its files: {in87.sum()} of "
-              f"{held_.sum()} held-out windows, {r_full:.2f} full px = "
-              f"{m87['rmse_px']} work px, confidence {m87['confidence']}; the "
-              f"first start is silent about a second",
-          r87["mode"] == "surface" and m87["method"] == "surface"
-          and set(m87) == PIN_METRICS | {"surface"}
-          and set(r87) == PIN_STATUS and m87["ecc_rho"] is None
-          and m87["residual"] is False
-          and s87["held_inliers"] == m87["inliers"] == int(in87.sum())
-          and s87["held_windows"] == int(held_.sum())
-          and abs(s87["held_rmse_full_px"] - r_full) < 0.006
-          and abs(m87["rmse_px"] - r_full * 1600 / SW) < 0.006
-          and m87["passed"] is True and s87["start"] == "photos"
-          and not any("SECOND START" in v for v in lg_.lines)
-          and set(z87.files) == {"pA", "pB", "err", "held", "thr", "score"}
-          and np.abs(np.array(g87["points_a"]) - z87["pA"][in87]).max() < .001
-          and np.abs(np.array(g87["points_b"]) - z87["pB"][in87]).max() < .001
-          and g87["H"] == H_.tolist() and g87["frame"] == "after"
-          and g87["held_out"] == {"n": s87["held_windows"],
-                                  "within_3px": s87["held_inliers"],
-                                  "rmse_px": s87["held_rmse_full_px"]})
+    if rc_:
+        check(96, "its report: the run of check 87 wrote none", False)
+        s87 = {"held_share": 0.}
+    else:
+        r87 = json.loads((TMP / "r87" / "metrics.json").read_text())
+        m87, s87 = r87["metrics"], r87["metrics"]["surface"]
+        z87 = np.load(TMP / "r87" / "matches.npz")
+        held_ = z87["held"]
+        ho = np.linalg.norm(cv2.perspectiveTransform(
+            z87["pB"].reshape(-1, 1, 2), H_).reshape(-1, 2) - z87["pA"], axis=1)
+        in87 = held_ & (ho < z87["thr"])
+        r_full = float(np.sqrt((ho[in87] ** 2).mean()))
+        g87 = json.loads((TMP / "r87" / "geometry.json").read_text())
+        check(96, f"its report is recomputed from its files: {in87.sum()} of "
+                  f"{held_.sum()} held-out windows, {r_full:.2f} full px = "
+                  f"{m87['rmse_px']} work px, confidence {m87['confidence']}; the "
+                  f"first start is silent about a second",
+              r87["mode"] == "surface" and m87["method"] == "surface"
+              and set(m87) == PIN_METRICS | {"surface"}
+              and set(r87) == PIN_STATUS and m87["ecc_rho"] is None
+              and m87["residual"] is False
+              and s87["held_inliers"] == m87["inliers"] == int(in87.sum())
+              and s87["held_windows"] == int(held_.sum())
+              and abs(s87["held_rmse_full_px"] - r_full) < 0.006
+              and abs(m87["rmse_px"] - r_full * 1600 / SW) < 0.006
+              and m87["passed"] is True and s87["start"] == "photos"
+              and not any("SECOND START" in v for v in lg_.lines)
+              and set(z87.files) == {"pA", "pB", "err", "held", "thr", "score"}
+              and np.abs(np.array(g87["points_a"]) - z87["pA"][in87]).max() < .001
+              and np.abs(np.array(g87["points_b"]) - z87["pB"][in87]).max() < .001
+              and g87["H"] == H_.tolist() and g87["frame"] == "after"
+              and g87["held_out"] == {"n": s87["held_windows"],
+                                      "within_3px": s87["held_inliers"],
+                                      "rmse_px": s87["held_rmse_full_px"]})
 
     A_, B_, sub_ = s_two_walls()
     Image.fromarray(A_).save(ra)
@@ -1518,12 +1764,18 @@ else:
           > rv.surface_confidence(80, 120, .4) > 0
           and rv.surface_confidence(0, 0, float("nan")) == 0
           and m88.get("local_max") is False
-          and m88["confidence"] == rv.confidence_score(
+          and m88["confidence"] == int(round(rv.confidence_score(
               m88["inliers"], wj.surface["held_rmse"] * 1600 / SW)
+              * m88["inliers"] / wj.surface["held_windows"]))
+          and inspect.getfullargspec(rv.surface_confidence).args
+          == ["held_inliers", "held_windows", "rmse"]
           and not any(v in names_ for v in ("ssim", "peri", "local_max",
                                             "sharp")))
 
     A_, B_, sub_ = s_pair(repaint=False, parallax=False, **S_HARD)
+    # red (90 and 92 as well, 86 to 88 not) when the fit keeps only what
+    # looks different in the two photos, 2026-12-26; 86 and 87 cover every
+    # other defect tried so far
     ok_s, H_s, n_s = s_stock(A_, B_)
     e_s, (f_, e89) = s_err(H_s, sub_), s_fit(A_, B_, sub_)
     check(89, f"same scene, nothing repainted: strict still passes "
@@ -1559,6 +1811,7 @@ else:
           and s87["held_share"] >= sp["surface_min_held_share"])
 
 # ===========================================================================
-print(f"\n{PASS} passed, {FAIL} failed")
+print(f"\n{PASS} passed, {FAIL} failed"
+      + (f", {SKIPPED} SKIPPED" if SKIPPED else ""))
 shutil.rmtree(TMP, ignore_errors=True)
 sys.exit(1 if FAIL else 0)

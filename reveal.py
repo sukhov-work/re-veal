@@ -1254,7 +1254,43 @@ def _subject_mask(shape, subject):
                      .astype(np.int32)], 255)
     if not m.any():
         raise AlignError("The subject polygon lies outside the BEFORE photo.")
+    if not cv2.erode(m, np.ones((3, 3), np.uint8)).any():
+        raise AlignError("The subject polygon has no area: its points lie on "
+                         "one line. Give the corners in order around the "
+                         "subject.")
     return m
+
+
+def _subject_windows(okA, win, step, radius):
+    """Centres (cx, cy) of the grid windows inside the subject, by rows."""
+    h, w = okA.shape
+    half = win // 2
+    return [(cx, cy) for cy in range(half + radius, h - half - radius, step)
+            for cx in range(half + radius, w - half - radius, step)
+            if okA[cy - half:cy + half, cx - half:cx + half].mean()
+            >= 0.85 * 255]
+
+
+def _subject_size(mask, subject, p):
+    """Refuse a subject that cannot hold the windows of every level, before
+    any matching: each level needs surface_min_windows of them, and windows
+    in one row or one column cannot fix a homography. Without this the
+    refusal further on would blame the relief."""
+    h, w = mask.shape
+    for s, win, step, radius, _thr in p["surface_levels"]:
+        at = _subject_windows(
+            cv2.resize(mask, (round(w * s), round(h * s)),
+                       interpolation=cv2.INTER_NEAREST), win, step, radius)
+        cols, rows = (len({c[i] for c in at}) for i in (0, 1))
+        if len(at) < p["surface_min_windows"] or min(cols, rows) < 2:
+            sw, sh = np.ptp(np.clip(subject, 0, (w, h)), axis=0)
+            raise AlignError(
+                f"The subject is too small for the surface mode: its outline "
+                f"spans {sw:.0f} x {sh:.0f} px of a {w} x {h} px BEFORE photo. It "
+                f"holds {len(at)} match windows of {round(win / s)} px "
+                f"({cols} across, {rows} down); the fit needs "
+                f"{p['surface_min_windows']}, at least 2 across and 2 down. "
+                f"Outline more of the surface, or use larger photos.")
 
 
 def _groove_map(gray, k=15):
@@ -1288,6 +1324,21 @@ def _warp_level(B, H, s, size):
     return cv2.warpPerspective(Bs, D @ H @ Di, size, flags=cv2.INTER_LINEAR)
 
 
+def _surface_match(gA, gB, p):
+    """The learned matcher for the surface fit: (ptsA, ptsB), or None when
+    the two pictures share nothing. _match_learned gives None for a matcher
+    that fails as well, and the stock ladder goes on without it. This mode
+    cannot, so a None is checked against the pair of the warmup's self-test."""
+    pts = _match_learned(gA, gB, p)
+    if pts is None and _match_learned(*_selftest_pair(), p) is None:
+        raise AlignError(
+            "The learned matcher failed its self-test, so the surface mode "
+            "cannot run; the photos are not the cause. Run  ./setup.sh "
+            "--learned  to repair it. If that fails, delete the folder "
+            "models/hub and run it again.")
+    return pts
+
+
 def _surface_seed(A, B, p):
     """Where the fit starts, full-resolution B->A: the learned matcher on
     the photos under the loose profile, which lands on whatever was not
@@ -1296,7 +1347,7 @@ def _surface_seed(A, B, p):
     pl = profile("loose")
     wa, sa = scaled_copy(A, p["surface_seed_long"])
     wb, sb = scaled_copy(B, p["surface_seed_long"])
-    pts = _match_learned(gray_of(wa), gray_of(wb), pl)
+    pts = _surface_match(gray_of(wa), gray_of(wb), pl)
     est = _estimate_h(pts[0], pts[1], pl) if pts is not None else None
     if est is not None:
         log.info("surface fit: start from the photos (%d inliers)", est[1])
@@ -1319,7 +1370,7 @@ def _groove_matches(A, B, H, mask, s):
         & _warp_level(np.full(B.shape[:2], 255, np.uint8), H, s, size)
     if not ok.any():
         return None
-    pts = _match_learned(_groove_u8(_groove_map(gray_of(As)), ok),
+    pts = _surface_match(_groove_u8(_groove_map(gray_of(As)), ok),
                          _groove_u8(_groove_map(gray_of(Bw)), ok),
                          profile("loose"))
     if pts is None:
@@ -1334,7 +1385,6 @@ def _window_matches(gA, gB, okA, okB, win, step, radius):
     which B's map correlates best. Rows (cx, cy, dx, dy, score, ratio). A
     window whose grooves run one way only is dropped (a single course line
     slides along itself), and so is a peak on the search border."""
-    h, w = gA.shape
     half = win // 2
     gx = cv2.Sobel(gA, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(gA, cv2.CV_32F, 0, 1, ksize=3)
@@ -1345,35 +1395,32 @@ def _window_matches(gA, gB, okA, okB, win, step, radius):
             float(np.clip(0.5 * (v0 - v2) / d, -0.5, 0.5))
 
     rows = []
-    for cy in range(half + radius, h - half - radius, step):
-        for cx in range(half + radius, w - half - radius, step):
-            sl = (slice(cy - half, cy + half), slice(cx - half, cx + half))
-            if okA[sl].mean() < 0.85 * 255:
-                continue
-            big = (slice(cy - half - radius, cy + half + radius),
-                   slice(cx - half - radius, cx + half + radius))
-            if okB[big].mean() < 0.97 * 255:
-                continue
-            t = gA[sl]
-            if t.std() < 2.0:
-                continue
-            ix, iy = gx[sl], gy[sl]
-            a, b, c = (float((ix * ix).mean()), float((ix * iy).mean()),
-                       float((iy * iy).mean()))
-            root = np.sqrt((a - c) ** 2 + 4 * b * b)
-            if 0.5 * (a + c - root) < 0.08 * (0.5 * (a + c + root)):
-                continue
-            r = cv2.matchTemplate(gB[big], t, cv2.TM_CCOEFF_NORMED)
-            _, s1, _, (px, py) = cv2.minMaxLoc(r)
-            if px in (0, r.shape[1] - 1) or py in (0, r.shape[0] - 1):
-                continue
-            rr = r.copy()
-            ex = max(3, win // 10)
-            rr[max(0, py - ex):py + ex + 1, max(0, px - ex):px + ex + 1] = -1
-            fx = sub(r[py, px - 1], r[py, px], r[py, px + 1])
-            fy = sub(r[py - 1, px], r[py, px], r[py + 1, px])
-            rows.append((cx, cy, px + fx - radius, py + fy - radius, s1,
-                         float(rr.max()) / max(s1, 1e-6)))
+    for cx, cy in _subject_windows(okA, win, step, radius):
+        sl = (slice(cy - half, cy + half), slice(cx - half, cx + half))
+        big = (slice(cy - half - radius, cy + half + radius),
+               slice(cx - half - radius, cx + half + radius))
+        if okB[big].mean() < 0.97 * 255:
+            continue
+        t = gA[sl]
+        if t.std() < 2.0:
+            continue
+        ix, iy = gx[sl], gy[sl]
+        a, b, c = (float((ix * ix).mean()), float((ix * iy).mean()),
+                   float((iy * iy).mean()))
+        root = np.sqrt((a - c) ** 2 + 4 * b * b)
+        if 0.5 * (a + c - root) < 0.08 * (0.5 * (a + c + root)):
+            continue
+        r = cv2.matchTemplate(gB[big], t, cv2.TM_CCOEFF_NORMED)
+        _, s1, _, (px, py) = cv2.minMaxLoc(r)
+        if px in (0, r.shape[1] - 1) or py in (0, r.shape[0] - 1):
+            continue
+        rr = r.copy()
+        ex = max(3, win // 10)
+        rr[max(0, py - ex):py + ex + 1, max(0, px - ex):px + ex + 1] = -1
+        fx = sub(r[py, px - 1], r[py, px], r[py, px + 1])
+        fy = sub(r[py - 1, px], r[py, px], r[py + 1, px])
+        rows.append((cx, cy, px + fx - radius, py + fy - radius, s1,
+                     float(rr.max()) / max(s1, 1e-6)))
     return np.array(rows, np.float64).reshape(-1, 6)
 
 
@@ -1399,6 +1446,7 @@ def surface_fit(A, B, subject, p):
 
     hA, wA = A.shape[:2]
     mask = _subject_mask(A.shape, subject)
+    _subject_size(mask, subject, p)
     H, start, n_start = _surface_seed(A, B, p)
     grooves = []
     for r, thr in enumerate(p["surface_groove_px"]):
@@ -2177,10 +2225,8 @@ class Handler(BaseHTTPRequestHandler):
         if mode == "surface":
             # an upload carries no subject polygon (the page cannot draw
             # one), so this mode is refused before a job exists
-            try:
-                surface_ready(None)
-            except AlignError as e:
-                return self._err(400, str(e))
+            return self._err(400, "The surface mode runs from the command "
+                                  "line only: reveal.py align --mode surface")
         job = Job(jid, WORKDIR, mode)
         paths = []
         for k in ("before", "after"):
@@ -3028,8 +3074,36 @@ TUNE_HELP = {
 }
 
 
+def align_files(mode, frame="before", emit=False, video=False):
+    """The names `align` writes into --out under these options."""
+    return (["preview_before.jpg", "preview_after.jpg", "metrics.json"]
+            + (["H.npy", "matches.npz"] if mode == "surface" else [])
+            + (["after.png", "before_aligned.png", "before_coverage.png"]
+               if frame == "after" else ["before.jpg", "after_aligned.jpg"])
+            + (["geometry.json", "change_mask.png", "before_full.jpg"]
+               if emit else [])
+            + (["transition.mp4"] if video else []))
+
+
+def keep_originals(out, names, before, after):
+    """Raise AlignError when a file this run writes is one of its two photos
+    (the originals are never modified). samefile sees through links, and
+    through letter case on a disk that ignores it."""
+    for which, photo in (("BEFORE", Path(before)), ("AFTER", Path(after))):
+        for p in (out / n for n in names):
+            if p.exists() and photo.exists() and p.samefile(photo):
+                raise AlignError(f"This run would write over the {which} "
+                                 f"photo: {p}. Choose another --out folder.")
+
+
 def cmd_align(args):
     out = Path(args.out).expanduser().resolve()
+    try:
+        keep_originals(out, align_files(args.mode, args.frame, args.emit,
+                                        args.video), args.before, args.after)
+    except AlignError as e:
+        print(f"FAILED: {e}", file=sys.stderr)
+        return 2
     out.mkdir(parents=True, exist_ok=True)
     job = Job(uuid.uuid4().hex[:16], out, getattr(args, "mode", "reshot"))
     job.dir = out                       # headless: write straight to --out
@@ -3037,11 +3111,11 @@ def cmd_align(args):
     pair = None
     given = {k: getattr(args, k) for k in default_params()
              if getattr(args, k) is not None}
-    if job.frame == "after" and given.pop("exposure", None) is not None:
-        log.info("--exposure recolours the AFTER photo; ignored under "
-                 "--frame after, which keeps the photo as it is")
     try:
         given = tune_given(given, job.prof)
+        if job.frame == "after" and given.pop("exposure", None) is not None:
+            log.info("--exposure recolours the AFTER photo; ignored under "
+                     "--frame after, which keeps the photo as it is")
         if args.subject and job.mode == "surface":
             job.subject = parse_subject(args.subject)
         elif args.subject:
