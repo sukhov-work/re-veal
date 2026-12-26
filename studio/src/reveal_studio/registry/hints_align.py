@@ -62,6 +62,10 @@ HINTS: dict[str, dict[str, Any]] = {
         "Lines up the two photos with the settings on the right. match_4 took about 4.5 s on 2026-12-26 and a hard pair about 20 s. A rerun replaces the result of its own mode only.",
         stage="align",
     ),
+    "control.align_result": H(
+        "Picks which finished fit you look at, with its match score beside the name. The clip and the saved photos are made from the one you pick.",
+        stage="review",
+    ),
     "control.align_loose": H(
         "Runs the alignment again in the loose mode, with wider limits for photos that only resemble each other. The strict result stays beside it.",
         stage="align",
@@ -73,11 +77,14 @@ HINTS: dict[str, dict[str, Any]] = {
         source="reveal.py surface_fit",
     ),
     "control.align_tune_fold": H(
-        "The seven sliders of Reveal's own page: move, turn, resize, lean and light. Unset ones leave the automatic fit alone. A change takes effect when the alignment runs again.",
+        "The seven sliders of Reveal's own page: move, turn, resize, lean and light. Unset ones leave the automatic fit alone. In a field the up and down arrows step it. A change takes effect when the alignment runs again.",
         stage="align",
         source="HANDOFF.md §2a; reveal.py align --help",
     ),
     "control.align_tune_reset": H("Clears the seven values, so the next run is the automatic fit.", stage="align"),
+    "control.align_tune_undo": H(
+        "Puts the sliders back to the values of the run on screen. Nothing runs.", stage="align"
+    ),
     # the review
     "control.align_compare": H(
         "Opens the two photos in the wipe: After on the left of the line, Before on the right, as the exported clip shows them.",
@@ -93,7 +100,31 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="review",
         source=G,
     ),
+    "control.align_outline": H("Shows the outline you drew over the two photos.", stage="review"),
+    "control.align_edge": H(
+        "Opens the wipe with its line on that edge of your subject. An edge that jumps at the line is a shift the fit did not see.",
+        stage="review",
+    ),
+    "control.align_edges_hold": H(
+        "Your word that the subject's edges meet. The bar goes on to the clip and does not ask again for this fit and this outline.",
+        stage="review",
+    ),
+    "control.align_to_transition": H(
+        "Opens the form of a transition with these two photos filled in. It turns one photo into the other and asks for no shared detail.",
+    ),
     # the drawing
+    "control.align_canvas": H(
+        "Press each corner in turn, or drag a box. By keyboard the arrows move the crosshair 1 %, with Shift 10 %, with Alt one pixel; Enter sets a corner, Backspace takes it back, Escape gives up."
+    ),
+    "control.align_draw_save": H(
+        "Saves the shape in px of the full photo. A new outline replaces the one before; a finished alignment keeps the outline it ran with."
+    ),
+    "control.align_draw_undo": H("Takes the last corner back."),
+    "control.align_draw_cancel": H("Gives up the drawing. The shape saved before stays."),
+    "control.align_corners": H(
+        "The outline's corners as numbers, x,y; x,y; x,y in px of the full photo. Type them to set an outline exactly, or to bring one over from another job.",
+        stage="align",
+    ),
     "control.align_draw_subject": H(
         "Draws the subject's outline on the before photo, corner by corner. The inlier map counts its points inside it, and the surface mode fits inside it. One outline per job.",
         stage="align",
@@ -111,13 +142,20 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="render",
     ),
     "control.align_save_clip": H(
-        "Saves transition.mp4 to your downloads folder. The export stays in the job.", stage="render"
+        "Puts the clip into your downloads folder. The export stays in the job.", stage="render"
     ),
     "control.align_save_photos": H(
         "Saves the two photos at full size to your downloads folder: before.jpg and after_aligned.jpg from an alignment, or the files of an export.",
         stage="render",
     ),
+    "control.align_open_export": H("Goes to the export: the clip's change, shape, length and frame.", stage="render"),
+    "control.align_clip": H("Opens this clip frame by frame, with its two saved photos to compare.", stage="render"),
     # the completed export, its measure and the skeptic
+    "control.align_open_finish": H(
+        "Goes to the completed export: the after photo's whole frame, with what the before photo never showed filled in.",
+        stage="finish",
+    ),
+    "control.align_done": H("Shows this completed export: its three views, its clips and its field.", stage="finish"),
     "control.align_finish_run": H(
         "Warps the before photo onto the after photo's whole frame, fills in what it never showed, and writes the photos and three clips. A wall pair took about 23 s on 2026-12-26. It needs a surface alignment.",
         stage="finish",
@@ -158,6 +196,11 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="import_fixture",
     ),
     # the chips
+    "align.not_tried": H("This way of matching has not run on this pair yet.", stage="align"),
+    "align.fixture_copied": H(
+        "Both photos were copied into fixtures/ and their sha256s matched the originals.", stage="import_fixture"
+    ),
+    "align.clip_broken": H("The clip's file does not decode: play it, or make the export again.", stage="finish"),
     "align.below_the_bar": H(
         "The fit finished and misses its mode's bar: at least 30 inliers within 2 px for strict, 12 within 4 px for loose, 85 % of the held-out windows for surface. Check the edges before you use it.",
         stage="align",
@@ -216,6 +259,10 @@ HINTS: dict[str, dict[str, Any]] = {
     "align.inliers": H(
         "The matched points the fit kept: strict asks for 30, loose for 12. In the surface mode it counts the held-out windows that agree with the fit. Counts of two matchers do not compare.",
         source=M + "; HANDOFF.md §5b",
+    ),
+    "align.groove": H(
+        "Points matched on the relief inside your outline, the joints, cracks and seams that paint does not hide, in the first of two rounds.",
+        source=M,
     ),
     "align.rmse_px": H(
         "How far the kept points land from their partners, in px of the tool's 1600 px copy, before the last polishing step. Strict asks for 2 px or less, loose for 4.",

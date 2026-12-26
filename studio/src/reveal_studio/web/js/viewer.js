@@ -8,9 +8,10 @@
 Object.assign(S,{vw:{},shown:null,measureWin:'',measureRef:'0'});
 // the stages whose panel holds the viewer: the flow's hosts and the judge panel's three; and those that show a render on
 // the frame axis, the render's own two with the side column, the judge's beside its forms
+// a flow whose other stages show stills names its own axis stages (the align flow's `axis`: its export alone)
 const AXIS_STAGES=['render','measure'];
 function viewerHosts(){return (flowUI().hosts||[]).concat(JUDGE);}
-function renderHosts(){return AXIS_STAGES.concat(JUDGE);}
+function renderHosts(){return flowUI().axis||AXIS_STAGES.concat(JUDGE);}
 const CMP_MODES=[['single','single','control.cmp_single'],['wipe','wipe','control.cmp_wipe'],['ab','A/B','control.cmp_ab'],['onion','onion','control.cmp_onion'],['diff','difference','control.cmp_diff']];
 const ZOOMS=[['fit','fit','control.zoom_fit'],['1:1','1:1','control.zoom_1to1'],['2x','2×','control.zoom_2x']];
 const DIFF_STRETCH=4;
@@ -56,14 +57,16 @@ function renderViewer(){const w=$('#viewerWrap');if(!w||!S.view||!viewerHosts().
  ctl+='</div>';
  // the tag sits over the box's corner outside the scrolling box, so 1:1 and 2× keep it on screen (critique A2, P2 6)
  const frame='<div class="framewrap"><div class="tag" id="frameTag"></div><div class="frame" id="frameBox"><div class="cmpstack" id="cmpStack"><img id="frameImg" class="base" alt="A"><img id="cmpOver" class="over" alt="B"><canvas id="cmpDiff" class="over"></canvas><span class="side a" id="sideA">A</span><span class="side b" id="sideB">B</span><div class="seam" id="wipeSeam"></div><div class="wipehandle" id="wipeHandle" role="slider" tabindex="0" aria-label="the split between A and B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(st.wipe)+'" data-hint="control.wipe_handle"></div></div></div></div>';
- let h;const judge=JUDGE.includes(S.stage);
+ let h;const judge=axis&&JUDGE.includes(S.stage);
  // the judge panel's viewer: the full renders as a row of names over the frame, the sources only in a compare mode
  if(judge)h='<div class="vhead jvhead"><div class="cands row">'+v.candidates.filter(c=>c.kind==='full'||(c.kind===r.kind&&c.name===r.name)).map(c=>'<button class="cand" data-kind="'+c.kind+'" data-name="'+esc(c.name)+'" data-hint="control.candidate" aria-selected="'+(c.kind===r.kind&&c.name===r.name)+'"><span class="label">'+esc(candLabel(c))+'</span></button>').join('')+'</div>'+modes+judgeSwitch()+(st.cmp==='single'?'':ctl)+'</div><div class="viewer solo">'+frame+'</div>';
  else if(axis){const last=Math.max(0,(v.prep?v.prep.n:1)-1);
-  h='<div class="viewer">'+frame+'<div class="vside" id="vside">'+stageHead(stageOf(S.stage),true)+'<div class="vtitle"><h3>'+esc(candLabel(r))+hintBtn('region.viewer')+'</h3>'+(r.kind==='draft'?chip('draft '+r.draft,'info'):(r.unjudged?chip('no second look yet','info','chip.unjudged'):chip(r.verdict.verdict,r.verdict.verdict==='NOT READY'?'bad':'ok')))+'</div>'+(r.title?'<p class="muted vsub" title="'+esc(r.title)+'">'+esc(r.title)+'</p>':'')+modes+ctl+candList()+(flowUI().candActs?flowUI().candActs(r):'')
+  h='<div class="viewer">'+frame+'<div class="vside" id="vside">'+stageHead(stageOf(S.stage),true)+'<div class="vtitle"><h3>'+esc(candLabel(r))+hintBtn('region.viewer')+'</h3>'+(r.kind==='draft'?chip('draft '+r.draft,'info'):(r.unjudged?chip('no second look yet','info','chip.unjudged'):(r.verdict?chip(r.verdict.verdict,r.verdict.verdict==='NOT READY'?'bad':'ok'):'')))+'</div>'+(r.title?'<p class="muted vsub" title="'+esc(r.title)+'">'+esc(r.title)+'</p>':'')+modes+ctl+(flowUI().candList||candList)()+(flowUI().candActs?flowUI().candActs(r):'')
    +'<div class="refs">'+(v.prep?'<figure class="a"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/0" alt="the first still"><figcaption>k0 · the first still</figcaption></figure><figure class="b"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/'+last+'" alt="the last still"><figcaption>k'+last+' · the last still</figcaption></figure>':'')+'<div class="keys muted"><span class="kbd">space</span> play · <span class="kbd">←</span><span class="kbd">→</span> one frame · <span class="kbd">shift</span> ten · <span class="kbd">m</span> mark a fault</div></div></div></div>';}
- if(axis)h+='<div class="axis"><div class="ctl"><button class="btn" id="play" data-hint="control.play">'+(S.playing?'pause':'play')+'</button><span class="data" id="frameNo"></span><span class="muted label">of '+n+' · '+esc(r.fps||25)+' fps '+hintBtn('region.axis')+'</span><input id="markText" data-hint="control.mark_frame" placeholder="what you see at this frame" style="width:260px" aria-label="note for the marked frame"><button class="btn ghost" id="markBtn" data-hint="control.mark_frame">mark this frame as a fault</button><span class="muted" id="markNote"></span></div><input type="range" id="scrub" data-hint="control.scrub" min="0" max="'+Math.max(0,n-1)+'" value="'+S.frame+'" step="1" aria-label="frame"><div id="plots"></div>'+(stageOf('measure')&&!judge?measureCtl(r):'')+'</div>';
- else h='<div class="head vhead"><h3>Viewer'+hintBtn('region.viewer')+'</h3>'+modes+ctl+'</div><div class="viewer solo">'+frame+'</div>';
+ if(axis)h+='<div class="axis"><div class="ctl"><button class="btn" id="play" data-hint="control.play">'+(S.playing?'pause':'play')+'</button><span class="data" id="frameNo"></span><span class="muted label">of '+n+' · '+esc(r.fps||25)+' fps '+hintBtn('region.axis')+'</span><input id="markText" data-hint="control.mark_frame" placeholder="what you see at this frame" style="width:260px" aria-label="note for the marked frame"><button class="btn ghost" id="markBtn" data-hint="control.mark_frame">mark this frame as a fault</button><span class="muted" id="markNote"></span></div><input type="range" id="scrub" data-hint="control.scrub" min="0" max="'+Math.max(0,n-1)+'" value="'+S.frame+'" step="1" aria-label="frame"><div id="plots"></div>'+(stageOf('measure')&&!judge&&!flowUI().axis?measureCtl(r):'')+'</div>';
+ // a flow with a side column of its own for a still draws it there (the align flow's numbers, overlays and views)
+ else if(flowUI().side&&!JUDGE.includes(S.stage))h='<div class="viewer">'+frame+'<div class="vside" id="vside">'+flowUI().side({zoom:'<div class="vmodes">'+seg(ZOOMS,S.mode,'data-mode','zoom')+'</div>',modes,ctl})+'</div></div>';
+ else{const hn=JUDGE.includes(S.stage)?'h2':'h3';h='<div class="head vhead"><'+hn+'>Viewer'+hintBtn('region.viewer')+'</'+hn+'>'+modes+ctl+'</div><div class="viewer solo">'+frame+'</div>';}
  w.innerHTML=h;if(axis)plots();
  if(axis&&flowUI().wireSide)flowUI().wireSide(w);
  wireViewer();if(axis){$('#play').onclick=togglePlay;$('#scrub').oninput=e=>{S.frame=+e.target.value;showFrame();};$('#markBtn').onclick=markFrame;}
@@ -120,13 +123,14 @@ function applyCompare(){const st=vstate();const A=srcOf(st.a),B=srcOf(st.b);cons
  cv.style.display=m==='diff'?'':'none';
  ['#wipeSeam','#wipeHandle'].forEach(q=>{const el=$(q);el.style.display=m==='wipe'?'':'none';el.style.left=st.wipe+'%';});
  $('#wipeHandle').setAttribute('aria-valuenow',Math.round(st.wipe));
- $('#sideA').style.display=(m==='wipe'||m==='onion'||(m==='ab'&&st.ab==='A')||m==='diff')?'':'none';$('#sideA').textContent=m==='diff'?'|A − B| × '+DIFF_STRETCH:'A';
- $('#sideB').style.display=(m==='wipe'||(m==='ab'&&st.ab==='B'))?'':'none';
+ $('#sideA').style.display=(m==='wipe'||m==='onion'||(m==='ab'&&st.ab==='A')||m==='diff')?'':'none';$('#sideA').textContent=m==='diff'?'|A − B| × '+DIFF_STRETCH:(A.side||'A');
+ $('#sideB').style.display=(m==='wipe'||(m==='ab'&&st.ab==='B'))?'':'none';$('#sideB').textContent=(B&&B.side)||'B';
  const fl=$('#abFlip');if(fl){fl.textContent='showing '+st.ab;fl.setAttribute('aria-pressed',st.ab==='B');}
  const ov=$('#onionVal');if(ov)ov.textContent=st.onion+' %';const wv=$('#wipeVal');if(wv)wv.textContent=Math.round(st.wipe)+' %';
  // the violet mark: on the picture's edge at fit, on the box at 1:1 and 2×, where the picture's edges leave the screen
  const shownGen=!!((A.gen&&!(m==='ab'&&st.ab==='B'))||(B&&B.gen&&(showB||m==='diff')));const fb=$('#frameBox');stack.classList.toggle('gen',shownGen&&S.mode==='fit');if(fb)fb.classList.toggle('gen',shownGen&&S.mode!=='fit');stack.classList.toggle('wiping',m==='wipe');
- if(m==='diff')drawDiff(A,B);}
+ if(m==='diff')drawDiff(A,B);
+ if(flowUI().over)flowUI().over(st,A,B);}  // what a flow lays over the picture: a mask, the points of a fit, a shape being drawn
 const IMGS=new Map();
 function loadImg(url){if(IMGS.has(url))return IMGS.get(url);const p=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('cannot load '+url));im.src=url;});IMGS.set(url,p);if(IMGS.size>60)IMGS.delete(IMGS.keys().next().value);return p;}
 let diffJob=0;
@@ -137,12 +141,12 @@ function drawDiff(A,B){const cv=$('#cmpDiff');if(!cv||!A||!B)return;const job=++
   if(job!==diffJob)return;cv.width=w;cv.height=h;cv.getContext('2d').putImageData(da,0,0);}).catch(e=>setMsg(e.message,'bad'));}
 // the frame under the scrubber
 function showFrame(){if(!$('#cmpStack'))return;applyCompare();const r=S.render,st=vstate();const A=srcOf(st.a);const tg=$('#frameTag');
- if(r&&vhost()==='render'){const t=r.frames_tags[S.frame]||{};const tag=t.tag||'';tg.innerHTML=(A&&A.id==='frame'?chip('f '+S.frame,'','chip.frame')+(t.generated?chip('generated'+(t.t!=null?' t '+t.t:''),'gen'):chip(tag+(t.key!=null?' k'+t.key:'')+(t.t!=null?' t '+t.t:''),'','chip.tag'))+(t.method&&!t.generated&&t.tag!=='photo'?chip(t.method,'','chip.method'):'')+(t.dexp!=null?chip('dexp '+t.dexp,'','chip.dexp'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a'));
+ if(r&&vhost()==='render'){const t=r.frames_tags[S.frame]||{};const tag=t.tag||'';tg.innerHTML=(A&&A.id==='frame'?chip('f '+S.frame,'','chip.frame')+(t.generated?chip('generated'+(t.t!=null?' t '+t.t:''),'gen'):(tag?chip(tag+(t.key!=null?' k'+t.key:'')+(t.t!=null?' t '+t.t:''),'','chip.tag'):''))+(t.method&&!t.generated&&t.tag!=='photo'?chip(t.method,'','chip.method'):'')+(t.dexp!=null?chip('dexp '+t.dexp,'','chip.dexp'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a'));
   const marks=(r.owner_frames||[]).filter(o=>o.frame===S.frame);const mn=$('#markNote');if(mn)mn.textContent=marks.length?'marked: '+marks.map(o=>o.note||'(no note)').join('; '):'';const mb=$('#markBtn');if(mb&&!mb.dataset.busy){mb.textContent=marks.length?'take the mark off':'mark this frame as a fault';mb.dataset.hint=marks.length?'control.unmark_frame':'control.mark_frame';}
   const fno=$('#frameNo');if(fno)fno.textContent='f '+S.frame+(t.t!=null?' · t '+t.t:'');const sc=$('#scrub');if(sc&&+sc.value!==S.frame)sc.value=S.frame;
   const so=$('#srcA');if(so){const o=so.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}const sb=$('#srcB');if(sb){const o=sb.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}
   document.querySelectorAll('#plots .cursor').forEach(c=>{const x=xOf(S.frame);c.setAttribute('x1',x);c.setAttribute('x2',x);});}
- else tg.innerHTML=chip('A: '+(A?A.label:'—'),'','control.cmp_a');}
+ else tg.innerHTML=A&&A.side?(st.cmp==='single'?chip(A.label,'','control.cmp_a'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a');}
 // the shared frame axis: one x for the scrubber and every plot
 function xOf(i){const n=S.render.frames_available||S.render.frames||1;return 40+(i/(Math.max(1,n-1)))*(plotW()-40-10);}
 function plotW(){const p=$('#plots');return Math.max(600,(p&&p.clientWidth)||1000);}

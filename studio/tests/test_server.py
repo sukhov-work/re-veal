@@ -95,6 +95,8 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "home",
         "pair",
         "director",
+        "draw",  # 2026-12-26: the drawing tool, then the align flow that starts it
+        "align",
         "boot",
     ]
     assert re.findall(r'href="/static/css/([a-z]+)\.css"', page) == [
@@ -105,6 +107,7 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "graph",
         "pair",
         "director",
+        "align",  # 2026-12-26: the align flow's panels and the shapes over a photo
     ]
     for asset, ctype in (
         ("js/core.js", "text/javascript; charset=utf-8"),

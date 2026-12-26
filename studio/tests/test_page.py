@@ -24,7 +24,7 @@ def groups_of(flow: str) -> list[tuple[str, list[str]]]:
     return [(g[0], g[1]) for g in json.loads(m.group(1).replace("'", '"'))]
 
 
-@pytest.mark.parametrize("flow", ["loop", "pair", "director"])
+@pytest.mark.parametrize("flow", ["loop", "pair", "director", "align"])
 def test_every_stage_stands_in_one_group_or_rides_its_parent(flow: str) -> None:
     """Mutation: 'plan' dropped from the loop's Make group (its tile vanishes from the compact strip), or a stage named
     twice."""
@@ -38,7 +38,7 @@ def test_one_amber_button_a_screen() -> None:
     """The next bar draws the amber button of a job's screen, and each start form its own. Mutation: `btn primary` put
     back on a panel's button (the plan's save, the grade's save, the graph's yes)."""
     found = {n: t.count("btn primary") + t.count("' primary'") for n, t in JS.items()}
-    assert {n: c for n, c in found.items() if c} == {"next": 1, "pair": 1, "director": 1}
+    assert {n: c for n, c in found.items() if c} == {"next": 1, "pair": 1, "director": 1, "align": 1}
     assert (WEB / "index.html").read_text().count("btn primary") == 2
 
 

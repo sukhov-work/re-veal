@@ -13,7 +13,7 @@ function foldPart(name,title,hint,body,open,tail){return body?'<details class="f
 function renderInspector(){const ins=$('#inspector'),v=S.view,s=v&&stageOf(S.stage);if(!s||JUDGE.includes(s.name)){ins.innerHTML='';inspectorOpen(false);S.insSig=inspectorSig();return;}const fk=focusKey(ins);
  const latest=s.latest?s.history.find(x=>x.id===s.latest):null;const own=flowUI().settings,set=own?own(s):null;
  const settings=set!=null?set:(s.kind==='script'&&s.name!=='page'&&s.knobs.length?knobRows(v,s):'');
- const shows=S.render&&AXIS_STAGES.includes(S.stage),numbers=shows&&flowUI().measures?flowUI().measures(S.render):'';
+ const shows=S.render&&(flowUI().axis||AXIS_STAGES).includes(S.stage),nums=flowUI().numbers,numbers=nums?nums(s):(shows&&flowUI().measures?flowUI().measures(S.render):'');
  const record=recordBody(s)+(shows&&flowUI().record?flowUI().record(S.render):'');
  // a failure opens its record once; after you fold it, it stays folded for that run
  const bad=latest&&['failed','lost','refused'].includes(latest.state)&&S.foldSeen!==latest.id;
