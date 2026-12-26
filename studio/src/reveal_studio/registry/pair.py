@@ -160,7 +160,7 @@ PAIR_STAGES: list[dict[str, Any]] = [
         "kind": "request",
         "optional": False,
         "terminal": None,
-        "what": "A request file for the Claude Code session. An Opus 5.5 subagent crops every candidate at full size and answers with a verdict per candidate on the transition.mp4 md5 it judged. The page refuses an unjudged candidate unless you override.",
+        "what": "A request for a second look at the full renders. Claude cuts crops at full size and answers with a verdict per candidate on the transition.mp4 md5 it judged. The page refuses an unjudged candidate unless you override.",
         "knobs": [],
     },
     {

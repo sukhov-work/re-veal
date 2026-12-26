@@ -20,22 +20,26 @@ async function openJob(id,keep,stage){if(!keep){S.jid=id;S.stage=stage||null;S.c
  // a poll re-renders the panel and the inspector only when their data changed and nothing in them has the focus (typed text is never wiped);
  // the render's viewer also follows the measure stage, whose runs it plots
  // (the render's measures reach the inspector through loadRender's syncInspector, after the render is fetched: T97)
- const st=stageOf(S.stage);const also=(S.stage==='render'||S.stage==='measure')?stageOf('measure'):null;const sig=JSON.stringify([JUDGE.includes(S.stage)?JUDGE.map(stageOf):st,also,v.candidates.length,v.requests.length,v.rounds.length,v.plans.length,v.page.md5]);
- if(!keep||(sig!==S.sig&&!typing($('#inspector'))))renderInspector();
- if(!keep||(sig!==S.sig&&!typing($('#panel'))))renderPanel();
- S.sig=sig;renderNext();
- const live=v.stages.some(s=>s.state==='running');schedulePoll(id,live?1000:5000);}
+ const st=stageOf(S.stage);const also=(S.stage==='render'||S.stage==='measure')?stageOf('measure'):null;const sig=JSON.stringify([JUDGE.includes(S.stage)?JUDGE.map(n=>ageless(v,stageOf(n))):st,also,v.candidates.length,v.requests.length,v.rounds.length,v.plans.length,v.page.md5,lookRuns(v).map(r=>[r.id,r.state])]);
+ if(!keep||((S.sig===null||sig!==S.insDrawn)&&!typing($('#inspector')))){renderInspector();S.insDrawn=sig;}
+ // a change that came while you typed is drawn once you leave the field: a verdict is never lost to it
+ if(!keep||(sig!==S.sig&&!typing($('#panel')))){renderPanel();S.sig=sig;}
+ renderNext();drawLook();
+ const live=v.stages.some(s=>s.state==='running')||!!lookLive(v);schedulePoll(id,live?1000:5000);}
 function selectStage(name){const judge=JUDGE.includes(name)&&S.panelStage==='judge';S.stage=name;S.msg=null;S.ask=null;S.focusLater=null;S.gConfirm=null;setMsg('');renderStrip();renderGraph();renderInspector();if(judge)openPart(name);else renderPanel();renderNext();
  try{sessionStorage.setItem('studio_open',JSON.stringify({id:S.jid,stage:name}));}catch(e){}}
+// a waiting request's tile holds its age in seconds: the panel follows it by the minute, or a poll would draw the clip and
+// the forms again each time
+function ageless(v,s){const m=s&&s.name==='skeptic'&&/ (\d+) s old$/.exec(s.detail||'');return m?Object.assign({},s,{detail:lookLive(v)?'':Math.floor(m[1]/60)}):s;}
 function flowWord(f){return ((FLOW_UI[f]||{}).start||{}).word||f;}
 // A tile's word and colour: a still that no fit held reads "not lined up" in the failed colour (the check of friction 5:
 // the registration's own state is done), a result an earlier stage has overtaken reads "out of date".
-function tileWord(s){const left=s.name==='registration'&&s.state==='done'&&!s.stale?notLinedUp(S.view):[];
+function tileWord(s){const look=lookTile(S.view,s);if(look)return look;const left=s.name==='registration'&&s.state==='done'&&!s.stale?notLinedUp(S.view):[];
  if(left.length)return {t:left.length===1?'still '+left[0]+' not lined up':left.length+' stills not lined up',c:'bad',k:'chip.not_lined_up'};
  if(s.stale)return {t:stateWord('stale'),c:'info',k:'chip.stale'};
  const prog=s.progress?' '+s.progress.i+'/'+s.progress.n:'';
  return {t:(s.state==='none'&&s.optional?'optional':stateWord(s.state))+prog,c:stateClass(s.state),k:s.chip_key||chipKey(s.state)};}
-function tileClass(s){return ['stage',s.branch?'branch':'',(s.state==='failed'||s.state==='refused'||s.state==='lost')?'failed':'',s.state==='running'?'running':''].filter(Boolean).join(' ');}
+function tileClass(s){const look=lookTile(S.view,s)||{};return ['stage',s.branch?'branch':'',(s.state==='failed'||s.state==='refused'||s.state==='lost'||look.c==='bad'&&look.k!=='chip.cancelled')?'failed':'',s.state==='running'||look.c==='run'?'running':''].filter(Boolean).join(' ');}
 function tileDetail(s){return [s.detail,s.wall_s!=null?fmtS(s.wall_s):'',s.unchanged_from?'unchanged from '+s.unchanged_from:''].filter(Boolean).join(' · ');}
 function tileAttrs(s,w){return ' role="tab" tabindex="0" data-stage="'+esc(s.name)+'"'+(s.parent?' data-parent="'+esc(s.parent)+'"':'')+' data-hint="stage.'+esc(s.name)+'" aria-selected="'+(s.name===S.stage)+'" aria-label="'+esc(s.title+', '+w.t+(s.generated?', generated content':''))+'"';}
 function wordChip(w){return '<span class="chip '+w.c+'" data-hint="'+esc(w.k)+'">'+esc(w.t)+'</span>';}
@@ -63,7 +67,9 @@ function renderStrip(){const v=S.view,big=S.viewMode==='large';const ssig=JSON.s
   if(t){t.focus();e.preventDefault();}
   if(e.key==='Enter'||e.key===' '){b.click();e.preventDefault();}};});
  restoreFocus(strip,fk);}
-function stageHint(name){const s=S.view.stages.find(x=>x.name===name);if(s&&S.reg)S.reg.hints['stage.'+name]={what:s.what,stage:name,source:s.backend||'the studio'};}
+function stageHint(name){const s=S.view.stages.find(x=>x.name===name);if(s&&S.reg)S.reg.hints['stage.'+name]={what:s.what,stage:name,source:s.backend||'the studio'};
+ // where a run can start, the second look's tile says what that run does
+ if(s&&S.reg&&name==='skeptic'&&!lookOff(S.view))Object.assign(S.reg.hints['stage.skeptic'],{what:lookStage().what,source:lookStage().backend});}
 function stageOf(name){return S.view.stages.find(s=>s.name===name);}
 // the compact strip, the large strip or the graph: the same stages, the same selection; the panel and the inspector follow
 function setViewMode(m){S.viewMode=m;try{localStorage.setItem('studio_view',m)}catch(e){}applyViewMode();}

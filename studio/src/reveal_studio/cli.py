@@ -8,8 +8,8 @@
 
 With no command, `serve` runs (as the research script did). Settings come from the flags, then the environment
 (REVEAL_STUDIO_ROOT, REVEAL_STUDIO_PY, REVEAL_STUDIO_PORT, REVEAL_STUDIO_LOCK, REVEAL_STUDIO_RUNS_DATE,
-REVEAL_STUDIO_LAYERS_DIR, REVEAL_STUDIO_MATTES_DIR), then discovery (the first folder at or above the working folder
-holding reveal.py and AGENTS.md).
+REVEAL_STUDIO_LAYERS_DIR, REVEAL_STUDIO_MATTES_DIR, REVEAL_STUDIO_CLAUDE), then discovery (the first folder at or above
+the working folder holding reveal.py and AGENTS.md).
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from reveal_studio.config import ConfigError, Settings, resolve_settings
 from reveal_studio.fs import md5_file, rel
 from reveal_studio.jobs.store import job_dirs
 from reveal_studio.runner.argv import probe_script_flags
+from reveal_studio.runner.argv_common import no_claude
 from reveal_studio.runner.lock import LockHeld
 from reveal_studio.server.app import HOST, serve
 from reveal_studio.views.models import open_requests
@@ -98,6 +99,7 @@ def cmd_requests(settings: Settings) -> int:
         print(
             f"{age_t:>12}  {r['job']}  {r['file']}  {r['kind']}: {r['brief'][:90]}"
             + (f"  [{', '.join(r['candidates'])}]" if r["candidates"] else "")
+            + ("  (a run of the studio works on it)" if r["looking"] else "")
         )
     print(f"{len(rows)} open request(s); the oldest {rows[0]['age_s'] // 60} min")
     return 0
@@ -137,6 +139,8 @@ def flow_rows(settings: Settings) -> list[str]:
         _script_row("director page", s.director_page, root),
         _script_row("fixture copy", s.fixture_import, root),
         _script_row("wall pairs", s.wall_pairs, root),
+        _script_row("second look", s.second_look, root),
+        f"{'claude':<13} {'MISSING: ' + no_claude(s) if no_claude(s) else s.claude}",
     ]
     plans = len(list(s.director_plans.glob("*.json"))) if s.director_plans.is_dir() else 0
     rows.append(_folder_row("director plans", s.director_plans, root, f"{plans} plans"))

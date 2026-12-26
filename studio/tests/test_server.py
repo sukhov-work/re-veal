@@ -92,6 +92,7 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "inspector",
         "graph",
         "next",  # 2026-12-26: the next bar and the start screen, before the flows that register rows in them
+        "look",  # 2026-12-27: the second look as a run
         "home",
         "pair",
         "director",

@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -37,9 +38,13 @@ builders add theirs). The fake reveal.py replaces the root's marker stub: it is 
 IMPORT_SCRIPT = "scripts/research/fixture_import.py"
 """The real script, copied into the tmp root: it writes into the fixtures/ of the root it sits in, so it needs no fake
 (phase C, 2026-12-26)."""
+LOOK_FILES = ("scripts/research/second_look.py", "scripts/research/second_look_brief.md")
+"""The real script of the second look and its brief, copied too: only its child, the `claude` program, is faked
+(tests/fakes/claude.py, the fixture `with_claude`; 2026-12-27)."""
 FAKE = FAKES / "loop_seq.py"
 REPO = Path(__file__).resolve().parents[2]
-"""The real repo root (the integration tests read it; the unit tests read IMPORT_SCRIPT of it and nothing else)."""
+"""The real repo root (the integration tests read it; the unit tests read IMPORT_SCRIPT and LOOK_FILES of it and nothing
+else)."""
 
 FROZEN_PLAN: Json = {
     "seq": "tiny",
@@ -104,7 +109,8 @@ def make_root(base: Path) -> Path:
         if (FAKES / name).is_file():
             (r / dest).parent.mkdir(parents=True, exist_ok=True)
             (r / dest).write_text((FAKES / name).read_text())
-    (r / IMPORT_SCRIPT).write_text((REPO / IMPORT_SCRIPT).read_text())
+    for real in (IMPORT_SCRIPT, *LOOK_FILES):
+        (r / real).write_text((REPO / real).read_text())
     py = r / ".venv/bin/python"
     py.parent.mkdir(parents=True)
     py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')  # the main venv's python, played by this one
@@ -122,6 +128,22 @@ def settings(root: Path, tmp_path: Path) -> Settings:
     return resolve_settings(
         root=root, port=free_port(), lock=tmp_path / "studio.lock", runs_date="2026-11-05", open_browser=False, env={}
     )
+
+
+def fake_claude(folder: Path) -> Path:
+    """An executable `claude` that runs tests/fakes/claude.py with this python."""
+    p = folder / "claude"
+    p.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKES / "claude.py"}" "$@"\n')
+    p.chmod(0o755)
+    return p
+
+
+@pytest.fixture
+def with_claude(settings: Settings, tmp_path: Path) -> Settings:
+    """The settings of a laptop that has the program. The plain `settings` have none: their environment is empty, so no
+    test finds the real one."""
+    assert settings.claude is None
+    return replace(settings, claude=fake_claude(tmp_path))
 
 
 @pytest.fixture

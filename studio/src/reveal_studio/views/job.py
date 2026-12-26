@@ -2,7 +2,8 @@
 
 The tiles come from each flow's table of tile functions (views/tiles_loop.py, views/pair.py, views/director.py,
 views/align.py) over
-the base tile of views/base.py; the job view is the keys every flow shares plus the flow's own (its `extras`).
+the base tile of views/base.py; the job view is the keys every flow shares, the second look's runs (views/look.py)
+among them, plus the flow's own (its `extras`).
 """
 
 from __future__ import annotations
@@ -17,10 +18,12 @@ from reveal_studio.jobs.grades import owner_frames
 from reveal_studio.jobs.plans import plans_of
 from reveal_studio.jobs.records import elapsed_of, progress_of, record_detail, records
 from reveal_studio.jobs.store import job_root
+from reveal_studio.registry.common import OFF_STRIP
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.runner.process import Runner
 from reveal_studio.views import align, director, pair, tiles_loop
 from reveal_studio.views.base import ExtrasFn, TileContext, TileFn, base_tile, mark_stale
+from reveal_studio.views.look import look_view
 from reveal_studio.views.measures import probe_view
 from reveal_studio.views.tiles_loop import prep_summary, readers_summary
 
@@ -124,8 +127,9 @@ def graph_view(settings: Settings, d: Path, job: Json, recs: list[Json]) -> Json
 
 def job_view(runner: Runner, d: Path, job: Json) -> Json:
     """GET /api/jobs/<id>: the job, its stages (reconciled), candidates, plans, requests, rounds, the loop's prep,
-    readers and probe (None for a job of another flow: the page's shared scripts read them), the graph, the page, and
-    the flow's own keys (the loop's frozen plans; a pair's or a director's keys from its view module)."""
+    readers and probe (None for a job of another flow: the page's shared scripts read them), the graph, the page, the
+    second look, and the flow's own keys (the loop's frozen plans; a pair's or a director's keys from its view
+    module)."""
     settings = runner.settings
     cands = candidates(settings, d, job)
     more = CANDIDATE_KEYS.get(job["flow"])
@@ -134,9 +138,11 @@ def job_view(runner: Runner, d: Path, job: Json) -> Json:
             c.update(more(c))
         c.pop("dir", None)
     page = job_root(settings, job) / "index.html"
+    stages = stage_views(runner, d, job)
+    recs = records(d)  # after the tiles, which reconcile them
     v: Json = {
         "job": job,
-        "stages": stage_views(runner, d, job),
+        "stages": stages,
         "candidates": cands,
         "plans": plans_of(settings, d),
         "frozen_plans": [],
@@ -145,7 +151,9 @@ def job_view(runner: Runner, d: Path, job: Json) -> Json:
         "prep": prep_summary(settings, job),
         "readers": readers_summary(settings, job),
         "probe": probe_view(settings, job),
-        "graph": graph_view(settings, d, job, records(d)),
+        # the graph draws the flow's stages, so a run of a stage it does not list draws no line
+        "graph": graph_view(settings, d, job, [r for r in recs if r["stage"] not in OFF_STRIP]),
+        "look": look_view(settings, d, recs),
         "page": {
             "exists": page.exists(),
             "md5": md5_file(page) if page.exists() else None,

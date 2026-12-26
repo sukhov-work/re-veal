@@ -187,7 +187,7 @@ HINTS: dict[str, dict[str, Any]] = {
         source="scripts/research/wall_pairs.py verify-after",
     ),
     "control.align_skeptic": H(
-        "Writes requests/skeptic_<stamp>.json over the checked completed exports with your words. A Claude session answers with a verdict per export; that answer takes the chip field ungraded away.",
+        "Writes requests/skeptic_<stamp>.json over the checked completed exports with your words. Claude answers with a verdict per export; that answer takes the chip field ungraded away.",
         stage="skeptic",
     ),
     # the copy into fixtures/

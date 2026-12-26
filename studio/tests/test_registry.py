@@ -437,9 +437,11 @@ def _digest(obj: Any) -> str:
 # that spoke of the page's reader as "he" say "you"; region.panel and region.inspector, which no control names since the
 # restructure (backlog T154), are gone; control.cancel says what stops, not the signal. The stages keep theirs:
 # tests/test_loop_snapshot.py pins them (T155).
+# 2026-12-27 reworded two rows on purpose, since Claude now answers a request from the studio itself as well as from a
+# session: control.request_skeptic and chip.answered (digest 25abd6159b4dcd95 before).
 LOOP_REGISTRY_2026_11_05 = {
     "stages": "83b7f497d40f9380",
-    "hints": "25abd6159b4dcd95",
+    "hints": "331d640ce01846de",
     "hint_count": 295,
     "schema": "ee1a36d257a03964",
     "schema_rows": 158,

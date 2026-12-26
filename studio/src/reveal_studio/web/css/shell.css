@@ -162,6 +162,22 @@ tr:hover .hint,.knob:hover .hint,h2:hover .hint,h3:hover .hint{color:var(--muted
 .jbody textarea{min-height:92px}
 .jbody table{width:100%}
 
+/* the second look: what Claude says in the page's own type, each step it takes quieter and in the mono */
+.look{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+.look>summary{cursor:pointer;padding:4px 0 8px}
+.look>summary h3{display:inline;margin:0 6px 0 2px}
+.look>summary .data{font-size:.75rem;margin-left:4px}
+.looklog{max-height:min(340px,40vh);padding:0 8px 0 0;border:0;border-radius:0;background:none;color:var(--text);font:400 .8125rem/1.5 var(--sans);white-space:normal;word-break:normal;overflow-wrap:anywhere}
+.looklog>div+div{margin-top:4px}
+.looklog .step{padding-left:12px;color:var(--muted);font:400 .75rem/1.4 var(--mono)}
+.looklog .stopped{color:var(--failed)}
+.verdicts{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+.verdict+.verdict{margin-top:10px}
+.verdict p{margin:4px 0 0;font-size:.875rem;line-height:1.5}
+.lookask{display:flex;align-items:center;gap:8px;margin-top:8px}
+.lookoff{margin:8px 0 0}
+.lookfiles{display:flex;gap:12px}
+
 /* the inspector's parts */
 .inspector{padding:8px 16px 16px}
 .fold{border-bottom:1px solid var(--line);padding:4px 0}

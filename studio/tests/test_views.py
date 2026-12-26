@@ -67,6 +67,7 @@ def test_job_view_has_every_key_the_page_reads(runner: Runner, rendered: tuple[P
         "readers",
         "probe",
         "graph",
+        "look",  # 2026-12-27: the second look's runs, and why none can start
         "page",
         "owner_frames",
         "script_flags",
@@ -401,6 +402,7 @@ def test_registry_view_is_what_the_page_builds_from(settings: Settings) -> None:
     v = registry_view(settings, FLAGS, FLOWS)
     assert set(v) == {
         "flows",
+        "shared",  # 2026-12-27: the shared stages that no flow lists (the second look)
         "stage_order",
         "hints",
         "methods",

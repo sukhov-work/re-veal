@@ -3,8 +3,9 @@
 ALL_FLOWS holds the loop, the pair, the director and the align flows; FLOWS the enabled ones, which the page offers and
 POST /api/jobs accepts. A job of a disabled flow still opens: every lookup here reads ALL_FLOWS. A flow entry is
 {title, what, enabled, stages} and, for a flow whose renders the spec reader lists, `candidates` (registry/pair.py).
-STAGE_NAMES is the union of the stage names in flow order, the loop's ten first: the registry view's `stage_order`,
-which the page reads with .includes, and the first segment that marks a ruling's knob as a stage knob.
+STAGE_NAMES is the union of the stage names in flow order, the loop's ten first, then the shared stages no flow lists:
+the registry view's `stage_order`, which the page reads with .includes, and the first segment that marks a ruling's knob
+as a stage knob.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from typing import Any
 
 from reveal_studio.errors import StudioError
 from reveal_studio.registry import align, director, loop, pair
-from reveal_studio.registry.common import COMMON_STAGES
+from reveal_studio.registry.common import COMMON_STAGES, OFF_STRIP
 
 ALL_FLOWS: dict[str, dict[str, Any]] = {
     "loop": loop.FLOW,
@@ -22,7 +23,9 @@ ALL_FLOWS: dict[str, dict[str, Any]] = {
     "align": align.FLOW,
 }
 FLOWS: dict[str, dict[str, Any]] = {k: f for k, f in ALL_FLOWS.items() if f["enabled"]}
-STAGE_NAMES: list[str] = list(dict.fromkeys(s["name"] for f in ALL_FLOWS.values() for s in f["stages"]))
+STAGE_NAMES: list[str] = list(
+    dict.fromkeys([*(s["name"] for f in ALL_FLOWS.values() for s in f["stages"]), *OFF_STRIP])
+)
 
 
 def flow_def(flow: str) -> dict[str, Any]:
@@ -37,8 +40,9 @@ def stage_order(flow: str) -> list[str]:
 
 
 def stage_def(flow: str, name: str) -> dict[str, Any]:
+    """The flow's own stage of that name, else the shared stage that every flow's jobs run."""
     stages: list[dict[str, Any]] = flow_def(flow)["stages"]
-    for s in stages:
+    for s in [*stages, *OFF_STRIP.values()]:
         if s["name"] == name:
             return s
     raise StudioError(f"no stage {name!r} in the {flow} flow", 404)

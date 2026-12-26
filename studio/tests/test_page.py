@@ -170,6 +170,48 @@ def test_a_round_is_left_ungraded_only_after_a_question() -> None:
     assert not re.search(r"on\(skip", JS["panels"]) and JS["panels"].count("R.skip(n)") == 1
 
 
+def test_every_way_to_ask_for_a_second_look_starts_it_at_once() -> None:
+    """The order of 2026-12-27: one press writes the request and starts the run, in all four flows, from the form and
+    from the bar. Mutation: one flow's `ask` back on the bare request, the start left out of askLook, or the bar's
+    button back to a way into the form."""
+    asks = {n: JS[n].count("askLook({") for n in ("panels", "pair", "align")}
+    assert asks == {"panels": 1, "pair": 1, "align": 1} and "ask:()=>LOOP_REVIEW.ask()" in JS["director"]
+    assert "sendReview('/requests/skeptic'" not in "".join(t for n, t in JS.items() if n != "look")
+    ask = JS["look"].split("async function askLook(body)")[1].split("\nfunction ")[0]
+    assert "return startLook(lookId(q),jid);" in ask and "/stages/look/run" in ask
+    assert "run:off?()=>goStage('skeptic',brief):run" in JS["look"]
+    assert "lookAct(v,empty?'ask again':'ask for a second look',R.hints.ask,R.ask,R.brief)" in JS["next"]
+    assert "lookAct(v,'ask for a second look','control.align_skeptic',alAsk,'#alSkBrief')" in JS["align"]
+
+
+def test_an_open_request_can_be_started_from_its_own_row() -> None:
+    """The bar speaks first of a round that waits for its grade, so it hides the start and the retry of a look (the
+    owner's own job of 2026-12-27 stood so). Mutation: the button left out of the requests' list, or its press."""
+    assert "data-look=" in JS["look"].split("function lookRequests(v)")[1].split("\n$('#panel')")[0]
+    assert "busy(b,()=>startLook(b.dataset.look,S.jid))" in JS["look"]
+
+
+def test_without_a_run_the_page_asks_for_a_session_and_says_why() -> None:
+    """No program, or a studio started before the page was written: the old sentence with the reason. Mutation: the
+    view read without its guard (an older server's page then breaks on every job), or the reason dropped."""
+    look = JS["look"]
+    assert "return lookStage()&&v.look?v.look.off:'This page is newer than the studio that serves it" in look
+    assert "((S.reg||{}).shared||{}).look" in look and "(v.look||{}).runs||[]" in look
+    assert not [n for n, t in JS.items() if n != "look" and re.search(r"\b(?:v|S\.view)\.look\b", t)]
+    assert "' comes back here. '+off" in look and "'The request is written. '+off+' '+ANSWER_SAY" in look
+    assert 'say "answer the studio\\\'s requests"' in JS["panels"]
+
+
+def test_the_transcript_grows_beside_the_form_without_drawing_it_again() -> None:
+    """Mutation: the transcript drawn by renderPanel, the age of a waiting request back in what a redraw depends on, or
+    a change that came while he typed marked as drawn (the verdict then never shows)."""
+    assert "headers:{Range:'bytes='+L.at+'-'}" in JS["look"] and "renderPanel" not in JS["look"]
+    strip = JS["strip"]
+    assert "JUDGE.map(n=>ageless(v,stageOf(n)))" in strip and "renderNext();drawLook();" in strip
+    assert "!typing($('#panel')))){renderPanel();S.sig=sig;}" in strip and "\n S.sig=sig;" not in strip
+    assert "||!!lookLive(v);schedulePoll(" in strip  # one poll a second while Claude works
+
+
 def test_a_hint_is_titled_with_the_controls_words() -> None:
     """Finding 16. Mutation: the key back as the title, or the source shown without a press on the "?"."""
     core = JS["core"]

@@ -8,7 +8,7 @@ tests/test_director_flow.py for the other two.
 
 from __future__ import annotations
 
-from reveal_studio.registry.common import COMMON_STAGES, VERDICT_STAGE
+from reveal_studio.registry.common import COMMON_STAGES, LOOK_STAGE, VERDICT_STAGE
 from reveal_studio.registry.flows import ALL_FLOWS, FLOWS, STAGE_NAMES, identity_of
 
 FLOW_KEYS = {"title", "what", "enabled", "stages"}
@@ -37,16 +37,17 @@ def test_the_enabled_flows_are_the_ones_whose_flag_is_set() -> None:
 
 def test_the_stage_names_are_the_union_in_flow_order() -> None:
     """Mutation: STAGE_NAMES built from the enabled flows only (a disabled flow's job then reads its stages as plan
-    paths in the rulings) turns this red once a disabled flow has a stage; today it is the loop's ten."""
+    paths in the rulings) turns this red once a disabled flow has a stage; today it is the loop's ten. Since 2026-12-27
+    the shared stages that no flow lists come last, so a hint may name one."""
     union = [s["name"] for f in ALL_FLOWS.values() for s in f["stages"]]
-    assert list(dict.fromkeys(union)) == STAGE_NAMES
+    assert [*dict.fromkeys(union), "look"] == STAGE_NAMES
     assert len(STAGE_NAMES) == len(set(STAGE_NAMES))
 
 
 def test_a_shared_stage_is_one_definition_wherever_a_flow_lists_it() -> None:
     """Reveal's verdict is defined once (registry/common.py). Mutation: a flow listing its own copy of `verdict`
     (two argv rules for one name) turns this red."""
-    assert COMMON_STAGES == {"verdict": VERDICT_STAGE}
+    assert COMMON_STAGES == {"verdict": VERDICT_STAGE, "look": LOOK_STAGE}  # the second look, 2026-12-27
     for f in ALL_FLOWS.values():
         for s in f["stages"]:
             if s["name"] in COMMON_STAGES:

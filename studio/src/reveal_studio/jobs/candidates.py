@@ -235,8 +235,10 @@ def rounds(d: Path) -> list[Json]:
 
 
 def requests_of(settings: Settings, d: Path) -> list[Json]:
-    """The job's request files with their age in seconds and whether answers/ holds the reply."""
-    out = []
+    """The job's request files with their age in seconds and whether answers/ holds the reply. An open request that a
+    later, answered one covers is `superseded`: its clips have their verdicts, so it waits for nothing (2026-12-27; a
+    second look that was stopped and asked for again with other words would stand open for good)."""
+    out: list[Json] = []
     for rq in sorted((d / "requests").glob("*.json")):
         r = read_json(rq) or {}
         ans = d / "answers" / rq.name
@@ -252,6 +254,10 @@ def requests_of(settings: Settings, d: Path) -> list[Json]:
                 "answered": ans.exists(),
                 "answer": rel(ans, settings.root) if ans.exists() else None,
                 "age_s": age,
+                "superseded": False,
             }
         )
+    for i, q in enumerate(out):
+        later = [x for x in out[i + 1 :] if x["answered"] and x["kind"] == q["kind"]]
+        q["superseded"] = not q["answered"] and any(set(q["candidates"]) <= set(x["candidates"]) for x in later)
     return out

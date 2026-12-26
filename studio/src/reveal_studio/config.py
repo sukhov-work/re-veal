@@ -3,17 +3,19 @@ resolved once.
 
 Resolution order for every setting: an explicit argument (the CLI's flag) > the environment (REVEAL_STUDIO_ROOT,
 REVEAL_STUDIO_PY, REVEAL_STUDIO_PORT, REVEAL_STUDIO_LOCK, REVEAL_STUDIO_RUNS_DATE, REVEAL_STUDIO_LAYERS_DIR,
-REVEAL_STUDIO_MATTES_DIR) > discovery > an error that names what is missing. Discovery of the root walks up from the
-working folder for a folder holding both `reveal.py` and `AGENTS.md`, then up from this package's own location (the
-last resort; nothing else in the package reads its own path to find the repo). The scripts and folders are derived
-from the root; a missing one raises nothing here, because the loop flow runs without the others (`reveal-studio
-check` names it MISSING).
+REVEAL_STUDIO_MATTES_DIR, REVEAL_STUDIO_CLAUDE) > discovery > an error that names what is missing. Discovery of the
+root walks up from the working folder for a folder holding both `reveal.py` and `AGENTS.md`, then up from this package's
+own location (the last resort; nothing else in the package reads its own path to find the repo). The scripts and folders
+are derived from the root; a missing one raises nothing here, because the loop flow runs without the others
+(`reveal-studio check` names it MISSING). The `claude` program is the one path outside the root: the environment's, else
+the PATH's.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import os
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +33,8 @@ ENV_RUNS_DATE = "REVEAL_STUDIO_RUNS_DATE"
 ENV_LAYERS = "REVEAL_STUDIO_LAYERS_DIR"
 """Mirrors --layers-dir, as REVEAL_STUDIO_RUNS_DATE mirrors --runs-date."""
 ENV_MATTES = "REVEAL_STUDIO_MATTES_DIR"
+ENV_CLAUDE = "REVEAL_STUDIO_CLAUDE"
+"""The `claude` program the second look runs, when it is not the one on the PATH (2026-12-27)."""
 LOOP_SEQ = Path("scripts/research/loop_seq.py")
 TRANSITIONS = Path("transitions.py")
 """The pair flow's relation and render."""
@@ -42,6 +46,8 @@ FIXTURE_IMPORT = Path("scripts/research/fixture_import.py")
 """The align flow's copy of a photo pair into fixtures/ (2026-12-26)."""
 WALL_PAIRS = Path("scripts/research/wall_pairs.py")
 """The align flow's completed export and its joint measure (2026-12-26)."""
+SECOND_LOOK = Path("scripts/research/second_look.py")
+"""The second look at rendered clips, a stage every flow shares; its child is the `claude` program (2026-12-27)."""
 DIRECTOR_PLANS = Path("scripts/research/plans")
 """The frozen director plans (the loop's are FROZEN_PLANS, the loops/ folder inside it)."""
 FIXTURES = Path("fixtures")
@@ -74,6 +80,8 @@ class Settings:
     director_page: Path
     fixture_import: Path
     wall_pairs: Path
+    second_look: Path
+    claude: Path | None
     director_plans: Path
     fixtures: Path
     layers_dir: Path
@@ -139,6 +147,15 @@ def _folder(arg: str | Path | None, from_env: str | None, default: Path, cwd: Pa
     if from_env:
         return _absolute(from_env, cwd)
     return default
+
+
+def _claude(env: Mapping[str, str], cwd: Path) -> Path | None:
+    """The `claude` program: the environment's path as it is given, else the one on that environment's PATH, else None
+    (the second look then waits for a session, and the page says why)."""
+    if env.get(ENV_CLAUDE):
+        return _absolute(env[ENV_CLAUDE], cwd)
+    found = shutil.which("claude", path=env.get("PATH", ""))
+    return Path(found) if found else None
 
 
 def resolve_settings(
@@ -218,6 +235,8 @@ def resolve_settings(
         director_page=found / DIRECTOR_PAGE,
         fixture_import=found / FIXTURE_IMPORT,
         wall_pairs=found / WALL_PAIRS,
+        second_look=found / SECOND_LOOK,
+        claude=_claude(env, cwd),
         director_plans=found / DIRECTOR_PLANS,
         fixtures=found / FIXTURES,
         layers_dir=_folder(layers_dir, env.get(ENV_LAYERS), found / LAYERS_DIR, cwd),

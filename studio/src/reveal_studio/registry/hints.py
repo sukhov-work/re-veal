@@ -298,7 +298,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     "chip.waiting": H(
         "A request file waits for the Claude Code session; the age is since it was written. `reveal-studio requests` lists it at the session's boot."
     ),
-    "chip.answered": H("The session wrote its answer into answers/."),
+    "chip.answered": H("The answer lies in answers/, with a verdict for each clip it names."),
     "chip.ungraded": H("The round's page exists and no grade text is saved."),
     "chip.graded": H("Your words are saved as you typed them, with the page md5 they were given on."),
     # ---- the chips whose key had no row (Fable review F2, 2026-11-05): chip() maps a text with a number or a
@@ -375,7 +375,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "Renders into <seq>/<name>/ (full) or drafts/<seq>/<name>/ (a draft). The loop renders the chosen plan with the job's prep as `in`, a pair its knobs, a director concept its plan under run/. The record shows the progress number and the log."
     ),
     "control.request_skeptic": H(
-        "Writes requests/skeptic_<stamp>.json with the candidates' md5s and your brief; the session answers with answers/skeptic_<stamp>.json (a verdict per candidate on the md5 judged) and a report with crops."
+        "Writes requests/skeptic_<stamp>.json with the candidates' md5s and your brief. Claude answers with answers/skeptic_<stamp>.json (a verdict per candidate on the md5 judged) and a report with crops."
     ),
     "control.page": H(
         "Builds the review page over every full render of the sequence by loop_seq.py page, behind the review gate. The gate refuses the page while a candidate is unjudged or NOT READY, unless you override, and the page prints the override. The page's md5 opens a round."

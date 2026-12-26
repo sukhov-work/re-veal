@@ -72,6 +72,26 @@ HINTS: dict[str, dict[str, Any]] = {
         "Draws a box on the picture and writes its corners into the field, beside the ones it holds. The registration's boxes stand on still 0, the measure's on the frame you see. By keyboard the arrows and Enter set the corners."
     ),
     "control.box_save": H("Adds the box to the field in the script's own pixels. The next run of this stage reads it."),
+    # the second look as a run (2026-12-27)
+    "region.look": H(
+        "What Claude says and does while it looks at your clips, as it happens. An indented line is a step it takes: a file it opens, a script it runs. The whole text stays in the run's log.",
+        stage="look",
+    ),
+    "control.look_ask": H(
+        "Writes the request and starts Claude at once, on this laptop. It looks at the checked clips frame by frame and gives each a verdict. The clips' frames go to Anthropic through the account that claude is signed in with.",
+        stage="look",
+    ),
+    "control.look_again": H(
+        "Starts Claude on the request that is written: the same clips and the same words. The clips' frames go to Anthropic through the account that claude is signed in with.",
+        stage="look",
+    ),
+    "control.look_words": H("Opens the form first: which clips to look at, and what to look for in your own words."),
+    "control.look_model": H("The Claude model that looks at the clips.", default="claude-opus-5-6", stage="look"),
+    "control.look_report": H(
+        "Opens what Claude wrote about the clips: each fault with its frames and its place in the picture. The crops lie beside it in the job's answers folder.",
+        stage="look",
+    ),
+    "chip.replaced": H("A later request looked at the same clips and was answered, so this one waits for nothing."),
     # the settings and the plan
     "control.more_settings": H("The settings that rarely change. The count says how many differ from the last run."),
     "control.starter_plan": H(

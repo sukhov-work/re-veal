@@ -8,7 +8,9 @@ from reveal_studio.config import Settings
 from reveal_studio.fs import Json, read_json, rel
 from reveal_studio.jobs.candidates import requests_of
 from reveal_studio.jobs.plans import frozen_plans
+from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import job_dirs
+from reveal_studio.registry.common import OFF_STRIP
 from reveal_studio.registry.flows import STAGE_NAMES
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.rulings import RULINGS
@@ -68,20 +70,31 @@ def director_inputs(settings: Settings) -> list[Json]:
 
 
 def open_requests(settings: Settings) -> list[Json]:
-    """Every unanswered request of every job, the oldest first."""
+    """Every request of every job that still waits for its answer, the oldest first; `looking` when a run the studio
+    started works on it now, so that no session answers it a second time."""
     rows = []
     for d in job_dirs(settings):
         job = read_json(d / "job.json") or {}
-        for r in requests_of(settings, d):
-            if not r["answered"]:
-                rows.append({"job": job.get("id"), "job_dir": rel(d, settings.root), **r})
+        waits = [r for r in requests_of(settings, d) if not r["answered"] and not r["superseded"]]
+        recs = records(d) if waits else []
+        live = {looked_at(r) for r in recs if r["stage"] == "look" and r["state"] == "running"}
+        rows += [
+            {"job": job.get("id"), "job_dir": rel(d, settings.root), "looking": r["name"] in live, **r} for r in waits
+        ]
     return sorted(rows, key=lambda r: -r["age_s"])
 
 
+def looked_at(rec: Json) -> str:
+    """The file name of the request that a second look's record answers."""
+    return f"{(rec.get('knobs') or {}).get('request')}.json"
+
+
 def registry_view(settings: Settings, flags: ScriptFlags, flows: dict[str, Any]) -> Json:
-    """GET /api/registry: the flows and their stages, the hints, the schema's lists and the server's identity."""
+    """GET /api/registry: the flows and their stages, the shared stages no flow lists, the hints, the schema's lists and
+    the server's identity."""
     return {
         "flows": flows,
+        "shared": OFF_STRIP,
         "stage_order": STAGE_NAMES,
         "hints": HINTS,
         "methods": METHODS,

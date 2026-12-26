@@ -21,7 +21,16 @@ from reveal_studio.fs import Json, log, rel
 
 Argv = tuple[list[str], Path, Path, list[Json]]
 """What a stage's argv builder returns: the argv, the final output path, its .part twin, the inputs."""
-SCRIPTS = ("loop_seq", "transitions", "reveal", "director_render", "director_page", "fixture_import", "wall_pairs")
+SCRIPTS = (
+    "loop_seq",
+    "transitions",
+    "reveal",
+    "director_render",
+    "director_page",
+    "fixture_import",
+    "wall_pairs",
+    "second_look",
+)
 """The Settings keys a stage's `script` may name."""
 SET_KEY_RE = re.compile(r"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)?$")
 """A key of an object knob: one dotted segment at most (director_render.py routes `--set` on the first dot)."""
