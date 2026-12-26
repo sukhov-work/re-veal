@@ -1,105 +1,105 @@
-# Reveal studio: start and use it (the essentials, 2026-11-05)
+# Reveal studio: start and use it
 
-The studio is one local page over three flows. A loop takes a folder of stills to a graded loop, a pair
-transition takes two photos to a graded transition, and a director plan takes a fixture pair and its plan to a
-graded clip. This page holds what you need to start the studio and run one job of each flow through it.
-`README.md` holds the developer side.
+The studio is one local page for four tasks: line up a before and an after, make a loop, turn one photo into another,
+direct a planned clip. This page is as of 2026-12-26. `README.md` holds the developer side.
 
 ## Start
 
-1. Stop any studio server still running from before 2026-11-05 (Ctrl-C in its terminal). It serves
-   the retired script's page from memory.
-2. Run `make -C studio install` once. It builds `studio/.venv` against PyPI.
+1. After an update, stop the old server with Ctrl-C in its terminal. It keeps the old code until you start it again.
+2. Run `make -C studio install` once. It builds `studio/.venv`.
 3. Run `make -C studio run`. The page opens at 127.0.0.1:8380.
-4. Stop the server with Ctrl-C. A stage still running keeps running; the next start picks its record up.
+4. Stop the server with Ctrl-C. A stage that runs keeps running, and the next start picks it up.
 
-Never run a bare `uv sync` or `uv run` in your shell for this package: your shell exports a work mirror
-as the default index, and uv rewrites the lock to it. Use the make targets, or add `--frozen`.
+Never run a bare `uv sync` or `uv run` here: your shell points uv at a work mirror. Use the make targets.
 
-## One loop, start to finish
+## How the page works
 
-1. In the rail on the left, press "new loop job…" (the rail has one such button per flow): the folder of
-   developed JPGs and a sequence name.
-   The stills are linked and hashed in name order, never copied. "adopt a run folder…" opens an older
-   run under `benchmarks/runs/` in place.
-2. A loop job's strip shows its stages as tiles: import, registration, readers, probe, plan, render, measure,
-   skeptic, page, grades. Click a tile to open its panel; the inspector on the right lists its knobs.
-3. Registration: set the knobs you want, press the run button. The fits table shows each named window
-   under each fit. The probe tile under it compares RIFE, morph and dissolve in-betweens.
-4. Plan: the editor shows the timeline as bars with a form per step. Add a hold, a transition or an
-   effect; "% faster" scales every count; Cmd-Z undoes; the JSON tab shows the same plan as text.
-   "save as a new plan" takes your words. A value you ruled out before shows a chip and a warning;
-   nothing refuses.
-5. Render: a draft at 480 px first, then the full render. The stages after a rerun go stale until they
-   run again.
-6. Judge: the viewer shows the frame under judgement at fit, 1:1 or 2×, in one of five modes (single,
-   wipe, A/B, onion, difference) over sources A and B. The plot under the scrubber shows each frame's
-   step, stalls as bands, jumps as ticks; generated frames carry the violet mark. The measure tile under
-   the render reads a window's stability per frame.
-7. Skeptic: press "write the request". A Claude session answers it with a verdict per candidate.
-   `uv run --frozen reveal-studio requests` lists the open requests.
-8. Page: tick the renders the page lists, order them, press "build the page". The page refuses an
-   unjudged or NOT READY candidate unless you override, and prints the override.
-9. Grades: "save the grade" keeps your words verbatim for the round, or "mark ungraded by his word".
-   The next round's first render waits for one of the two.
+- **The start screen** holds the four tasks and every scene you worked on. "new…" in the rail and the name "Reveal
+  studio" bring you back to it.
+- **The strip** shows the job's stages in groups. Press a tile to open its stage. "pictures" makes the tiles large, and
+  "graph" draws the job as a graph.
+- **The bar under the strip** names the next step and why. Its amber button does it. The buttons beside it run the
+  stage you have open.
+- **The column on the right** folds: settings, numbers, record. The record holds the log and the command that repeats
+  the run from a shell.
+- **The rail** shows what runs, what waits for Claude, and your jobs by scene.
 
-## One pair transition, start to finish
+Your photos are read where they are and never changed.
 
-1. In the rail, press "new pair job…". Pick a fixture pair, or give the paths of photo A (the start) and
-   photo B (the finish) and a pair name. The two photos are linked and hashed, never copied.
-2. A pair job's strip shows import, verdict, relation, render, skeptic, page and grades. "run the relation"
-   makes a 480 px, one-second clip and reports the pair's class: class A morphs along a dense flow, class B
-   pans and zooms each photo about its subject.
-3. Reveal's verdict is optional: "run Reveal's verdict" aligns B onto A. A refusal means the two photos share
-   too little detail to align, and the flow goes on without it.
-4. Render: set the knobs in the inspector (preset, seconds, color, warp, camera, zoom and the rest), then run a
-   draft (draft 480) or the full size (draft 0 at max_long 1920). The plot under the scrubber shows the decoded
-   step series beside the report's flicker numbers.
-5. Skeptic, page and grades work as in the loop; the studio writes the page itself. The grade takes the picks
-   form: the best render, and per render "acceptable", a note and three boxes (one picture, content transforms,
-   nothing invented).
+## Line up a before and an after
 
-## One director plan, start to finish
+1. Press "Line up a before and an after". Pick a fixture pair, or give the paths of the two photos.
+2. Press "line them up". The panel shows the match score, the points and the picture they sit on.
+3. If the photos share too little, press "try the loose match". If that fails too, the bar offers a transition.
+4. Press "compare them". Drag the line over the edges that should not move. The change mask and the points can lie on top.
+5. If something is off, move the sliders under "fine-tune by hand", then run it again from the bar.
+6. Press "save the clip" or "save the photos". You choose the shape, the length and whose frame stays; After's is the
+   default.
 
-1. In the rail, press "new director job…" and pick a fixture pair that a director plan names. The photos are
-   linked and hashed; the job also counts each photo's layer table and mattes.
-2. A director job's strip shows import, verdict, resolve, plan, render, skeptic, page and grades. The import
-   panel shows both photos with their overlays (elements, disparity, one matte) and the element tables.
-3. Resolve: press "resolve" for the canvases, the anchors and the layers' windows, with no render. The inspector
-   shows the knobs the resolve sends, read-only, with its command.
-4. Plan: pick the plan and the concept. Drag a timeline bar in clip time, or focus it and use the keys below. Set
-   the renderer's `--set` keys in their table; a key that changes no frame is read-only and says why. "load the
-   last round's knobs" fills them in only when you press it. "clear all knobs" asks first, and Cmd-Z brings the
-   knobs back.
-5. Render: "render a 480 draft" first, then "render full". These controls sit in the column beside the frame,
-   under the renders, and the inspector shows the knobs the next render sends, read-only. The tag names the
-   render's folder, and a tag used before is refused.
-6. Skeptic, page and grades work as in the pair flow. The page is `director_page.py`'s, behind the same review
-   gate. The grades show one form per round, newest first: a graded round shows its picks, and an ungraded round's
-   form starts from the newest picks file (the boxes, the notes and the best render; never your words).
+For a subject painted over: draw its outline on the before photo, press "fit on its surface", then "fill in the frame…".
+The part Before never showed is made up, and the page marks it. "add to fixtures" copies the pair into the catalogue
+folder; a Claude session writes its row.
+
+## Make a loop
+
+1. Press "Make a loop". Give a folder of 2 to 10 developed JPGs and press "start the loop".
+2. Press "line them up". A still that no fit held is named in red; compare it before you go on.
+3. Press "make a first plan". It is a start to change: hold lengths, in-betweens, eases and effects are bars and forms.
+   Save your changes as a new plan, with your words.
+4. Press "render a 480 draft". When it looks right, press "render full".
+5. Judge it (below).
+
+## Turn one photo into another
+
+1. Press "Turn one photo into another". Pick a fixture pair, or give photo A (the start) and photo B (the end).
+2. Press "read the relation". Class A is one scene, and it morphs. Class B is two scenes, and it pans.
+3. Press "render a 480 draft", change the preset or the seconds in the settings, then press "render full".
+4. Judge it.
+
+## Direct a planned clip
+
+1. Press "Direct a planned clip". Pick a pair that a written plan names.
+2. Press "render a 480 draft". "check the scene" shows the faces, the lines and the layers without a render.
+3. On the plan, drag a beat or use the keys below. Every other value sits under "change anything".
+4. Press "render full", then judge it.
+
+## Judge a loop, a transition or a directed clip
+
+1. The second look, the review page and your grade share one panel, beside the clip.
+2. Press "ask for a second look…" and send the request. A Claude session answers with a verdict per clip.
+   In `studio/`, `uv run --frozen reveal-studio requests` lists the open requests.
+3. Press "build the page…". "build the page without it" skips the second look, and the page says so.
+4. Write your grade and save it. Your words are kept as you type them.
+5. The next round's full render waits for that grade. "leave it ungraded" in the form ends the round without one.
 
 ## Keys
 
+`?` shows this list on the page.
+
 | Key | Does |
 |---|---|
-| Space | plays and pauses the render at the fps it was rendered at: 25 by default for a loop, 30 for a pair or a director clip |
-| Left, Right, or `,` `.` | one frame back or forward; with Shift, ten |
-| `a` | flips A and B in the A/B mode |
-| `m` | marks the frame as a fault, with your note, for the next round |
-| Cmd-Z, Shift-Cmd-Z | undo and redo in the loop's plan editor, and of the knobs in the director's plan panel |
-| Left, Right on a director's timeline bar | moves the bar by 0.01 of the clip; with Shift its end, with Alt its start |
-| Page Up, Page Down on that bar | moves the bar by 0.1 of the clip |
-| Tab | moves between the controls; a focused control shows its hint |
+| Space | plays and pauses the clip |
+| Left, Right, or `,` `.` | one frame back or on; with Shift, ten |
+| `m` | marks the frame as a fault, with your note; on a marked frame, takes the mark off |
+| `a` | shows the other side, in A/B |
+| Left, Right on the wipe | moves the split by 1 %; with Shift, by 10 % |
+| Arrows on the jobs or the strip | move; Enter opens |
+| Cmd-Z, Shift-Cmd-Z | undo and redo in a plan |
+| Left, Right on a beat | moves it by 0.01 of the clip; with Shift its end, with Alt its start; Page Up and Page Down move it by 0.1 |
+| Arrows while you draw | move the crosshair by 1 %; with Shift 10 %, with Alt one pixel; Enter sets a corner, Backspace takes it back, Esc gives up |
 
-Hover any control or its "?" for its hint. The hint names the knob's key, default, range and source.
+Hover a control for its hint: what it does, its default, its range.
 
-## Where things are
+## Where the files are
 
-A job lives under `benchmarks/runs/<date>/studio/<job>/`. Each stage run is a record under `stages/`
-with its `stage.json` (the command line that reproduces it from the shell), `log.txt` and outputs.
-Plans sit under `plans/`, requests and answers under `requests/` and `answers/`, each page under
-`rounds/<n>/`, and the grades in the picks form under `picks/`. A pair job keeps its two photos under
-`raw/<pair>/`, the relation in `relation/`, the verdict in `verdict/`, full renders in `<pair>/<name>/` and
-drafts in `drafts/<pair>/<name>/`. A director job renders into `run/<plan>_<concept>[-<tag>]/` (its page is
-`run/index.html`), drafts into `drafts/` and resolves into `resolve/<stamp>/`. The studio never writes under
-`models/`, `fixtures/` or the frozen plans.
+A job lives in `benchmarks/runs/<date>/studio/<job>/`. Every run has a record in `stages/` with its log and its command.
+
+| Task | The results |
+|---|---|
+| line up | `align/<mode>/` holds the fit, `<pair>/<name>/` each saved clip with its photos, `<pair>/finish_<name>/` a completed export |
+| loop | `<name>/<render>/` the full renders, `drafts/` the drafts, `plans/` your plans |
+| transition | `<pair>/<render>/`, `drafts/`, `relation/` |
+| directed clip | `run/<plan>_<concept>/`, `drafts/`, `resolve/` |
+
+The page of each round is in `rounds/`, your grades in `picks/` or in the round's own file. The studio writes nothing
+under `models/` or into the frozen plans, and under `fixtures/` only when you press "copy into fixtures".

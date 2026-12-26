@@ -71,3 +71,12 @@ Edit-only.
 - An acceptance anchor is re-measured from the record's argv (`render.json`, `stage.json`) before it is pinned: the workbench's md5 carried two knobs its report never named (DECISIONS 2026-11-05 eighth and ninth lines).
 - Every long chain runs under `caffeinate -i`: this laptop sleeps on battery and a frozen wait expires on wake (four sleeps on 2026-11-05 stalled the drives). One rendering drive at a time on the tree (T88, T119).
 - The wave-3 agents read the builders' reports and the design note, not the session; the critique's score (26 of 40 for B, 28 for A2) is read against the previous one, and the fix round takes every P1 and P2 and the one-line minors.
+
+## What phase C taught the routine (2026-12-26)
+- A critique starts cold, from the start screen with all the jobs on disk. The earlier ones opened their jobs by script. This one walked in as he does and found that nothing named the next step (22 of 40; phase B had 26).
+- A restructure needs a contract that nothing is lost: a function inventory made by script from the registry, the page's source and a crawl. The builder runs the crawl again after each step; 153 of 154 kinds of control stayed, and the last one was dropped on purpose (`research/2026-12-26/c_function_inventory.md`).
+- The proposal is measured on a prototype drawn inside the browser tab before anybody builds it. Its numbers become the acceptance lines of the build.
+- The design note comes first, with the shapes and a table of who owns which file; then six builders worked in turn or side by side. A builder who needs a file outside its list asks and leaves the test red, and names it. A red in another builder's half-saved file is named with the time, never fixed. The next brief names the pinned lists the work will move (`tests/test_page.py`, the script list of `tests/test_server.py`).
+- No test runs the page's JavaScript. Text tests hold what a later edit could drop, each with its mutation applied to a copy, and a drive with real clicks on a clone of the repo proves the behaviour. The drive found two defects that reading had not.
+- An acceptance line written weeks before is measured again before it is pinned. Of section 14's lines one rule fired on a correct pair, four md5s held for pixels only, and one reading had no definition.
+- The reviews, the critique and the documents start from a commit, never from a moving tree, and the fix round follows them. A document that quotes a count gives its commit or its date, so the refresh after the fix round knows what moved.

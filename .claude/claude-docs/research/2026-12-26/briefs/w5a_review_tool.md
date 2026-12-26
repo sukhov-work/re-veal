@@ -1,0 +1,20 @@
+<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w5a_review_tool.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+
+# Brief R1: a review of the slice of `reveal.py` (read-only; report `../c_review_tool.md`)
+
+Type Review, tier Deep. One finished artifact: commit 8a82c97 (`git show 8a82c97 -- reveal.py harness.py scripts/research/wall_pairs.py`; `reveal.py` +583 −15, `harness.py` +643). It adds a third matching mode, `surface`, an export on the AFTER photo's frame (`--frame after`), outputs for the studio (`--emit`) and seven fine-tune inputs. `reveal.py` is this repository's most protected file: the no-regression roster and the hard constraints of `AGENTS.md` bind it, and the list "Permanently out" may not be crossed.
+
+The intent it is judged against, read first: `../c_design.md` Part 4 (decisions 15 to 29) and "The owner's answers"; `HANDOFF.md` sections 2 (the seven invariants), 3, 6 (decisions 1, 6, 8, 9, 16, 18, 20, 21, 23 to 27), 9.8 and 11 (the five rows of 2026-12-26); `.claude/conventions/testing.md` ("can this check fail?"). The builder's own account is `../c_tool_build.md`; its claims are what you check, not what you trust. Never flag as missing what the design marks out of scope (the smooth field, the completion, the crops and the joint measure stay in `wall_pairs.py` by the owner's answer).
+
+Check, each as PASS, FAIL or CONTESTED with `file:line` evidence:
+1. The default path. Can any line of the diff change what `reshot` or `loose` computes or writes when none of the new options is given? Read every hunk that touches shared code (`run_alignment`, `_render_pair`, `export_images`, `export_video`, `Job`, `cmd_align`, the HTTP handlers). The builder compared 35 files on five pairs; look for a path those commands do not take (the page's routes, `--video` with each aspect, a residual field kept, a refusal).
+2. The permanently-out list and the invariants: no pixel-similarity term in a score; no dense or masked flow applied to pixels; no download or network call at runtime (the mode uses the learned matcher: is every use behind the manifest gate, and is the refusal loud?); originals never modified; localhost only; BEFORE as the reference frame on the default path; one file.
+3. The mode itself: the port against `wall_pairs.py`'s `fit` (the two `H.npy` md5s reproduce, so look at what differs around it: the second start, the gates, the refusals, the confidence, `passed` and the floor of 0.85); what happens with a degenerate polygon, a polygon outside the photo, two photos of different sizes or orientations, a subject that fills the frame.
+4. `--frame after`, `--emit` and the fine-tune inputs: the coverage mask's meaning at the borders, auto-exposure off, the video's rectangle, `geometry.json` against its contract (points in full-resolution pixels, `H` as the stills use it, the crop), limits per mode, a value given with `--frame after`.
+5. The harness section R (checks 83 to 102): for each check, can it fail? Name any check that is an absolute the current value already satisfies, a capture that cannot disagree with itself, or a no-op that reads as success. Check 89 was never shown to fail alone: say what mutation would show it. Is the skip block of the learned checks loud?
+6. The builder's open choices (`../c_tool_build.md`, "Choices the design left open"): judge each one.
+7. One refutation attempt on your own verdict before you write it.
+
+You may run read-only commands and the gates (`.venv/bin/python -m py_compile …`, `.venv/bin/python reveal.py align …` into a folder under `benchmarks/runs/2026-12-26/studio/agents/review_tool/`, one `harness.py` run under `caffeinate -i` if a finding needs it). Edit nothing.
+
+Report: findings only, no praise. Each finding: `[BLOCKER | MAJOR | MINOR | NIT] file:line — title`, the impact, the evidence, the specific fix, `verifiedBy: source | computed | observed | UNVERIFIED`. Then the verdict per numbered item, whether anything crossed the permanently-out list, and the gaps.

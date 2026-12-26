@@ -1,0 +1,31 @@
+<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w3a_align_backend.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+
+# Brief C1: the align flow's backend (a builder; report `../c_align_build.md`)
+
+Type Implement, tier Deep (a new studio flow). Phase C's core: a fourth flow, `align`, that runs Reveal's own features on the studio's shell. You build the package side: the registry, the argv, the views, the routes, the annotations store, the import stage's script, the fakes and the tests. Another builder (P1) is restructuring the page now; a third (P2) builds the align panels after both of you. You write no file under `studio/src/reveal_studio/web/`.
+
+## Read first, in this order
+1. `../c_design.md` whole. Part 1 is your contract, as amended by the section "The owner's answers of 2026-12-26": decisions 9a, 10a, 13a and 14a replace 9, 10, 13 and 14, and `geometry.json` replaces `inliers.json`. The ownership table names your files and the shared files you may touch.
+2. `../c_align_research.md` whole: the measured facts of `reveal.py align`, the package's places for a fourth flow (part 5: new files, shared files, the tests that go red by design, what a stage's name does to the Runner's rules), the stage table (part 7), the acceptance test and the fake (part 8).
+3. `../c_leftovers_build.md`: what the leftovers builder changed in the package this afternoon (record keys, routes, shapes).
+4. `.claude/claude-docs/research/2026-11-05/b_pair_build.md` (how the pair flow was added), `studio/ARCHITECTURE.md`, `.claude/conventions/studio.md`, `.claude/conventions/testing.md`.
+
+## One amendment to the design note
+Where it says the mode `surface` and `--frame` "appear in the studio's choices only when the tool offers them": the registry lists them as plain data, and the integration test `tests/integration/test_reveal_help.py` pins every knob and choice against the real `reveal.py align --help`. A builder (T1) is adding those options to the tool today: `--mode surface`, `--subject`, `--frame before|after`, `--emit`, and `--dx --dy --rot --scale --kh --kv --exposure`. Read the real help when you start and again before your gates. Copy each knob's sentence and range from the help line once it exists. If an option is still missing at your gate time, say which assertions wait for it; do not weaken the test.
+
+## What you build
+1. The flow `align` (decisions 1 to 8, 11, 12): stages `import`, `align`, `review`, `render` titled "export"; `align` into `<job>/align/<mode>/` with `--emit`; the tile's chips (`refused` by the reason's prefix, `failed` with the reason, "below the bar" from `passed: false`); the verdict's identity fixed in `registry/common.py` with the fake's random `id` as the proof.
+2. The knobs: `mode` (`reshot`, `loose`, `surface`); the seven fine-tune knobs, marked as one group "fine-tune by hand" (decision 14a); on `render`: `name`, `mode`, `style`, `aspect`, `seconds`, and `frame` with the studio's default `after` (the owner's answer of 2026-11-18: the studio's align flow defaults to the AFTER photo as the frame of record; the tool's own default stays `before`). The mode `surface` needs a subject polygon: the argv refuses, before the script starts, a run that has none, with a sentence that names the drawing.
+3. `jobs/annotations.py` and its two routes; the align view with `sources`, the inlier summary computed from `geometry.json` (the count, and the share inside the subject polygon by a point-in-polygon test in plain Python), the mask route, the exports list with the files a download link needs.
+4. The stage `import_fixture` and `scripts/research/fixture_import.py` (decision 13a): a script of the main venv, standard library only, that copies, refuses an existing name, checks both sha256s and writes `import.json` with the draft row in the seven-column form of `fixtures/MANIFEST.md`. Its unit test runs on a tmp root. The job writes `requests/import_<stamp>.json` when the stage is done (a new request kind in `jobs/grades.py`).
+5. The fakes (`tests/fakes/reveal.py` extended as the research lists, plus the new options; a fake `fixture_import.py` only if the real one cannot run on a tmp root).
+6. The tests: unit (`tests/test_align_flow.py`, `tests/test_server_align.py`), integration (`tests/integration/test_reveal_help.py`), acceptance (`tests/acceptance/test_c_align_flow.py`, steps and values of the research's part 8 and of Part 1's acceptance list; the export anchor md5 7c8c5f5f965a36bff6de9698ae38261a is measured with `frame` `before`). The acceptance test never skips on `reveal.py`'s md5. Every assertion names its red-making mutation; apply at least five.
+
+## Rules
+- No key is added to `base_tile` or `job_row`; `tests/test_loop_snapshot.py` is not edited or regenerated. The loop, pair and director flows keep their behaviour: their unit tests stay green without edits, except the lists the research's part 5 names as red by design.
+- The package never imports `reveal`; cv2 only in `media/`; one error class; a new route gets a test that hits it and a row in the route-coverage test.
+- Hint rows for every knob, chip, measure and control of the flow, in `registry/hints_align.py`, each under 40 words and through the prose test. P1 adds `registry/hints_shell.py` today and edits the same merge line and count pins: re-read before each edit of `registry/hints.py`, `tests/test_registry.py` and `tests/test_server.py`.
+- You may run your acceptance test alone (`cd studio && caffeinate -i .venv/bin/python -m pytest tests/acceptance/test_c_align_flow.py -m acceptance -q`) once the tool offers what a step needs; never the whole `make acceptance`. No server on 8380. Never commit.
+
+## Gates and report
+`make -C studio fix`, then `make -C studio qa` and `make -C studio test` green under `caffeinate -i` (state the counts against the leftovers builder's). The report: each decision as BUILT with `file:line` or NOT BUILT with the reason; the view's JSON for a match_4 job after `align` in both modes (pasted, trimmed); the routes; the mutations applied; what P2 needs to know to build the panels (every key it reads, every route, every hint key, the knob groups); what waits for the tool; the documents to sync; the gaps.

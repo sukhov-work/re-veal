@@ -7,27 +7,29 @@ and runs the research scripts and the two tools as subprocesses of the MAIN venv
 `transitions.py`; the package is modular by owner order (2026-11-05, verbatim in DECISIONS
 2026-11-05). `STUDIO.md` is the design of record; `studio/ARCHITECTURE.md` is the as-built map.
 
-## Layout (fixed 2026-11-05; the 21 modules phase B added the same day are marked "(B)")
+## Layout (fixed 2026-11-05; "(B)" marks the 21 modules of phase B, "(C)" the 9 of phase C, 2026-12-26)
 ```
 studio/pyproject.toml · uv.lock (tracked) · Makefile · .importlinter · README.md · ARCHITECTURE.md · GUIDE.md
 studio/src/reveal_studio/
   cli.py config.py errors.py fs.py
   registry/  entries.py (K, H; B) · flows.py (every flow, the lookups; B) · common.py (the shared verdict stage; B)
-             loop.py (stages, knobs) · pair.py (B) · director.py (the --set table; B)
-             hints.py (the loop's rows; HINTS merges three tables) · hints_pair.py (B) · hints_director.py (B)
+             loop.py (stages, knobs) · pair.py (B) · director.py (the --set table; B) · align.py (C)
+             hints.py (the loop's rows; HINTS merges five tables) · hints_pair.py (B) · hints_director.py (B)
+             hints_align.py (C) · hints_shell.py (what every flow shares; C)
              schema.py (plan grammar) · rulings.py
-  jobs/      store.py · records.py · candidates.py · plans.py · rounds.py (B) · grades.py
+  jobs/      store.py · records.py · candidates.py · plans.py · rounds.py (B) · grades.py · annotations.py (C)
   runner/    argv.py (the dispatcher) · argv_common.py (B) · argv_loop.py (B) · argv_pair.py (B)
-             argv_director.py (B) · process.py (the Runner) · lock.py
-  views/     base.py (B) · job.py · tiles_loop.py (B) · pair.py (B) · director.py (B) · render.py · models.py
+             argv_director.py (B) · argv_align.py (C) · process.py (the Runner) · lock.py
+  views/     base.py (B) · job.py · tiles_loop.py (B) · pair.py (B) · director.py (B) · align.py (C)
+             finish.py (the completed exports; C) · render.py · models.py
              page.py · fits.py · measures.py (the last two since A2, 2026-11-05)
-  media/     pictures.py · pair.py (B) · overlays.py (B): the only modules that import cv2; pair.py and overlays.py
-             import numpy too
+  media/     pictures.py · pair.py (B) · overlays.py (B) · align.py (C): the only modules that import cv2
   server/    app.py · handler.py · route.py (B) · routes.py · routes_pair.py (B) · routes_director.py (B)
-  web/       index.html · css/ · js/ (plain script tags, no build step; pair.css, director.css, pair.js and
-             director.js since phase B)
-studio/tests/  unit (the fakes of tests/fakes/ under a tmp root: loop_seq.py, and since phase B reveal.py,
-               transitions.py, director_render.py, director_page.py) · integration/ · acceptance/
+             routes_align.py (C)
+  web/       index.html · css/ (8 sheets) · js/ (15 scripts; plain script tags, no build step). `ARCHITECTURE.md`,
+             "The page", has the load order and the keys of `FLOW_UI`
+studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py, reveal.py, transitions.py,
+               director_render.py, director_page.py, wall_pairs.py) · integration/ · acceptance/
 ```
 
 ## Rules
@@ -47,6 +49,8 @@ studio/tests/  unit (the fakes of tests/fakes/ under a tmp root: loop_seq.py, an
     `director_ui`, `chain_luma`, `layer_merge`, `matte_source`, `layered_probe` and `nest_probe`. The
     cv2 rule and the layers are unchanged. An `import director_render` added to `views/director.py`
     turned the first contract red; its removal turned it green.
+  - 2026-12-26, phase C: no contract changed. The forbidden list still lacks `wall_pairs` and `fixture_import`
+    (backlog T158).
 - Subprocesses: every heavy call runs the main venv's python with stdout and stderr in the
   record's `log.txt`; the argv is recorded in `stage.json` and reproduces the stage from the
   shell.
@@ -57,9 +61,29 @@ studio/tests/  unit (the fakes of tests/fakes/ under a tmp root: loop_seq.py, an
   a restart when its file is newer than the record's start, else lost. A record that another
   server finalizes (its done marker, or its terminal file renamed into `out_final` after it
   started) is left to that server. A refused stage's `.part` folder is removed.
+  Since 2026-12-26 (commit c404ac1) a record names the server that runs it by pid and start time. Another server
+  leaves it alone while that one lives; once it is gone, one server claims it under a lock and finishes it from its
+  files. The rule of 2026-11-06 stays for older records. What a finished stage adds to the job (a page's round, a
+  copied pair's request) is written before the record reads `done`.
+- Stage keys the Runner reads: `keep` (the output is never overwritten, as a render's is), `links` (the run's inputs
+  linked into the work folder, for a script that reads where it writes) and `scratch` (what the script leaves behind);
+  the last two are taken out when the run ends. Added 2026-12-26 for the wall stages.
+- One stage writes outside the job folder: `import_fixture` copies a pair into `fixtures/` through
+  `scripts/research/fixture_import.py`, on his press (his answer of 2026-12-26; the sentence is in `AGENTS.md`).
+  `fixtures/MANIFEST.md` is a session's to write.
 - Errors: one exception class, `StudioError(msg, code, extra)`. The handler answers it as
   `{"error": msg}` with its HTTP code. Any other exception is logged with its type and answered
   as a 500 whose body names the type; no stack trace reaches the page.
+- The page's structure (since 2026-12-26; `STUDIO.md §3`'s amendment, `DESIGN.md`): a start screen, the strip in
+  groups, the next bar, one panel, a folding inspector.
+  - One amber button a screen. It stands in the next bar, or in the open form of the start screen. A panel's button is
+    a plain one.
+  - A flow adds itself by an entry in `FLOW_UI`. Every stage without a parent stands in exactly one of its `groups`.
+    `next` is a pure function of the job view and of what the page holds; it reads no server and stores nothing.
+  - What the page computes stays in the page: no key is added to a view for a group, a word or the next step.
+  - The page says "you" to its reader. A state is a word he can read; the key stays in the hint and in the record.
+  - `tests/test_page.py` pins these as text tests, since no test runs JavaScript. A restructure is checked by a crawl
+    against a function inventory (`research/2026-12-26/c_function_inventory.md` is the worked example).
 - The page: vanilla JavaScript, no framework, no build step; plain `<script src>` tags in a
   fixed order; one global state object `S`. The strip, the rail, the panel, the inspector, the
   viewer and the graph rebuild only when their data changed and restore the keyboard focus by
@@ -86,9 +110,9 @@ studio/tests/  unit (the fakes of tests/fakes/ under a tmp root: loop_seq.py, an
 ## Tests (three layers)
 | Layer | Marker | Needs | Command |
 |---|---|---|---|
-| unit | none | the package venv; the fakes of `tests/fakes/` that `conftest.py` copies into a tmp root (five since phase B, 2026-11-05) | `make test-fast` (CI; 550 tests in 120.8 s on 2026-11-05, the phase B review's run; 555 tests since the fix round of 2026-11-06) |
-| integration | `integration` | the main venv, the real research script (since phase B also `transitions.py`, `director_render.py` and `director_page.py`, for their `--help`), the jobs under `benchmarks/runs/` | `make test` (this laptop) |
-| acceptance | `acceptance` | the owner's stills, RIFE, and since phase B the fixture pair mismatch_3; four drives in about 8 minutes (2026-11-05) | `make acceptance` (before his eye) |
+| unit | none | the package venv; the fakes of `tests/fakes/` that `conftest.py` copies into a tmp root (six since phase C), and the real `fixture_import.py` | `make test-fast` (CI; the counts and times live in `studio/ARCHITECTURE.md`, "Test layers") |
+| integration | `integration` | the main venv, the real scripts for their `--help` (`loop_seq.py`; since phase B `transitions.py`, `director_render.py`, `director_page.py`; since phase C `reveal.py`, `wall_pairs.py`), the jobs under `benchmarks/runs/` | `make test` (this laptop) |
+| acceptance | `acceptance` | the owner's stills, RIFE, the fixture pairs mismatch_3, match_4, wall_1 and wall_2; six drives in about 15 minutes (2026-12-26) | `make acceptance` (before his eye) |
 
 Every assertion names the mutation that turns it red (`testing.md`). A new route gets a test
 that hits it; `test_server.py` enumerates the route table and asserts every route is covered. A

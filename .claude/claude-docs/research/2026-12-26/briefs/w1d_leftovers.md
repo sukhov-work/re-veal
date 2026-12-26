@@ -1,0 +1,13 @@
+<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w1d_leftovers.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+
+# Brief W1-D: phase B's leftovers and the open studio rows, verified and sorted (read-only; report `../c_leftovers.md`)
+
+The owner's words today: "finalize and fix leftovers from B phase". The debt register is `.claude/skills/reveal/references/tracked-backlog.md` (rows T74 to T133 are the studio's and the loops'); the fix round's "What I left" is in `.claude/claude-docs/research/2026-11-05/b_fixes.md`; the handover's section 5 lists what waits for the owner (`.claude/claude-docs/NEXT_SESSION_PROMPT.md`).
+
+Do:
+1. For every OPEN row T74 to T133: verify it still holds on today's tree (`file:line`, or a one-line command and its output). Class it: `web` (a page-side fix under `studio/src/reveal_studio/web/`), `package` (the package's Python), `script` (a research script; default-off flags only, byte-identical on the default path), `tool` (`reveal.py` or `transitions.py`; needs the owner's word), `owner` (his call, named in the handover; not to be touched) or `stale` (no longer true; say why). Give the effort (S under 30 lines, M, L), the fix in one sentence, and the test with the mutation that turns it red.
+2. One new defect, seen today: `tests/test_director_flow.py::test_the_page_runs_in_place_behind_the_gate_and_keeps_the_previous_page` failed once in five runs under load (`round.json` read as None on the line after the page record read `done`, line 471). Find the order of writes in `runner/process.py` (`finalize`) and `jobs/rounds.py` (`open_round`). Say whether the product has the race (a page record reads `done` before its round exists) or only the test, and the smallest fix.
+3. The interludes' rows in the studio's loop flow (T126, T129, T133): the smallest change that makes the studio's plan schema and hints know `rife_scale`, `rife_scales` and `leg_anchors` (so `scripts/research/plans/pins/snowman_c*.json` can live under `plans/loops/` again and the frozen-plan test passes), and what the `develop` and `pin` steps would need as stages. `tests/test_loop_snapshot.py` pins the loop's registry digest and is never regenerated: say what an added schema entry does to it and to the hints digest test.
+4. Close with the fix-now set you recommend for this session, at most 25 rows, sorted by class, then effort: the rows a builder can close without the owner's word.
+
+Edit nothing. Write only under `benchmarks/runs/2026-12-26/studio/agents/`.
