@@ -8,6 +8,7 @@ the source."""
 
 from __future__ import annotations
 
+import ast
 import os
 import re
 import subprocess
@@ -106,3 +107,26 @@ def test_the_defaults_and_the_seconds_clamp_are_the_tools() -> None:
     m = re.search(r"seconds = float\(min\(([\d.]+), max\(([\d.]+), seconds\)\)\)", src)
     assert m and k["seconds"]["range"] == [float(m.group(2)), float(m.group(1))]
     assert re.search(r'add_argument\(f"--\{name\}", metavar="N",\s+type=int if name == "exposure" else float', src)
+
+
+def test_the_bars_the_page_prints_are_the_tools() -> None:
+    """The numbers stand beside a fit's own (the critique of 2026-12-26, finding 15). Read from the source: CFG holds
+    the strict mode's, MODES what another mode changes. Mutation: a bar changed in either place alone turns this red."""
+    tree = ast.parse((REPO / SCRIPT).read_text())
+    consts = {
+        t.id: n.value
+        for n in tree.body
+        if isinstance(n, ast.Assign)
+        for t in n.targets
+        if isinstance(t, ast.Name) and t.id in ("CFG", "MODES")
+    }
+    assert isinstance(consts["CFG"], ast.Dict)
+    asked = {"min_inliers", "good_rmse"}  # the other rows hold expressions, as 2 << 30
+    rows = zip(consts["CFG"].keys, consts["CFG"].values, strict=True)
+    cfg = {k.value: ast.literal_eval(v) for k, v in rows if isinstance(k, ast.Constant) and k.value in asked}
+    modes = ast.literal_eval(consts["MODES"])
+    for mode in ("reshot", "loose"):
+        p = {**cfg, **modes[mode]}
+        assert align.BARS[mode] == {"inliers": p["min_inliers"], "rmse_px": p["good_rmse"]}, mode
+    assert align.BARS["surface"] == {"held_share": modes["surface"]["surface_min_held_share"]}
+    assert list(modes) == align.MODES == list(align.MATCH_NAMES)

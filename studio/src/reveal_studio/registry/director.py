@@ -153,7 +153,7 @@ DIRECTOR_STAGES: list[dict[str, Any]] = [
         "identity": [],
         "stale_after": ["render"],  # the page lists the full renders; a resolve changes none of them
         # P:1-5 (the module docstring), then studio for the gate and the copy
-        "what": "One page over a run folder of director_render.py outputs (<stem>_<concept>/ with transition.mp4, montage.jpg and info.json), with the plan's own words per concept, the resolved numbers, the faults to expect and the owner's grading boxes. Built behind the review gate and written in place; the previous page is kept beside the record.",
+        "what": "One page over a run folder of director_render.py outputs (<stem>_<concept>/ with transition.mp4, montage.jpg and info.json), with the plan's own words per concept, the resolved numbers, the faults to expect and your grading boxes. Built behind the review gate and written in place; the previous page is kept beside the record.",
         "knobs": [
             # studio: empty would let the script's own defaults through (P:27-28, the round-8 title and director_r8)
             K("title", "str", "", "the page's title; empty gives '<pair>: round <n>'", "--title"),
@@ -189,7 +189,7 @@ DIRECTOR_STAGES: list[dict[str, Any]] = [
         "optional": False,
         "terminal": None,
         # P:155-160 and benchmarks/runs/2026-10-17/director_r11/director_picks_11.json
-        "what": "His grade per clip in the shape of the picks files: one picture, content transforms, nothing invented, acceptable as-is and a note, with the best clip per plan. His words stay verbatim beside the picks.",
+        "what": "Your grade per clip in the shape of the picks files: one picture, content transforms, nothing invented, acceptable as-is and a note, with the best clip per plan. Your words stay as you typed them, beside the picks.",
         "knobs": [],
     },
 ]

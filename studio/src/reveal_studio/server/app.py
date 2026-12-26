@@ -72,7 +72,7 @@ def serve(settings: Settings, second: bool = False) -> int:
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        running = [(rid, p.pid) for rid, p in app.runner.procs.items()]
+        running = [(job, rid, p.pid) for (job, rid), p in app.runner.procs.items()]
         log(
             f"stopped; {len(running)} child process(es) keep running and are reconciled at the next start"
             + (f": {running}" if running else "")

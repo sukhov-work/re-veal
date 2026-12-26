@@ -5,18 +5,28 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const S={reg:null,jobs:[],jid:null,view:null,stage:null,cand:null,render:null,frame:0,playing:null,knobs:{},msg:null,mode:'fit',timer:null};
 // FLOW_UI: what the page draws per flow, registered by each flow's scripts at load (the loop's by rail.js, panels.js,
-// plan.js, viewer.js, inspector.js and graph.js; pair.js and director.js for theirs). An entry: {panels: {stage: fn
-// returning the panel's HTML}, wire: fn after a panel is drawn, sources: fn giving the viewer's pictures, candRow: fn
-// drawing a render's row, plots: fn drawing the axis plots, measures: fn giving the inspector's measures for a render,
-// newJob: fn opening the flow's new-job form, inputsWord: the inputs' word in the head, hosts: the stages whose panel
-// holds the viewer, graph: {hosts: the stages whose node can show a picture, cost: {stage: the rerun's cost}}}.
-// Since the structure of 2026-12-26 (c_design.md, ruling 32) an entry also holds: start: {order, title, takes, word},
-// its tile on the start screen; groups: [[label, [stage…]]…], the strip's groups, where a stage with a parent rides its
-// parent's tile and every other stage stands in one group; next: (view, page) => {key, stage, say, why, act, also}, the
-// next bar's row, a pure function of the job view and of what pageFacts() read from the page (next.js); acts: stage =>
-// [{id, label, hint, run, off}], the open stage's own buttons in that bar; baseName: a
-// run's knobs => the name the script gives a render when the name is empty; review: the flow's request, page and grade
-// calls; main: {stage: [knob…]}, the knobs shown before "more settings"; record: fn giving a render's provenance.
+// plan.js, viewer.js, inspector.js, graph.js and next.js; pair.js, director.js and align.js for theirs). Every key an entry
+// may hold, by where it shows (tests/test_page.py compares this list with the entries):
+//  the job      panels: {stage: fn => the panel's HTML}; wire: fn after a panel is drawn; inputsWord: the inputs' word in
+//               the head; groups: [[label, [stage…]]…], the strip's groups, where a stage with a parent rides its parent's
+//               tile and every other stage stands in one group; shows: (view, stage) => whether the strip has a use for it yet
+//  the start    newJob: fn opening the flow's form; start: {order, title, takes, word, paths}, its tile, its word in the rail
+//               and the ids of the fields that "used before" fills; stands: view => {t, c, k} | null, where a job stands
+//  the bar      next: (view, page) => {key, stage, say, why, act, also, most}, a pure function of the job view and of what
+//               pageFacts() read from the page (next.js); acts: stage => [{id, label, hint, run, off}], the open stage's own
+//               buttons; runIds: {stage: [id, hint]}, a run button's id and hint; baseName: a run's knobs => the name the
+//               script gives a render when the name is empty; review: the flow's request, page and grade calls
+//  the settings main: {stage: [knob…]}, the knobs before "more settings"; settings: stage => HTML in place of the knob rows,
+//               with wireSettings: stage => nothing; brief: stage => the settings in a few words, for the head's button on a
+//               narrow window; runKnobs: stage => the knobs a rerun from the graph sends
+//  the viewer   hosts: the stages whose panel holds the viewer; axis: those of them that show a render on the frame axis (the
+//               render and the measure when absent); sources: fn => the pictures; side: parts => a still's side column; over:
+//               (state, A, B) => nothing, what lies over the picture; wireSide: fn after a render's side column is drawn;
+//               plots: fn drawing the axis plots; candRow: render => its row; candList: fn => the list in their place;
+//               candActs: render => what stands under it
+//  the numbers  measures: render => its measures; numbers: stage => the Numbers part of any stage; record: render => its
+//               provenance; skepticPlaceholder: the example in the second look's brief field
+//  the graph    graph: {hosts: the stages whose node can show a picture, cost: {stage: what a rerun costs}}
 const FLOW_UI={};
 function flowEntry(f){return FLOW_UI[f]||(FLOW_UI[f]={panels:{}});}
 function flowUI(){return (S.view&&FLOW_UI[S.view.job.flow])||{panels:{}};}
@@ -61,18 +71,29 @@ async function busy(btn,fn){if(!btn||btn.dataset.busy)return;const t=btn.textCon
  try{return await fn();}finally{if(btn.isConnected){btn.textContent=t;delete btn.dataset.busy;btn.removeAttribute('aria-busy');}}}
 // One message line under the next bar, outside every region a poll redraws; the frame beside it takes its new height.
 function setMsg(text,cls){S.msg={text,cls,at:S.msg&&S.msg.text===text?S.msg.at:Date.now()};const m=$('#msg');if(!m)return;const was=m.hidden;m.className='msg '+(cls||'');m.textContent=text;m.hidden=!text;if(was!==m.hidden)sizeFrame();}
-// hints: one popover, from the registry's table
+// hints: one popover, from the registry's table. Its title is the control's own words; the key, the stage that reads it and
+// the source are the session's, so they show with a press on the "?" or with Option held (the critique of 2026-12-26, 16).
 const pop=$('#pop');
+let hintAt=null;
+function hintTitle(btn,key){const own=e=>{const c=e.cloneNode(true);c.querySelectorAll('.hint,.data,.unit,.chip,svg,select,input,textarea,table').forEach(x=>x.remove());return c.textContent.trim().replace(/\s+/g,' ');};
+ const short=t=>t&&t.length<=64?t:'';let t='';
+ if(btn.matches('.hint')){const p=btn.previousElementSibling;t=(p&&!p.matches('.hint')&&short(own(p)))||short(own(btn.parentElement));}
+ else if(btn.dataset.stage&&S.view&&stageOf(btn.dataset.stage))t=stageOf(btn.dataset.stage).title;
+ else if(btn.matches('.chip'))t=btn.textContent.trim();
+ else if(btn.matches('input,select,textarea')){const l=btn.id&&document.querySelector('label[for="'+CSS.escape(btn.id)+'"]');t=short(l?own(l):'')||btn.getAttribute('aria-label')||short(btn.closest('label')?own(btn.closest('label')):'')||btn.placeholder;}
+ else t=short(own(btn))||btn.getAttribute('aria-label');
+ return short(t)||key.split('.').pop().replace(/_/g,' ');}
+function hintSource(key,h){return '<div class="meta key">'+[esc(key),h&&h.stage?'read by the '+esc(h.stage)+' stage':'',h&&h.source?'from '+esc(h.source):''].filter(Boolean).join(' · ')+'</div>';}
 // a stage knob's row: the JSON a "?" carries, else the knob of the stage the key names (a knob's own field)
 function knobOf(btn,key){const d=btn.dataset.knob;if(d&&d.charAt(0)==='{')return JSON.parse(d);const m=/^knob\.([^.]+)\.(.+)$/.exec(key||'');if(!m||!S.view)return null;const s=S.view.stages.find(x=>x.name===m[1]);return (s&&s.knobs.find(k=>k.key===m[2]))||null;}
 // the value a stage's last run took for a knob, for the knob's hint (a row prints it only while the value is changed)
 function lastOf(key){const m=/^knob\.([^.]+)\.(.+)$/.exec(key||'');const s=m&&S.view&&S.view.stages.find(x=>x.name===m[1]);return s&&s.latest_knobs&&m[2]!=='name'?s.latest_knobs[m[2]]:undefined;}
-function showHint(btn){const key=btn.dataset.hint;const h=(S.reg&&S.reg.hints[key])||null;const stageKnob=knobOf(btn,key);let html='';
- if(stageKnob){html='<div class="k">'+esc(stageKnob.key)+(stageKnob.flag?' <span class="muted">('+esc(stageKnob.flag)+')</span>':'')+'</div>'+esc(stageKnob.what)+'<div class="meta">default <code>'+esc(JSON.stringify(stageKnob.default))+'</code>'+(lastOf(key)!==undefined?' · last run <code>'+esc(JSON.stringify(lastOf(key)))+'</code>':'')+(stageKnob.range?' · range <code>'+esc(JSON.stringify(stageKnob.range))+'</code>':'')+' · type '+esc(stageKnob.type)+'</div>';}
- else if(h){html='<div class="k">'+esc(key)+'</div>'+esc(h.what);const meta=[];if(h.default!==undefined)meta.push('default <code>'+esc(JSON.stringify(h.default))+'</code>');if(h.range)meta.push('range <code>'+esc(JSON.stringify(h.range))+'</code>');if(h.stage)meta.push('read by the '+esc(h.stage)+' stage');if(h.source)meta.push('from '+esc(h.source));if(btn.dataset.detail)html+='<div class="meta data">'+esc(btn.dataset.detail)+'</div>';if(meta.length)html+='<div class="meta">'+meta.join(' · ')+'</div>';}
+function showHint(btn,full){hintAt=btn;const key=btn.dataset.hint;const h=(S.reg&&S.reg.hints[key])||null;const stageKnob=knobOf(btn,key);let html='';
+ if(stageKnob){html='<div class="k">'+esc(stageKnob.key)+(full&&stageKnob.flag?' <span class="muted">('+esc(stageKnob.flag)+')</span>':'')+'</div>'+esc(stageKnob.what)+'<div class="meta">default <code>'+esc(JSON.stringify(stageKnob.default))+'</code>'+(lastOf(key)!==undefined?' · last run <code>'+esc(JSON.stringify(lastOf(key)))+'</code>':'')+(stageKnob.range?' · range <code>'+esc(JSON.stringify(stageKnob.range))+'</code>':'')+(full?' · type '+esc(stageKnob.type):'')+'</div>'+(full?hintSource(key):'');}
+ else if(h){html='<div class="k">'+esc(hintTitle(btn,key))+'</div>'+esc(h.what);const meta=[];if(h.default!==undefined)meta.push('default <code>'+esc(JSON.stringify(h.default))+'</code>');if(h.range)meta.push('range <code>'+esc(JSON.stringify(h.range))+'</code>');if(btn.dataset.detail)html+='<div class="meta data">'+esc(btn.dataset.detail)+'</div>';if(meta.length)html+='<div class="meta">'+meta.join(' · ')+'</div>';if(full)html+=hintSource(key,h);}
  else html='<div class="k">'+esc(key)+'</div><span class="muted">no hint recorded for this key (a gap: add it to the hints table in registry/hints.py)</span>';
  pop.innerHTML=html;pop.style.display='block';const r=btn.getBoundingClientRect();let x=r.left,y=r.bottom+6;if(x+430>innerWidth)x=innerWidth-430;if(y+pop.offsetHeight>innerHeight)y=r.top-pop.offsetHeight-6;pop.style.left=x+'px';pop.style.top=y+'px';}
-function hideHint(){pop.style.display='none';}
+function hideHint(){hintAt=null;pop.style.display='none';}
 // A "?" or a chip opens its hint at once on hover; a control opens it after 600 ms of hover, or at once on
 // keyboard focus; a key other than Tab hides it, so a scrubber or a field in use is not covered.
 let hoverT=0,pressedAt=null;
@@ -83,8 +104,8 @@ document.addEventListener('mouseout',e=>{if(e.target.closest('.hint,[data-hint]'
 document.addEventListener('pointerdown',e=>{clearTimeout(hoverT);pressedAt={x:e.clientX,y:e.clientY};if(!e.target.closest('.hint'))hideHint();},true);
 document.addEventListener('focusin',e=>{if(quietFocus)return;const b=e.target.closest('.hint,[data-hint]');if(b&&b.matches(':focus-visible'))showHint(b);});
 document.addEventListener('focusout',e=>{if(e.target.closest('.hint,[data-hint]'))hideHint();});
-document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')hideHint();},true);
-document.addEventListener('click',e=>{const b=e.target.closest('.hint');if(b){e.preventDefault();showHint(b);}});
+document.addEventListener('keydown',e=>{if(e.key==='Alt'&&hintAt){showHint(hintAt,true);return;}if(e.key!=='Tab'&&e.key!=='Shift')hideHint();},true);
+document.addEventListener('click',e=>{const b=e.target.closest('.hint');if(b){e.preventDefault();showHint(b,true);}});
 // The poll of the open job, or of the start screen (id null): one timer, so the one a click left behind never answers.
 function schedulePoll(id,ms){clearTimeout(S.timer);S.timer=setTimeout(async()=>{if(S.jid!==id)return;try{if(id)await openJob(id,true);await loadJobs();if(!id&&S.jid===null)schedulePoll(null,5000);}catch(e){serverGone();schedulePoll(id,5000);}},ms);}
 // a server that does not answer is named in the rail's Running list, which shows for it even when no task runs

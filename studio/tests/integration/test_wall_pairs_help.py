@@ -89,14 +89,15 @@ def sentences(tree: ast.AST) -> list[str]:
 
 
 def test_the_refusals_are_the_sentences_the_tool_declines_a_pair_with() -> None:
-    """The fit itself (surface_fit, and the ladder's estimate_alignment) declines the pair; run_alignment adds one for a
-    fit that bends the photo. Mutation: a sentence reworded in the tool, one added to its fit, or a sentence about the
-    outline or the model files taken for a refusal, turns this red."""
+    """The fit itself (surface_fit with its size test, and the ladder's estimate_alignment) declines the pair;
+    run_alignment adds one for a fit that bends the photo. Mutation: a sentence reworded in the tool, one added to its
+    fit, or a sentence about the outline or the model files taken for a refusal, turns this red."""
     tree = ast.parse((REPO / "reveal.py").read_text())
     by = {n.name: sentences(n) for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
-    declines = by["surface_fit"] + by["estimate_alignment"] + by["run_alignment"]
-    assert len(declines) == 6
+    declines = by["surface_fit"] + by["_subject_size"] + by["estimate_alignment"] + by["run_alignment"]
+    assert len(declines) == 7  # 6 before the tool named a subject that is too small (2026-12-26)
     assert [s for s in declines if not s.startswith(align.REFUSALS)] == []
     assert all(any(s.startswith(r) for s in declines) for r in align.REFUSALS)
     others = by["surface_ready"] + by["parse_subject"] + by["_subject_mask"] + by["load_image_rgb"] + by["tune_given"]
-    assert len(others) >= 9 and [s for s in others if s.startswith(align.REFUSALS)] == []
+    others += by["_surface_match"]  # the matcher fails its self-test: the photos are not the cause
+    assert len(others) >= 11 and [s for s in others if s.startswith(align.REFUSALS)] == []

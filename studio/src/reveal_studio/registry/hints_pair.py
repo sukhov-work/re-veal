@@ -60,7 +60,7 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="page",
     ),
     "control.pair_page_override": H(
-        "Builds the page over unjudged or NOT READY renders on his word; the override's text goes into the page's footer and into the round.",
+        "Builds the page over renders that had no second look or read NOT READY. The page's footer and the round say so.",
         stage="page",
     ),
     "control.pair_page_note": H(
@@ -68,16 +68,16 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="page",
     ),
     "control.pair_best": H(
-        "His pick for the round: the best render of the pair, or none usable. Saved in the picks file as best.<pair>.",
+        "Your pick for the round: the best render of the pair, or none usable. Saved in the picks file as best.<pair>.",
         stage="grades",
         source="director_picks_11.json",
     ),
     "control.pair_acceptable": H(
-        "Whether he would accept this render as it is (clips.<render>.acceptable).",
+        "Whether you would accept this render as it is (clips.<render>.acceptable).",
         stage="grades",
     ),
     "control.pair_clip_note": H(
-        "His note on this render, verbatim (clips.<render>.note).",
+        "Your note on this render, as you typed it (clips.<render>.note).",
         stage="grades",
     ),
     "control.pair_one_picture": H(
@@ -96,7 +96,7 @@ HINTS: dict[str, dict[str, Any]] = {
         source="scripts/bench_transitions.py",
     ),
     "control.pair_words": H(
-        "His words for the round, verbatim, saved beside the picks with the page md5 they were given on.",
+        "Your words for the round, saved as you typed them, beside the picks and with the page md5 they were given on.",
         stage="grades",
     ),
     "control.pair_grade_save": H(
@@ -104,7 +104,7 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="grades",
     ),
     "control.pair_grade_skip": H(
-        "Marks the round ungraded by his word, so the next round's first full render may start without picks.",
+        "Leaves the round without a grade, so the next round's first full render may start. The bar asks once before it does.",
         stage="grades",
     ),
     # the relation panel
@@ -272,7 +272,7 @@ HINTS: dict[str, dict[str, Any]] = {
         source="transitions.py:1114-1136",
     ),
     "report.motion_share": H(
-        "The share of the change that motion explains, by DIS warp (a crossfade reads about 0). No bar is recorded; the basket did not separate his crossfade verdicts from his closest picks (AUC 0.46 to 0.48).",
+        "The share of the change that motion explains, by DIS warp (a crossfade reads about 0). No bar is recorded; the basket did not separate your crossfade verdicts from your closest picks (AUC 0.46 to 0.48).",
         source="transitions.py:1114-1136; TRANSITIONS.md §11",
     ),
     "report.no_bar": H(

@@ -36,7 +36,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         stage="page",
         source="SCHEMA.md",
     ),
-    "plan.gag": H("One line the owner can read as the idea of the clip.", stage="page", source="SCHEMA.md"),
+    "plan.gag": H("One line that says the idea of the clip.", stage="page", source="SCHEMA.md"),
     "plan.timeline": H(
         "The steps in order. The loop is the concatenation, and the last transition lands on the first step's still, which is not repeated: the loop's frame 0 is that still's hold.",
         stage="render",
@@ -46,7 +46,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "A hold step: still `key` for `hold` frames at 25 fps, byte-exact pixels.", stage="render", source="SCHEMA.md"
     ),
     "plan.timeline.hold": H(
-        "The hold's length in frames at 25 fps. He sets the pace in words ('20 % faster'): apply the percentage to the frame counts.",
+        "The hold's length in frames at 25 fps. You set the pace in words ('20 % faster'): the percentage goes on the frame counts.",
         default=1,
         stage="render",
         source="SCHEMA.md",
@@ -181,7 +181,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         source="SCHEMA.md",
     ),
     "plan.provenance": H(
-        "Who wrote the plan, what it came from (path and sha256), when, which keys changed, and his words verbatim. The studio writes it; the renderer ignores it (the plan's sha256 in measure.json includes it).",
+        "Who wrote the plan, what it came from (path and sha256), when, which keys changed, and your words as you typed them. The studio writes it; the renderer ignores it (the plan's sha256 in measure.json includes it).",
         stage="plan",
     ),
     # the measures (measure.json; the bars from loops.md §6)
@@ -292,13 +292,15 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
     "chip.READY": H("The skeptic's verdict: no fault found at full size."),
     "chip.READY WITH A NOTE": H("The skeptic's verdict: a fault worth a note on the page, not a block."),
-    "chip.NOT READY": H("The skeptic's verdict: a fault he would see; the page refuses it unless you override."),
+    "chip.NOT READY": H(
+        "The second look's verdict: a fault you would see. The page refuses this clip unless you build it without the second look."
+    ),
     "chip.waiting": H(
         "A request file waits for the Claude Code session; the age is since it was written. `reveal-studio requests` lists it at the session's boot."
     ),
     "chip.answered": H("The session wrote its answer into answers/."),
     "chip.ungraded": H("The round's page exists and no grade text is saved."),
-    "chip.graded": H("His grade text is saved verbatim with the page md5 it was given on."),
+    "chip.graded": H("Your words are saved as you typed them, with the page md5 they were given on."),
     # ---- the chips whose key had no row (Fable review F2, 2026-11-05): chip() maps a text with a number or a
     # suffix to its state word (core.js chipKey), and a value chip names its key
     "chip.none": H(
@@ -311,10 +313,10 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "Cancel was sent: SIGTERM to the stage's process group, then SIGKILL after 5 s; the record then reads cancelled."
     ),
     "chip.ungraded by his word": H(
-        "He chose not to grade this round in words. The round gate lets the next round's first full render start."
+        "You left this round without words. The round gate lets the next round's first full render start."
     ),
     "chip.round": H(
-        "The job's latest round: its number, and whether his grade text is saved (graded), absent (ungraded) or waived on his word."
+        "The job's latest round: its number, and whether your grade is saved, still waits, or was left out."
     ),
     "chip.candidates": H(
         "The job's full renders, and how many of them lack a skeptic verdict on their current md5 (unjudged)."
@@ -353,10 +355,6 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     "region.strip": H(
         "The job's stages as tiles, left to right in the flow's order: the thumbnail, the name, the wall time and the state chip; a violet tick where generated content exists; the selected one outlined amber. Left and right move the selection."
     ),
-    "region.panel": H("The selected stage's content: its outputs, its history, rerun from here."),
-    "region.inspector": H(
-        "One row per knob of the selected stage: the literal key, the value, the range, the default and the sentence. Below them sit the provenance (the plan's sha256, the script's md5, the outputs' md5s), the command line that reproduces the stage from the shell, and cancel for a running stage. A director resolve or render shows the knobs its panel sends, read-only."
-    ),
     "region.viewer": H(
         "One large picture under judgement: source A (the render's current frame by default), with B beside it as a wipe, a flicker, an onion skin or a difference. The first and the last still sit small beside it. Space plays at the clip's own rate (the loop 25 fps, a director clip 30, a pair its spec's) while the focus is on the picture, the scrubber or no control. Left and right step one frame, shift by ten, and `,` and `.` do the same. m marks the frame as a fault, saved under owner_frames/."
     ),
@@ -366,14 +364,12 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     "control.rerun": H(
         "Runs the stage again with the inspector's knobs into a new record; the stages after it go stale until they run again."
     ),
-    "control.cancel": H(
-        "SIGTERM to the stage's process group; the record is marked cancelled and its .part folder removed."
-    ),
+    "control.cancel": H("Stops this run and removes what it had half written. Results that were finished before stay."),
     "control.command": H(
         "The argv that reproduces this record from the shell: the CLI and the studio read and write the same files."
     ),
     "control.save_plan": H(
-        "Saves the editor's JSON as a new plan of this job with a provenance block (from which plan, which keys changed, your words); a plan saved from the page is recorded as the owner's. Unknown top-level keys, methods, eases and effect kinds are refused with the known list."
+        "Saves the editor's JSON as a new plan of this job with a provenance block (from which plan, which keys changed, your words); a plan saved from the page is recorded as yours. Unknown top-level keys, methods, eases and effect kinds are refused with the known list."
     ),
     "control.render": H(
         "Renders into <seq>/<name>/ (full) or drafts/<seq>/<name>/ (a draft). The loop renders the chosen plan with the job's prep as `in`, a pair its knobs, a director concept its plan under run/. The record shows the progress number and the log."
@@ -385,7 +381,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "Builds the review page over every full render of the sequence by loop_seq.py page, behind the review gate. The gate refuses the page while a candidate is unjudged or NOT READY, unless you override, and the page prints the override. The page's md5 opens a round."
     ),
     "control.grade": H(
-        "Saves his words verbatim for the round, with the page md5 they were given on. The next round's first render waits for this text, or for 'ungraded by his word'."
+        "Saves your words for the round as you typed them, with the page md5 they were given on. The next round's first full render waits for them, or for the round to be left ungraded."
     ),
     "control.adopt": H(
         "Opens a run folder made before the studio existed (benchmarks/runs/<date>/<run>) as a job: its prep, its renders and its page are read in place; the studio's records live in its own folder. The existing page becomes round 1."
@@ -409,10 +405,10 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
     "control.cmp_ab_flip": H("Flips the picture between A and B; the a key does the same while the A/B mode is on."),
     "control.page_override": H(
-        "Builds the page although a listed candidate is unjudged or NOT READY, on his word; the page and the round print the override with the reasons."
+        "Builds the page although a listed clip has no second look or reads NOT READY. The page and the round say so, with the reasons."
     ),
     "control.grade_skip": H(
-        "Marks the round ungraded by his word: no grade text is saved, and the next round's first full render may start."
+        "Leaves the round without a grade: no words are saved, and the next round's first full render may start. The bar asks once before it does."
     ),
     # ---- A2: the registration fits, the probe, the measures, the viewer and the graph (agent E)
     "prep.windows": H(
@@ -1202,7 +1198,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         stage="plan",
     ),
     "chip.ruled_out": H(
-        "A value the owner ruled out, with the date and the reason from the DECISIONS line or the playbook. A warning only: the run goes ahead and its record keeps the warning."
+        "A value you ruled out, with the date and the reason from the DECISIONS line or the playbook. A warning only: the run goes ahead and its record keeps the warning."
     ),
     "control.page_variants": H(
         "The full renders the page lists and their order: untick one to leave it out, and up and down reorder them. Every one in name order passes no flag; anything else passes --variants a,b. The review gate checks the listed candidates only.",

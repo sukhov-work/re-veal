@@ -11,6 +11,7 @@ sha256 is no longer the job's input, `load` marks the annotation `stale`, and no
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 import re
 from pathlib import Path
@@ -26,6 +27,7 @@ ROLES = {"subject": ("A", "polygon"), "keep": ("B", "box")}
 """Each role's photo and shape."""
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 LABEL_MAX = 200
+TIME_MAX = 32
 
 
 def _input_sha(job: Json, still: str) -> str | None:
@@ -121,8 +123,26 @@ def _points(raw: Any, kind: str, image: Json, where: str) -> list[list[float]]:
     return pts
 
 
-def _check(raw: Any, i: int, d: Path, job: Json, taken: set[str]) -> Json:
-    where = f"annotation {i}"
+def _time(raw: Any) -> str:
+    """When the shape was drawn, as an ISO time; anything else becomes now (review N4)."""
+    try:
+        dt.datetime.fromisoformat(raw)
+    except (TypeError, ValueError):
+        return now_iso()
+    return str(raw) if len(raw) <= TIME_MAX else now_iso()
+
+
+def _where(rows: list[Any], i: int) -> str:
+    """The shape as the page names it: the outline, a box to keep by its place among them, else its place here."""
+    role = rows[i].get("role") if isinstance(rows[i], dict) else None
+    if role == "subject":
+        return "the outline"
+    if role == "keep":
+        return f"box {sum(isinstance(a, dict) and a.get('role') == 'keep' for a in rows[: i + 1])} to keep"
+    return f"shape {i + 1}"
+
+
+def _check(raw: Any, where: str, d: Path, job: Json, taken: set[str]) -> Json:
     if not isinstance(raw, dict):
         raise StudioError(f"{where} is an object", 400)
     unknown = sorted(set(raw) - KEYS - {"stale"})  # `stale` comes back from a page that sends what it read
@@ -157,7 +177,7 @@ def _check(raw: Any, i: int, d: Path, job: Json, taken: set[str]) -> Json:
         "pts": _points(raw.get("pts"), str(kind), image, where),
         "image": image,
         "label": label,
-        "at": raw["at"] if isinstance(raw.get("at"), str) and raw["at"] else now_iso(),
+        "at": _time(raw.get("at")),
     }
 
 
@@ -174,7 +194,7 @@ def save(d: Path, job: Json, body: Json) -> list[Json]:
     for i, a in enumerate(raw):
         fresh = not (isinstance(a, dict) and a.get("id") is not None)
         seen = taken | given if fresh else taken
-        checked = _check(a, i, d, job, seen)
+        checked = _check(a, _where(raw, i), d, job, seen)
         taken.add(checked["id"])
         out.append(checked)
     if sum(a["role"] == "subject" for a in out) > 1:

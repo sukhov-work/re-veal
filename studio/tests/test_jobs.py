@@ -30,6 +30,7 @@ from reveal_studio.jobs.store import (
 )
 from reveal_studio.registry import pair as pair_registry
 from reveal_studio.registry.flows import ALL_FLOWS
+from reveal_studio.registry.schema import ID_RE
 
 from .conftest import HELPER, write_stills
 
@@ -388,7 +389,7 @@ def test_create_job_refuses_a_flow_that_is_not_enabled(
         with pytest.raises(StudioError) as e:
             create_job(settings, flow, **kw)
         assert e.value.code == 400
-        assert str(e.value) == (
+        assert str(e.value) == (  # "and align" since phase C, 2026-12-26
             "the flow is one of ['loop'] (pair and director and align are registered but not built yet)"
         )
     assert not (settings.runs / "2026-11-05" / "studio").exists()
@@ -566,3 +567,55 @@ def test_the_loops_grade_text_keeps_its_shape(settings: Settings, tmp_path: Path
     open_round(d, d / "index.html", ["c1"])
     g = save_grade(d, {"round": 1, "text": "c1 is fine"})["grade"]
     assert list(g) == ["text", "at", "page_md5"] and g["text"] == "c1 is fine"
+
+
+# ---------------------------------------------------------------- the fix round of 2026-12-26 (c_review_studio.md)
+
+
+@pytest.mark.parametrize("flow", ["loop", "pair", "align", "director"])
+def test_a_name_of_sixty_characters_makes_a_job_that_opens(
+    settings: Settings, stills: Path, fixture_pair: str, monkeypatch: pytest.MonkeyPatch, flow: str
+) -> None:
+    """Review F3: the folder was made and listed, and every route answered 400 for its id. Mutation: ID_RE back at 80
+    characters turns this red; so does `$` in place of `\\Z`, which takes a trailing newline (N1)."""
+    name = "n" * 60
+    if flow == "loop":
+        made = [create_job(settings, flow, folder=str(stills), seq=name) for _ in range(2)]
+    elif flow == "director":
+        for side in "SF":
+            (settings.fixtures / f"{name}_{side}.jpg").write_bytes(
+                (settings.fixtures / f"tiny_1_{side}.jpg").read_bytes()
+            )
+        write_json(settings.director_plans / "long.json", {"pair": name, "concepts": []})
+        made = [create_job(settings, flow, pair=name) for _ in range(2)]
+    else:
+        made = [create_job(settings, flow, fixture=fixture_pair, seq=name) for _ in range(2)]
+    for j in made:  # the second one of the same second carries _2 as well
+        assert find_job(settings, j["id"]).name == j["id"]
+    for bad in (name + "n", "x\n"):
+        with pytest.raises(StudioError, match="letters, digits, dash and underscore"):
+            create_job(settings, "loop", folder=str(stills), seq=bad)
+    assert ID_RE.match(made[0]["id"] + "\n") is None
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "field", "text"),
+    [
+        (
+            {"a": "/nobody/before.jpg", "b": "fixtures/tiny_1_F.jpg"},
+            "a",
+            "the before photo: /nobody/before.jpg is not a",
+        ),
+        ({"a": "fixtures/tiny_1_S.jpg", "b": "AGENTS.md"}, "b", "the after photo: AGENTS.md is no photo"),
+        ({"fixture": "tiny_1", "seq": "a b"}, "seq", "the pair's name is letters"),
+    ],
+)
+def test_a_refused_pair_names_its_field(
+    settings: Settings, fixture_pair: str, kwargs: Json, field: str, text: str
+) -> None:
+    """The critique's findings 19 and 27: the form cannot mark a field the answer does not name, and a text file was
+    taken as a photo until the run. Mutation: `field` left out, or the suffix not read, turns this red."""
+    with pytest.raises(StudioError) as e:
+        create_job(settings, "align", **kwargs)
+    assert (e.value.code, e.value.extra) == (400, {"field": field}) and text in str(e.value), str(e.value)
+    assert not (settings.runs / "2026-11-05" / "studio").exists()

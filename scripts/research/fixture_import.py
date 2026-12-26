@@ -9,8 +9,9 @@ It never edits MANIFEST.md: a session fills the draft row and appends it (the ow
 
 A name is refused when a photo of that name is in fixtures/ or when the catalogue has a row for it, since the photos
 are gitignored and a fresh clone holds the rows alone. Both photos are copied to hidden .part files first and both
-sha256s are checked, then each gets its name through a hard link, which never replaces a file. A run that stops early
-(a refusal, a full disk, a SIGTERM) removes what it made, so fixtures/ holds both photos or neither.
+sha256s are checked, then each gets its name through a hard link, which never replaces a file. A part carries its run's
+own name, so two runs of one new name never write into one file. A run that stops before import.json is written (a
+refusal, a full disk, a SIGTERM) removes what it made, so fixtures/ holds both photos or neither.
 
 Standard library only. A refusal prints one FAILED: line and exits 2, as reveal.py align does. fixtures/ is the folder
 beside scripts/, two levels above this file.
@@ -27,10 +28,11 @@ import re
 import shutil
 import signal
 import sys
+import tempfile
 from pathlib import Path
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
-NAME_RE = re.compile(r"^[a-z][a-z0-9]*_[0-9]+$")
+NAME_RE = re.compile(r"^[a-z][a-z0-9]*_[0-9]+\Z")
 COLUMNS = ("id", "before", "after", "mode", "class", "exercises", "expected")
 """The columns of the table in fixtures/MANIFEST.md, in its order."""
 TO_FILL = "to fill"
@@ -74,14 +76,26 @@ def check(name: str, photos: list[Path]) -> None:
         raise Refused(f"the name {name} is taken: fixtures/MANIFEST.md has a row for it")
 
 
-def copy_pair(name: str, photos: list[Path]) -> list[dict[str, object]]:
-    """Copies both photos, or neither: hidden .part copies, their sha256s, then one hard link per name."""
+def new_part(name: str, side: str) -> Path:
+    """An empty hidden .part file that no other run writes into, with the mode a plain new file gets: the hard link
+    hands the part's mode to the fixture, and mkstemp makes it 0600."""
+    fd, path = tempfile.mkstemp(dir=FIXTURES, prefix=f".{name}_{side}.", suffix=".part")
+    os.close(fd)
+    mask = os.umask(0)
+    os.umask(mask)
+    os.chmod(path, 0o666 & ~mask)
+    return Path(path)
+
+
+def copy_pair(name: str, photos: list[Path], record: Path | None = None) -> list[dict[str, object]]:
+    """Copies both photos, or neither: hidden .part copies, their sha256s, one hard link per name, and import.json
+    under `record` last."""
     made: list[Path] = []
     rows: list[dict[str, object]] = []
     try:
         for side, src in zip(("S", "F"), photos, strict=True):
-            part = FIXTURES / f".{name}_{side}{src.suffix}.part"
             want = sha256(src)
+            part = new_part(name, side)
             made.append(part)
             shutil.copyfile(src, part)
             if sha256(part) != want:
@@ -101,6 +115,8 @@ def copy_pair(name: str, photos: list[Path]) -> list[dict[str, object]]:
             except FileExistsError:
                 raise Refused(f"the name {name} is taken: fixtures/ holds {dest.name}") from None
             made.append(dest)
+        if record is not None:
+            write_record(record, name, rows)
     except BaseException:  # a SIGTERM arrives here as SystemExit: the pair is in the folder whole or not at all
         for p in made:
             p.unlink(missing_ok=True)
@@ -113,6 +129,24 @@ def copy_pair(name: str, photos: list[Path]) -> list[dict[str, object]]:
 def draft_row(name: str, before: str, after: str) -> str:
     """The row in the table's own form, with the four columns nobody has measured yet marked."""
     return "| " + " | ".join([name, before, after, *[TO_FILL] * (len(COLUMNS) - 3)]) + " |"
+
+
+def write_record(out: Path, name: str, rows: list[dict[str, object]]) -> None:
+    before, after = rows
+    (out / "import.json").write_text(
+        json.dumps(
+            {
+                "name": name,
+                "at": dt.datetime.now().isoformat(timespec="seconds"),
+                "before": before,
+                "after": after,
+                "columns": list(COLUMNS),
+                "row": draft_row(name, str(before["file"]), str(after["file"])),
+            },
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
 
 
 def main() -> int:
@@ -130,25 +164,11 @@ def main() -> int:
     try:
         check(a.name, photos)
         out.mkdir(parents=True, exist_ok=True)
-        before, after = copy_pair(a.name, photos)
+        before, after = copy_pair(a.name, photos, out)
     except Refused as e:
         print(f"FAILED: {e}", flush=True)
         return 2
     row = draft_row(a.name, str(before["file"]), str(after["file"]))
-    (out / "import.json").write_text(
-        json.dumps(
-            {
-                "name": a.name,
-                "at": dt.datetime.now().isoformat(timespec="seconds"),
-                "before": before,
-                "after": after,
-                "columns": list(COLUMNS),
-                "row": row,
-            },
-            indent=1,
-        ),
-        encoding="utf-8",
-    )
     print(f"copied {before['file']} and {after['file']} into fixtures/; draft row: {row}")
     return 0
 

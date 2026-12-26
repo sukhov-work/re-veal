@@ -281,7 +281,7 @@ def test_an_export_repeats_the_reviewed_alignment(settings: Settings, runner: Ru
     argv = argv_of(settings, d, j, "render", {"aspect": "9:16"})
     root = j["root"]
     assert argv[5:] == [
-        *["--out", f"{root}/tiny_1/reshot_wipe_9x16.part", "--video", "--mode", "reshot", "--style", "wipe"],
+        *["--out", f"{root}/tiny_1/strict_wipe_9x16.part", "--video", "--mode", "reshot", "--style", "wipe"],
         *["--aspect", "9:16", "--seconds", "4.6", "--frame", "after", "--dx=0.02", "--exposure=40"],
     ]
     argv = argv_of(settings, d, j, "render", {"mode": "surface", "name": "s1"})
@@ -356,7 +356,7 @@ def test_the_run_view_carries_reveals_numbers_and_the_urls(
     }
     assert r["mask"] == f"{base}/align/mask/reshot.png?m={md5['change_mask.png']}"
     t = tiles(runner, d, j)
-    assert t["align"]["detail"] == "reshot · sift · 481 inliers · rmse 0.79 px · confidence 94"
+    assert t["align"]["detail"] == "strict · 481 points · drift 0.79 px · 94 of 100"
     assert (t["align"]["state"], t["review"]["state"], t["review"]["chip_key"]) == ("done", "ready", "align.ready")
 
 
@@ -390,11 +390,12 @@ def test_the_chips_tell_a_refusal_from_a_failure_and_a_fit_below_the_bar(
     assert av.align_view(settings, d, j)["modes"]["reshot"]["chip"] == "below the bar"
 
 
-@pytest.mark.parametrize("why", ["grooves", "faint", "fit", "bent"])
+@pytest.mark.parametrize("why", ["grooves", "small", "faint", "fit", "bent"])
 def test_a_surface_fit_that_declines_the_pair_reads_refused(
     settings: Settings, runner: Runner, fixture_pair: str, monkeypatch: pytest.MonkeyPatch, why: str
 ) -> None:
-    """The ruling of 2026-12-26: the pair is the cause, so the tile says refused. Mutation: a sentence dropped from
+    """The rulings of 2026-12-26: the pair is the cause, so the tile says refused ("small" since the tool names that
+    cause by itself; the subject read "too faint" before). Mutation: a sentence dropped from
     registry/align.REFUSALS turns its row red."""
     d, j = align_job(settings, fixture_pair)
     draw(d, j, LEFT)
@@ -411,6 +412,8 @@ def test_a_surface_fit_that_declines_the_pair_reads_refused(
         "The surface mode needs the subject's outline on the BEFORE photo: --subject",
         "The surface mode needs the learned matcher and its model files. Run  ./setup.sh --learned  once.",
         "The subject polygon lies outside the BEFORE photo.",
+        "The subject polygon has no area: its points lie on one line. Give the corners in order around the subject.",
+        "The learned matcher failed its self-test, so the surface mode cannot start: a weight file is damaged.",
         "The subject polygon is not readable: '1,2'. It needs three or more points: x,y;x,y;x,y",
         "File not found: raw/tiny_1/A.jpg",
         "--dx 0.2 is outside its limits in the surface mode: -0.05 to 0.05.",
@@ -433,7 +436,7 @@ def test_a_failed_attempt_stands_beside_the_result_it_did_not_replace(
     go(runner, d, j, "align", {"mode": "loose"})
     t = tiles(runner, d, j)["align"]
     assert (t["state"], t["last_attempt"], t["wall_s"]) == ("done", "refused: loose", first["wall_s"])
-    assert t["detail"].startswith("reshot") and t["reason"].startswith("last attempt refused: FAILED: Could not find")
+    assert t["detail"].startswith("strict") and t["reason"].startswith("last attempt refused: FAILED: Could not find")
     v = av.align_view(settings, d, j)["modes"]
     assert (v["loose"]["chip"], v["loose"]["metrics"]) == ("refused", None)
     monkeypatch.setenv("FAKE_FAIL", "align")
@@ -661,7 +664,7 @@ def test_an_export_on_the_after_frame_lists_its_own_files_and_its_decode(
     links), or the frame count taken from the knob in place of the decode, turns this red."""
     d, j = align_job(settings, fixture_pair)
     assert go(runner, d, j, "render", {"aspect": "9:16"})["state"] == "done"
-    r = render_view(settings, d, j, "full", "reshot_wipe_9x16")
+    r = render_view(settings, d, j, "full", "strict_wipe_9x16")
     assert [f["name"] for f in r["files"]] == [
         "transition.mp4",
         "after.png",
@@ -719,8 +722,10 @@ def test_the_copy_into_fixtures_writes_the_photos_and_the_request(
     t = tiles(runner, d, j)
     assert t["import_fixture"]["detail"] == "tiny_2 in fixtures/; its row waits for a session"
     assert t["align"]["stale"] is False  # a branch under the import, though it ran after the alignment
-    # a taken name is refused, and both the photos and the request stay as they were
-    again = go(runner, d, j, "import_fixture", {"name": "tiny_2"})
+    # a taken name is refused, and both the photos and the request stay as they were (from another job of the same two
+    # photos since 2026-12-26: this one copies its pair once, review F8)
+    d2, j2 = photos_job(settings, fixture_pair)
+    again = go(runner, d2, j2, "import_fixture", {"name": "tiny_2"})
     assert again["state"] == "refused" and "the name tiny_2 is taken" in again["reason"]
     assert len(listing(settings)) == 4 and len(list((d / "requests").glob("import_*.json"))) == 1
 
@@ -831,3 +836,215 @@ def test_the_script_leaves_both_photos_or_neither(
         mod.copy_pair("tiny_2", photos)
     assert (settings.fixtures / "tiny_2_F.jpg").read_bytes() == b"another run's photo"
     assert listing(settings) == sorted([*before, "tiny_2_F.jpg"])
+
+
+# ---------------------------------------------------------------- the fix round of 2026-12-26 (c_review_studio.md)
+
+
+def test_two_imports_of_one_name_never_share_a_file(
+    settings: Settings, fixture_pair: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review F1: a second run of one new name starts between the first one's copies and its links. The first is refused
+    and the folder holds the second run's photos, as its rows say. Mutation: the part named without its run (the first
+    run then links the second one's bytes under its own sha256) turns this red; so does a part that keeps mkstemp's
+    0600, which the hard link would hand to the fixture."""
+    mod = script(settings.root)
+    one = [settings.fixtures / "tiny_1_S.jpg", settings.fixtures / "tiny_1_F.jpg"]
+    two = [tmp_path / "x.jpg", tmp_path / "y.jpg"]
+    for i, f in enumerate(two):
+        f.write_bytes(b"another photo %d" % i)
+    before = listing(settings)
+    real, rows = mod.os.link, []
+
+    def between(src: Path, dst: Path) -> None:
+        monkeypatch.setattr(mod.os, "link", real)
+        rows.extend(mod.copy_pair("tiny_2", two))
+        real(src, dst)
+
+    monkeypatch.setattr(mod.os, "link", between)
+    with pytest.raises(mod.Refused, match="the name tiny_2 is taken"):
+        mod.copy_pair("tiny_2", one)
+    assert [sha256_file(settings.fixtures / str(r["file"])) for r in rows] == [r["sha256"] for r in rows]
+    assert [r["sha256"] for r in rows] == [sha256_file(f) for f in two]
+    assert listing(settings) == sorted([*before, "tiny_2_F.jpg", "tiny_2_S.jpg"])  # no part of either run is left
+    plain = tmp_path / "plain"
+    plain.write_text("x")
+    assert os.stat(settings.fixtures / "tiny_2_S.jpg").st_mode == os.stat(plain).st_mode
+
+
+def test_an_import_stopped_before_its_record_takes_the_photos_back(
+    settings: Settings, fixture_pair: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review F7: a SIGTERM (SystemExit in the script) after the last link and before import.json. Mutation:
+    import.json written after the clean-up's reach turns this red."""
+    mod = script(settings.root)
+    before = listing(settings)
+    monkeypatch.setattr(mod.json, "dumps", lambda *_a, **_k: (_ for _ in ()).throw(SystemExit(143)))
+    args = ["--before", "fixtures/tiny_1_S.jpg", "--after", "fixtures/tiny_1_F.jpg", "--name", "tiny_2"]
+    monkeypatch.setattr(sys, "argv", ["fixture_import.py", *args, "--out", str(tmp_path / "out")])
+    monkeypatch.chdir(settings.root)
+    monkeypatch.setattr(mod.signal, "signal", lambda *_a: None)
+    with pytest.raises(SystemExit):
+        mod.main()
+    assert listing(settings) == before and not (tmp_path / "out" / "import.json").exists()
+
+
+@pytest.mark.parametrize("how", ["cancelled", "lost"])
+def test_a_cut_import_whose_photos_are_in_place_says_so(
+    settings: Settings, runner: Runner, fixture_pair: str, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """Review F7: the photos were linked, and the record's folder went with the cancel or the stop. Mutation: the
+    sentence dropped from either path, or said when fixtures/ holds other photos of that name, turns this red."""
+    d, j = photos_job(settings, fixture_pair)
+    slow = settings.root / IMPORT_SCRIPT
+    slow.write_text(
+        slow.read_text().replace("def main() -> int:", "def main() -> int:\n    import time; time.sleep(30)")
+    )
+    if how == "lost":
+        monkeypatch.setattr(Runner, "_wait", lambda *_a: None)  # its server is gone, so nobody waits for it
+    rec = runner.start_stage(d, j, stage_def("align", "import_fixture"), {"name": "tiny_2"})
+    for i, name in zip(j["inputs"], ("tiny_2_S.jpg", "tiny_2_F.JPG"), strict=True):
+        (settings.fixtures / name).write_bytes(Path(i["path"]).read_bytes())
+    said = "both photos are in fixtures/ as tiny_2"
+    if how == "cancelled":
+        assert said in runner.cancel(d, rec["id"])["reason"]
+    else:
+        os.killpg(rec["pid"], 9)
+        runner.procs[d.name, rec["id"]].wait()
+        fresh = Runner(settings, FLAGS)
+        got = fresh.finalize(d, rec["id"], None)
+        assert got is not None and got["state"] == "lost" and said in got["reason"]
+    (settings.fixtures / "tiny_2_S.jpg").write_bytes(b"another photo")
+    rec = dict(read_json(d / "stages" / rec["id"] / "stage.json"))
+    assert process.copied_anyway(settings, rec) == ""
+
+
+def test_a_job_copies_its_pair_once(settings: Settings, runner: Runner, fixture_pair: str) -> None:
+    """Review F8: a second copy under another name replaced the first one's import.json. Mutation: the check dropped
+    turns this red."""
+    d, j = photos_job(settings, fixture_pair)
+    assert go(runner, d, j, "import_fixture", {"name": "tiny_2"})["state"] == "done"
+    kept = (d / "fixture_import" / "import.json").read_bytes()
+    n = len(records(d))
+    with pytest.raises(StudioError, match="this pair is in fixtures/ already, as tiny_2") as e:
+        runner.start_stage(d, j, stage_def("align", "import_fixture"), {"name": "tiny_3"})
+    assert e.value.code == 409 and len(records(d)) == n and len(listing(settings)) == 4
+    assert (d / "fixture_import" / "import.json").read_bytes() == kept
+
+
+@pytest.mark.parametrize("name", ["Tiny_2", "tiny", "../tiny_2", "--help", "tiny_2\n"])
+def test_a_bad_fixture_name_is_refused_before_the_script_starts(
+    settings: Settings, fixture_pair: str, name: str
+) -> None:
+    """Review N1 and N2. Mutation: the package's pattern another than the script's, or `$` in place of `\\Z`, turns
+    this red (the knob is trimmed, so the last name reaches the pattern without its newline and is a good one)."""
+    d, j = photos_job(settings, fixture_pair)
+    assert align.FIXTURE_NAME_RE.pattern == script(settings.root).NAME_RE.pattern
+    assert align.FIXTURE_NAME_RE.match("tiny_2\n") is None
+    if name.strip() == "tiny_2":
+        assert "tiny_2" in argv_of(settings, d, j, "import_fixture", {"name": name})
+        return
+    with pytest.raises(StudioError, match="lowercase letters and digits, one underscore, a number") as e:
+        argv_of(settings, d, j, "import_fixture", {"name": name})
+    assert e.value.code == 400
+
+
+def test_a_fit_says_how_much_of_the_photo_its_points_span(
+    settings: Settings, runner: Runner, fixture_pair: str
+) -> None:
+    """The critique's finding 3: the share of BEFORE inside the convex hull of the points, and `narrow` under the
+    floor. The fake's points lie on a grid over the left half, so the hull is under half of the photo. Mutation: the
+    points' bounding box taken for the hull, the area divided by the working copy's, or the floor turned round turns
+    this red."""
+    d, j = align_job(settings, fixture_pair)
+    go(runner, d, j)
+    s = av.align_view(settings, d, j)["inliers"]["reshot"]
+    xs, ys = 0.95 * W / 2, 24 / 40 * H  # 481 points: 24 full rows of 20 and one point in the next
+    assert s["spread"] == pytest.approx(xs * ys / (W * H), abs=0.02) and s["narrow"] is False
+    triangle = [[0, 0], [10, 0], [0, 10], [2, 2], [5, 5]]  # one inside, one on an edge
+    assert av.spread(triangle, [20, 20]) == pytest.approx(50 / 400)
+    assert av.spread([[0, 0], [5, 5], [10, 10]], [20, 20]) == 0.0 and av.spread([], [20, 20]) is None
+    g = d / "align" / "reshot" / "geometry.json"
+    write_json(g, {**read_json(g), "points_a": [[x / 5, y / 5] for x, y in triangle]})
+    s = av.align_view(settings, d, j)["inliers"]["reshot"]
+    assert s["spread"] < av.SPREAD_FLOOR and s["narrow"] is True
+
+
+def test_the_map_chip_reads_the_count_it_has(settings: Settings, runner: Runner, fixture_pair: str) -> None:
+    """The critique's defect 23: "no inlier on the subject" stood over an outline that held one point. Mutation: the
+    chip's text fixed again turns this red."""
+    d, j = align_job(settings, fixture_pair)
+    go(runner, d, j)
+    draw(d, j, RIGHT)
+    assert av.align_view(settings, d, j)["inliers"]["reshot"]["chip"] == "no inlier on the subject"
+    draw(d, j, [[0, 0], [1.5, 0], [1.5, 1], [0, 1]])  # the first of the grid's points
+    s = av.align_view(settings, d, j)["inliers"]["reshot"]
+    assert (s["inside"], s["chip"]) == (1, "1 of 481 points on the subject")
+
+
+def test_a_photo_can_be_drawn_on_before_the_first_alignment(settings: Settings, fixture_pair: str) -> None:
+    """Backlog T147: the view names a reduced picture of each photo and the size of the whole one. Mutation: the size
+    read off the reduced picture, or a HEIC promised one, turns this red."""
+    import cv2
+    import numpy as np
+
+    big = settings.root / "photos"
+    big.mkdir()
+    cv2.imwrite(str(big / "wide.jpg"), np.full((1500, 3000, 3), 90, np.uint8))
+    (big / "phone.HEIC").write_bytes(b"a format cv2 does not read")
+    j = create_pair_job(settings, a="photos/wide.jpg", b="photos/phone.HEIC", flow="align")
+    d = settings.root / j["root"]
+    v = av.align_view(settings, d, j)["photos"]
+    assert v["B"] is None
+    assert (v["A"]["w"], v["A"]["h"], v["A"]["size"]) == (1400, 700, [3000, 1500])
+    assert v["A"]["path"].startswith(f"/api/jobs/{j['id']}/photo/0.jpg?m=")
+    pts = [[2000, 100], [2900, 100], [2900, 1400]]
+    annotations.save(d, j, {"annotations": [outline(pts, image={"w": 3000, "h": 1500})]})
+    assert "2000,100;2900,100;2900,1400" in argv_of(settings, d, j, "align", {"mode": "surface"})
+
+
+def test_a_drawing_is_refused_in_words_and_its_time_is_a_time(settings: Settings, fixture_pair: str) -> None:
+    """The critique's finding 19 ("annotation 0") and review N4. Mutation: the list's index back in the sentence, or
+    any text kept as `at`, turns this red."""
+    d, j = align_job(settings, fixture_pair)
+    with pytest.raises(StudioError, match=r"^the outline: the point \[900, 1\] is outside the photo"):
+        draw(d, j, [[900, 1], [2, 2], [3, 9]])
+    keep = {"still": "B", "kind": "box", "role": "keep", "image": {"w": W, "h": H}}
+    boxes = [{**keep, "pts": [[1, 1], [9, 9]]}, {**keep, "pts": [[1, 1], [99, 9]]}]
+    with pytest.raises(StudioError, match=r"^box 2 to keep: the point \[99, 9\] is outside"):
+        annotations.save(d, j, {"annotations": [outline(LEFT), *boxes]})
+    a, b = annotations.save(
+        d, j, {"annotations": [outline(LEFT, at="x" * 5000), {**boxes[0], "at": "2026-12-26T10:00:00"}]}
+    )
+    assert len(a["at"]) < 40 and b["at"] == "2026-12-26T10:00:00"
+
+
+def test_the_mask_is_encoded_outside_the_lock(settings: Settings, runner: Runner, fixture_pair: str) -> None:
+    """Review N5: every record write of every job waited for one mask's first request. Mutation: the encode back under
+    the lock turns this red; so does a mask of a folder that a rerun replaced meanwhile."""
+    import threading
+
+    import cv2
+
+    d, j = align_job(settings, fixture_pair)
+    go(runner, d, j)
+    folder = d / "align" / "reshot"
+    lock = threading.Lock()
+
+    real = cv2.imencode
+    seen: list[bool] = []
+    try:
+        cv2.imencode = lambda *a: (seen.append(lock.locked()), real(*a))[1]
+        assert mask_overlay(folder, "change_mask.png", lock).is_file() and seen == [False]
+        (folder / "overlays" / "change_mask.png").unlink()
+
+        def rerun(*a: Any) -> Any:
+            (folder / "change_mask.png").write_bytes(b"another run's mask")
+            return real(*a)
+
+        cv2.imencode = rerun
+        with pytest.raises(StudioError, match="ran again") as e:
+            mask_overlay(folder, "change_mask.png", lock)
+        assert e.value.code == 409 and not (folder / "overlays" / "change_mask.png").exists()
+    finally:
+        cv2.imencode = real

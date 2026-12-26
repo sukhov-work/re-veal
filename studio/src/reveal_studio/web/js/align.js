@@ -10,10 +10,11 @@
 'use strict';
 S.al={};
 const AL_MODES=['reshot','loose','surface'];
+// one name for each match, in the settings, the bar, the switch and a clip's row (the critique of 2026-12-26, finding 12)
 const AL_WORDS={
- reshot:{t:'Same scene, re-shot',s:'strict',fit:'strict fit',d:'The same place photographed again. The fit is held to a strict bar.'},
- loose:{t:'Just similar',s:'loose',fit:'loose fit',d:'Alike, not the same: another person in the same spot, or two look-alikes. Wider limits.'},
- surface:{t:'A repainted surface',s:'surface',fit:'surface fit',d:'Painted over, so little looks the same. It fits on the joints, cracks and seams inside your outline.'}};
+ reshot:{t:'Strict match',s:'strict',fit:'strict match',d:'The same place, photographed again. It is held to a strict bar.'},
+ loose:{t:'Loose match',s:'loose',fit:'loose match',d:'Photos that only resemble each other: another person in the same spot, or two look-alikes. Wider limits.'},
+ surface:{t:'Surface fit',s:'surface',fit:'surface fit',d:'A repainted surface, where little looks the same. It fits on the joints, cracks and seams inside your outline.'}};
 const AL_METHODS={sift:'on fine detail',orb:'on corners',learned:'by the neural matcher','phase+ecc':'by brightness patterns','sift+sim':'on fine detail, rigid','orb+sim':'on corners, rigid','learned+sim':'by the neural matcher, rigid',surface:'on the relief'};
 const AL_STYLES={wipe:'Sliding reveal',fade:'Cross-fade'};
 const AL_ASPECTS={'4:5':'4:5, a post','9:16':'9:16, a story','16:9':'16:9, wide','1:1':'1:1, square',original:'as the photo'};
@@ -37,11 +38,15 @@ function alInput(v,role){return v.job.inputs.find(i=>i.role===role)||{};}
 function alFileUrl(v,path){return '/api/jobs/'+encodeURIComponent(v.job.id)+'/file/'+path;}
 function alOriginal(v,role){const n=alInput(v,role).name||'';return v.job.fixture&&/\.(jpe?g|png)$/i.test(n)?alFileUrl(v,'fixtures/'+encodeURIComponent(n)):null;}
 function alSize(v,key){const s=AL_MODES.map(m=>v.align.inliers[m]).find(Boolean);return s?s[key]:null;}
-// Before whole, to draw the outline on: the picture an alignment wrote, else the fixture's own file. `space` is the pixels
-// it stands for; without an alignment that is the file's own size, known once the browser has it
-function alBefore(v){const s=v.align.inliers[alMode(v)]||AL_MODES.map(m=>v.align.inliers[m]).find(Boolean);if(s&&s.picture)return {url:s.picture,space:[0,0].concat(s.size_a)};const url=alOriginal(v,'A');return url?{url,space:null}:null;}
-// After whole and unwarped, for the boxes to keep: the fixture's file, else what an export on After's frame wrote
-function alAfter(v){const size=alSize(v,'size_b'),space=size?[0,0].concat(size):null;const url=alOriginal(v,'B');if(url)return {url,space};
+// Before whole, to draw the outline on: the picture an alignment wrote, else the fixture's own file, else the reduced picture
+// the server made of a photo given by path (`photos`; none for a HEIC or a RAW one). `space` is the pixels it stands for;
+// for a fixture's file without an alignment that is the file's own size, known once the browser has it
+function alPhoto(v,role){const p=(v.align.photos||{})[role];return p?{url:p.path,space:[0,0].concat(p.size)}:null;}
+const AL_NO_PIC='the browser shows no HEIC or RAW photo: the first alignment makes a picture of it';
+function alBefore(v){const s=v.align.inliers[alMode(v)]||AL_MODES.map(m=>v.align.inliers[m]).find(Boolean);if(s&&s.picture)return {url:s.picture,space:[0,0].concat(s.size_a)};const url=alOriginal(v,'A');return url?{url,space:null}:alPhoto(v,'A');}
+// After whole and unwarped, for the boxes to keep: the fixture's file, else the server's picture, else what an export on
+// After's frame wrote
+function alAfter(v){const size=alSize(v,'size_b'),space=size?[0,0].concat(size):null;const url=alOriginal(v,'B');if(url)return {url,space};const own=alPhoto(v,'B');if(own)return own;
  const c=v.align.completed[0];if(c)return {url:c.views[0].sources[0].path,space:c.views[0].rect};
  for(const e of v.align.exports){const f=e.frame==='after'&&e.files.find(x=>x.name==='after.png');if(f)return {url:f.url,space};}return null;}
 function alDone(v){const cs=v.align.completed;return cs.find(c=>c.name===alSt(v).done)||cs.slice().sort((a,b)=>a.mtime<b.mtime?1:-1)[0]||null;}
@@ -108,8 +113,11 @@ function alOver(st,A,B){const v=S.view,stack=$('#cmpStack'),base=$('#frameImg');
   if(A.still==='B')alKeeps(v).forEach(k=>{const d=linePath(boxPts(k.pts[0],k.pts[1]),true);svg+='<path class="case" d="'+d+'"/><path class="line keep" d="'+d+'"/>';});
   if(svg)svg='<svg class="alov alsvg" preserveAspectRatio="none" viewBox="'+space.join(' ')+'" aria-hidden="true">'+svg+'</svg>';}
  const html=pics.join('')+svg;if(stack.alOver!==html){stack.alOver=html;stack.querySelectorAll('.alov').forEach(x=>x.remove());$('#cmpDiff').insertAdjacentHTML('afterend',html);}
+ // what Before lacks is marked on Before's side alone: After is real everywhere (the critique's finding 28)
+ const cut=alBeforeSide(st,A,B);stack.querySelectorAll('[data-ov="filled"],[data-ov="real"]').forEach(x=>{x.style.display=cut==null?'none':'';x.style.clipPath=cut||'';});
  if(drawing()&&space&&!DRAW.on.space)DRAW.on.space=space;
  drawOver();}
+function alBeforeSide(st,A,B){const a=A.id==='before',b=!!B&&B.id==='before',w=st.wipe;if(st.cmp==='wipe')return a?(b?'none':'inset(0 '+(100-w)+'% 0 0)'):b?'inset(0 0 0 '+w+'%)':null;if(st.cmp==='ab')return (st.ab==='B'?b:a)?'none':null;return a||(b&&st.cmp!=='single')?'none':null;}
 // While you move a slider the photo moves with it, by the difference to the run on screen; lean and light need the run
 function alPreview(v,m,A,B,h){const on=h==='review'&&alHeld(v,m)&&alTuneChanges(v,m)>0,sum=v.align.inliers[m],saved=alTuneSaved(v,m);const d=k=>(alTuneNow(v,m,k)??alTuneRest(v,m,k))-(saved[k]??alTuneRest(v,m,k));
  const move=on?'translate('+(d('dx')*sum.size_a[0]/sum.crop[2]*100).toFixed(3)+'%,'+(d('dy')*sum.size_a[1]/sum.crop[3]*100).toFixed(3)+'%) rotate('+d('rot').toFixed(3)+'deg) scale('+((alTuneNow(v,m,'scale')??1)/(saved.scale??1)).toFixed(4)+')':'';
@@ -122,12 +130,12 @@ async function alSave(change){const url=jobUrl()+'/annotations',rows=change(awai
 function alNewSubject(pts,space){return rows=>rows.filter(a=>a.role!=='subject').concat([{still:'A',kind:'polygon',role:'subject',pts,image:alImage(space)}]);}
 async function alReload(){S.sig=null;await openJob(S.jid,true);}
 function alImage(space){return {w:Math.round(space[2]),h:Math.round(space[3])};}
-function alDrawSubject(){const v=S.view,b=alBefore(v);if(!b){setMsg('The before photo has no picture to draw on yet: a photo given by path shows here after a first alignment, even a poor one.','bad');return;}
+function alDrawSubject(){const v=S.view,b=alBefore(v);if(!b){setMsg('The before photo has no picture to draw on yet: '+AL_NO_PIC+', even a poor one.','bad');return;}
  if(S.stage!=='align')selectStage('align');if(!$('#cmpStack')){alSt(v).mode='surface';alDraw();}
  const st=vstate();st.a='points';st.cmp='single';renderViewer();
  alWhenSized(space=>{const old=alSubject(v);drawStart({key:'subject',kind:'polygon',space,pts:[],say:old?'Draw the outline again.':'Draw round the subject.',save:'save the outline',back:'[data-al="draw"]',changed:alCornerField,
   done:pts=>alSave(alNewSubject(pts,space)),after:alReload});renderViewer();});}
-function alDrawKeep(){const v=S.view,w=alAfter(v);if(!w){setMsg('The after photo has no picture to draw on yet: save a clip on After\'s frame first, and it opens here.','bad');return;}
+function alDrawKeep(){const v=S.view,w=alAfter(v);if(!w){setMsg('The after photo has no picture to draw on yet: '+AL_NO_PIC+' once you save a clip on After\'s frame.','bad');return;}
  if(!['review','finish'].includes(S.stage))selectStage('review');const st=vstate(),was={a:st.a,cmp:st.cmp},back=()=>{Object.assign(st,was);};if(S.stage==='finish')alSt(v).view='full';st.a=S.stage==='finish'&&alDone(v)?'after':'whole';st.cmp='single';renderViewer();
  alWhenSized(space=>{drawStart({key:'keep',kind:'box',space,say:'Draw a box over what no crop may cut.',save:'keep this box',back:'[data-al="keep"]',done:pts=>alSave(rows=>rows.concat([{still:'B',kind:'box',role:'keep',pts,image:alImage(space)}])),cancel:back,after:()=>{back();return alReload();}});});}
 // the picture's own pixels: known from an alignment, else once the photo is loaded
@@ -137,25 +145,30 @@ function alPtsText(pts){return pts.map(p=>p.map(n=>+(+n).toFixed(2)).join(',')).
 function alPtsOf(text){const pts=text.split(';').map(s=>s.trim()).filter(Boolean).map(s=>s.split(',').map(Number));return pts.length&&pts.every(p=>p.length===2&&p.every(Number.isFinite))?pts:null;}
 function alCornerField(pts){const f=$('#alCorners');if(f&&document.activeElement!==f)f.value=alPtsText(pts);}
 // the corners typed as numbers: they take the place of what is drawn, or make the outline by themselves
-async function alCorners(){const v=S.view,pts=alPtsOf($('#alCorners').value);if(!pts||pts.length<3){setMsg('An outline needs three corners or more, as x,y; x,y; x,y in px of the full photo.','bad');return;}
+async function alCorners(){const v=S.view,f=$('#alCorners'),pts=alPtsOf(f.value);clearErr(f);if(!pts||pts.length<3){alBad(f,'An outline needs three corners or more, as x,y; x,y; x,y in px of the full photo.');return;}
  if(drawing('subject')){drawSet(pts);return;}const b=alBefore(v),A=srcOf(vstate().a),sp=(b&&b.space)||(A&&A.space)||($('#frameImg')&&[0,0,$('#frameImg').naturalWidth,$('#frameImg').naturalHeight]);if(!sp)return;
- await alSave(alNewSubject(pts,sp));await alReload();}
+ try{await alSave(alNewSubject(pts,sp));}catch(e){alBad($('#alCorners')||f,e.message);return;}await alReload();}
+// a field that holds something wrong says so itself, under it, and keeps the focus
+function alBad(f,text){clearErr(f);fieldErr(f,text);f.focus();}
 // where the subject's left and right edges stand on the slider, in per cent of the picture; an edge outside it is left out
 function alEdges(v){const m=alMode(v),sum=v.align.inliers[m],sub=alSubject(v);if(!sum||!sub)return [];const xs=sub.pts.map(p=>p[0]),at=x=>(x-sum.crop[0])/sum.crop[2]*100;
  return [['left',at(Math.min(...xs))],['right',at(Math.max(...xs))]].filter(([,p])=>p>1&&p<99).map(([w,p])=>({w,p:Math.round(p*10)/10}));}
-function alEdgeWords(v){const e=alEdges(v),at=e.map(x=>Math.round(x.p)+' %');return e.length>1?'Its edges stand at '+at.join(' and ')+' of the slider. Do they jump?':e.length?'Its '+e[0].w+' edge stands at '+at[0]+' of the slider. Does it jump?':'Drag the line across it. Do its own lines jump?';}
-function alToEdge(p){const go=()=>{const st=vstate();st.cmp='wipe';st.a='after';st.b='before';st.wipe=p;};if(S.stage!=='review'){S.vw.review=Object.assign(alSeed('review'),{wipe:p});selectStage('review');}else{go();renderViewer();}}
+function alEdgeWords(v){const e=alEdges(v),at=e.map(x=>Math.round(x.p)+' %');return e.length>1?'Its edges stand at '+at.join(' and ')+'. Do they jump at the line?':e.length?'Its '+e[0].w+' edge stands at '+at[0]+'. Does it jump at the line?':'Drag the line across it. Do its own lines jump?';}
+function alToEdge(p){alSt().moved='';const go=()=>{const st=vstate();st.cmp='wipe';st.a='after';st.b='before';st.wipe=p;};if(S.stage!=='review'){S.vw.review=Object.assign(alSeed('review'),{wipe:p});selectStage('review');}else{go();renderViewer();}}
 
 // ------------------------------------------------------------------ the panels
 function alRow(label,val,unit,key){return '<tr><td>'+esc(label)+(key?hintBtn(key):'')+'</td><td class="num">'+val+(unit?'<span class="unit">'+esc(unit)+'</span>':'')+'</td></tr>';}
 // a fact of a fit: the word, the number, then its unit or what it rests on
 function alFact(label,val,note,key,nkey){return '<tr><td>'+esc(label)+hintBtn(key)+'</td><td class="num">'+val+'</td><td class="muted">'+esc(note||'')+(nkey?hintBtn(nkey):'')+'</td></tr>';}
+// a share as a whole per cent, with one digit where it is small
+function alPct(x){return alNum(100*x,x<0.1?1:0);}
 // the numbers of a fit in the words of Reveal's own page; a surface fit is judged by the windows kept out of it
-function alFacts(run,sum){const x=run.metrics,g=x.surface,h=(sum||{}).held_out,lit=run.params&&run.params.exposure>0,hand=run.tune&&run.tune.exposure!=null;
+function alFacts(run,sum){const x=run.metrics,g=x.surface,h=(sum||{}).held_out,bar=(S.view.align.bars||{})[run.mode]||{},lit=run.params&&run.params.exposure>0,hand=run.tune&&run.tune.exposure!=null;
  return '<table class="al-facts">'+alFact('match score',alNum(x.confidence),'of 100','align.confidence')
-  +(g?alFact('joints matched',alNum((g.groove_inliers||[])[0]),'on the relief','align.groove')+(h?alFact('test windows',alNum(h.within_3px),'of '+alNum(h.n)+' agree, '+alNum(100*g.held_share,1)+' %','align.held_out')+alFact('their error',alNum(h.rmse_px,2),'px','align.held_out'):'')
-   :alFact('anchor points',alNum(x.inliers),AL_METHODS[x.method]||x.method,'align.inliers','align.method'))
-  +alFact('drift',alNum(x.rmse_px,2),'px','align.rmse_px')+alFact('changed area',alNum(x.changed_pct,1),'% of the picture','align.changed_pct')
+  +(g?alFact('joints matched',alNum((g.groove_inliers||[])[0]),'on the relief','align.groove')+(h?alFact('test windows',alNum(h.within_3px),'of '+alNum(h.n)+' agree, '+alNum(100*g.held_share,1)+' %'+(bar.held_share?', bar '+alNum(100*bar.held_share)+' %':''),'align.held_out')+alFact('their error',alNum(h.rmse_px,2),'px','align.held_out'):'')
+   :alFact('anchor points',alNum(x.inliers),(bar.inliers?'bar '+bar.inliers+', ':'')+(AL_METHODS[x.method]||x.method),'align.inliers','align.method'))
+  +(sum&&sum.spread!=null?alFact('spread over',alPct(sum.spread),'% of the picture','align.spread'):'')
+  +alFact('drift',alNum(x.rmse_px,2),'px'+(bar.rmse_px&&!g?', bar '+bar.rmse_px:''),'align.rmse_px')+alFact('changed area',alNum(x.changed_pct,1),'% of the picture','align.changed_pct')
   +(lit?alFact('light',alNum(run.params.exposure),hand?'% matched, by hand':'% matched','align.auto_exposure'):alFact('light','—','left as it was shot','align.auto_exposure'))+'</table>';}
 // what the numbers mean for this pair, in a sentence
 function alSays(run){const x=run.metrics,m=run.mode;if(x.passed===false)return m==='loose'?'Photos that only resemble each other rarely score high. Trust your eyes and the sliders.':m==='surface'?'Too few of the test windows agree. Draw the outline closer to the painted part, or compare the edges.':'Below the strict bar. It may still look right: compare the edges, and nudge it by hand if it does not.';
@@ -163,13 +176,13 @@ function alSays(run){const x=run.metrics,m=run.mode;if(x.passed===false)return m
 function alNotes(v,run){const sub=run.mode==='surface'&&run.outline_moved;return (sub?'<p class="al-note">'+chip('the outline has changed','info','align.outline_moved')+'</p>':'')+(run.unchanged?'<p class="al-note">'+chip('unchanged','ok','align.unchanged')+' <span class="muted small">the same two photos as the run before</span></p>':'')+(run.last_attempt?'<p class="al-note">'+chip('the last run left nothing','bad','align.last_attempt')+' <span class="muted small">'+esc(plainReason(String(run.last_attempt).replace(/^last attempt[^:]*: /,'')))+'</span></p>':'');}
 // the subject: how many points sit in it, its edges on the slider, and the drawing
 function alSubjectPart(v){const m=alMode(v),sum=v.align.inliers[m],sub=alSubject(v),stale=v.align.annotations.filter(a=>a.stale);const can=!!alBefore(v),on=drawing('subject');let h='<section class="al-part"><h3>Subject</h3>';
- if(sub&&sum&&sum.inside!=null)h+='<p class="al-count"><span class="data">'+alNum(sum.inside)+' of '+alNum(sum.points)+'</span> points inside the subject '+hintBtn('align.share')+(sum.chip?' '+chip(sum.chip,'bad','align.no_inlier_on_subject'):'')+'</p>';
+ if(sub&&sum&&sum.inside!=null)h+='<p class="al-count">'+(sum.chip&&sum.inside?chip(sum.chip,'bad','align.no_inlier_on_subject')+' '+hintBtn('align.share'):'<span class="data">'+alNum(sum.inside)+' of '+alNum(sum.points)+'</span> points inside the subject '+hintBtn('align.share')+(sum.chip?' '+chip(sum.chip,'bad','align.no_inlier_on_subject'):''))+'</p>';
  else h+='<p class="muted small">'+(sub?'The outline is drawn. '+(m==='surface'?'The surface fit reads only what is inside it.':'The points inside it are counted once the photos are lined up.'):'Draw round your subject to see how many points of the fit sit on it. The surface fit needs the outline.')+'</p>';
- h+='<div class="al-acts"><button class="btn" data-al="draw" data-hint="control.align_draw_subject"'+(can&&!on?'':' disabled')+(can?'':' title="a photo given by path shows here after a first alignment"')+'>'+(sub?'draw it again':'draw the outline')+'</button>'+(sub?'<button class="btn ghost" data-al="drop" data-id="'+esc(sub.id)+'" data-hint="control.align_shape_remove">remove</button>':'')+'</div>';
- if(sub||on)h+='<details class="more" data-fold="corners"'+(S.fold.corners?' open':'')+'><summary data-hint="control.align_corners">its corners, in px of the photo</summary><textarea id="alCorners" class="al-corners" data-hint="control.align_corners" aria-label="the outline\'s corners, x,y; x,y in px of the full photo" spellcheck="false">'+esc(alPtsText(on?DRAW.on.pts:sub.pts))+'</textarea><button class="btn" data-al="corners" data-hint="control.align_corners">use these corners</button></details>';
+ if(!can)h+='<p class="muted small">'+esc(AL_NO_PIC.charAt(0).toUpperCase()+AL_NO_PIC.slice(1))+'.</p>';h+='<div class="al-acts"><button class="btn" data-al="draw" data-hint="control.align_draw_subject"'+(can&&!on?'':' disabled')+(can?'':' title="'+esc(AL_NO_PIC)+'"')+'>'+(sub?'draw it again':'draw the outline')+'</button>'+(sub?'<button class="btn ghost" data-al="drop" data-id="'+esc(sub.id)+'" data-hint="control.align_shape_remove">remove</button>':'')+'</div>';
+ if(sub||on)h+='<details class="more" data-fold="corners"'+(S.fold.corners?' open':'')+'><summary data-hint="control.align_corners">its corners, in px of the photo</summary><textarea id="alCorners" class="al-corners" data-hint="control.align_corners" aria-label="the outline\'s corners, x,y; x,y in px of the full photo; Enter uses them" spellcheck="false">'+esc(alPtsText(on?DRAW.on.pts:sub.pts))+'</textarea><button class="btn" data-al="corners" data-hint="control.align_corners">use these corners</button></details>';
  return h+stale.map(a=>'<p>'+chip('drawn on another photo','bad','align.stale_shape')+' <button class="btn ghost" data-al="drop" data-id="'+esc(a.id)+'" data-hint="control.align_shape_remove">remove</button></p>').join('')+'</section>';}
 function alKeepPart(v){const ks=alKeeps(v),can=!!alAfter(v);return '<section class="al-part"><h3>Boxes to keep '+hintBtn('align.keep')+'</h3>'+(ks.length?'<ul class="al-list">'+ks.map((k,i)=>{const [a,b]=k.pts;return '<li><span class="data">'+Math.abs(Math.round(b[0]-a[0]))+'×'+Math.abs(Math.round(b[1]-a[1]))+'</span><span class="unit">px</span> <span class="muted small">at '+Math.round(Math.min(a[0],b[0]))+', '+Math.round(Math.min(a[1],b[1]))+'</span><button class="btn ghost" data-al="drop" data-id="'+esc(k.id)+'" data-hint="control.align_shape_remove" aria-label="remove box '+(i+1)+'">remove</button></li>';}).join('')+'</ul>':'<p class="muted small">Mark what no crop may cut, a signature or a caption. The completed export says which view cuts it.</p>')
- +'<div class="al-acts"><button class="btn" data-al="keep" data-hint="control.align_draw_keep"'+(can&&!drawing()?'':' disabled')+(can?'':' title="save a clip on After\'s frame first: the after photo then opens here"')+'>'+(ks.length?'mark another box':'mark a box')+'</button></div></section>';}
+ +'<div class="al-acts"><button class="btn" data-al="keep" data-hint="control.align_draw_keep"'+(can&&!drawing()?'':' disabled')+(can?'':' title="'+esc(AL_NO_PIC)+' once you save a clip on After\'s frame"')+'>'+(ks.length?'mark another box':'mark a box')+'</button></div></section>';}
 function alCheck(id,on,label,key,opt){return '<div class="al-over"><label><input type="checkbox" data-ov="'+id+'"'+(on?' checked':'')+' data-hint="'+key+'"> '+esc(label)+'</label>'+(opt?'<input type="range" data-op="'+opt[0]+'" min="0" max="100" value="'+opt[1]+'" data-hint="'+key+'" aria-label="how strongly it shows: '+esc(label)+'"'+(on?'':' disabled')+'>':'')+'</div>';}
 function alResults(v){const held=AL_MODES.filter(m=>alHeld(v,m));return held.length>1?'<div class="seg al-seg" role="group" aria-label="which fit to look at">'+held.map(m=>'<button data-al="mode" data-mode-of="'+m+'" data-hint="control.align_result" aria-pressed="'+(alMode(v)===m)+'">'+esc(AL_WORDS[m].s)+' <span class="data">'+alNum(v.align.modes[m].metrics.confidence)+'</span></button>').join('')+'</div>':'';}
 // the side column of the stages that show a still: the stage's head, its numbers, then what lies over the picture
@@ -186,8 +199,8 @@ function alSideReview(v,s,p){const m=alMode(v),run=v.align.modes[m],sum=v.align.
 function alHead(s){return stageHead(Object.assign({},s,{reason:null,knobs:alSettings(s)?s.knobs:[]}),true);}
 // ---- the two photos before there is a fit
 // a format the browser cannot show (HEIC, RAW) opens from the pictures an alignment wrote
-function alFigure(v,role,word){const i=alInput(v,role),k=v.job.inputs.indexOf(i),run=AL_MODES.map(m=>v.align.modes[m]).find(x=>x&&x.stills),b=role==='A'&&alBefore(v),made=run&&role==='B'?run.stills.preview_after:null;
- const url=(b&&b.url)||alOriginal(v,role)||made||(/\.(jpe?g|png)$/i.test(i.name||'')?'/api/jobs/'+encodeURIComponent(v.job.id)+'/thumb/raw/'+k:null);
+function alFigure(v,role,word){const i=alInput(v,role),run=AL_MODES.map(m=>v.align.modes[m]).find(x=>x&&x.stills),b=role==='A'&&alBefore(v),made=run&&role==='B'?run.stills.preview_after:null;
+ const url=(b&&b.url)||alOriginal(v,role)||(alPhoto(v,role)||{}).url||made||null;
  return '<figure>'+(url?'<img src="'+esc(url)+'" alt="'+word+'">':'<div class="al-nopic muted">This format shows once the photos are lined up.</div>')+'<figcaption><b>'+word+'</b> <span class="muted">'+(role==='A'?'the earlier photo':url===made&&made?'the later photo, lined up':'the later photo')+' · '+esc(i.name)+'</span></figcaption></figure>';}
 function alPhotos(v){return '<div class="al-photos">'+alFigure(v,'A','Before')+alFigure(v,'B','After')+'</div>';}
 function alAlign(){const v=S.view,m=alMode(v),run=v.align.modes[m];if(alHeld(v,m)||(m==='surface'&&alBefore(v)))return '<div id="viewerWrap"></div>';
@@ -196,7 +209,7 @@ function alReview(){const v=S.view;return alHeld(v,alMode(v))?'<div id="viewerWr
 function alImport(){const v=S.view;return '<table class="al-inputs"><tr><th></th><th>file</th><th class="num">size</th><th>sha256</th></tr>'+[['A','Before'],['B','After']].map(([r,w])=>{const i=alInput(v,r);return '<tr><td>'+w+'</td><td>'+esc(i.name)+'</td><td class="num">'+(i.bytes?alMB(i.bytes):'—')+'</td><td class="data muted">'+esc((i.sha256||'').slice(0,16))+'…</td></tr>';}).join('')+'</table><p class="muted">'+(v.job.fixture?'The fixture pair '+esc(v.job.fixture)+'.':'Two photos given by path.')+' They are read where they are and never changed.</p>'+alPhotos(v);}
 function alFixture(){const v=S.view,f=v.align.fixture,s=stageOf('import_fixture');if(v.job.fixture)return '<p>This pair is already in the catalogue, as <span class="data">'+esc(v.job.fixture)+'</span>.</p>'+alPhotos(v);
  if(f){const names=['before','after'].map(k=>f[k]&&(f[k].path||f[k].name||f[k])).filter(x=>typeof x==='string').map(x=>x.split('/').pop());return '<p>'+chip('copied','ok','align.fixture_copied')+' The two photos are in <span class="data">fixtures/</span> as <span class="data">'+esc(f.name)+'</span>'+(names.length?': '+esc(names.join(' and ')):'')+'.</p><p class="muted">'+(f.answered?'A session has written the catalogue\'s row.':f.request?'A Claude session fills the row below and writes it into the catalogue. The request is '+esc(f.request)+'.':'The request for the catalogue\'s row was not written.')+'</p>'+(f.request?'':'<div class="al-acts"><button class="btn" data-al="request" data-hint="control.align_fixture_request">write the request</button></div>')+(f.row?'<h3>The draft row</h3><div class="log al-row">'+esc(f.row)+'</div>':'');}
- const K=knobState(v,s);return stageSay('import_fixture')+'<div class="al-form"><label class="label" for="alFxName">name in the catalogue</label><input id="alFxName" data-alk="import_fixture.name" value="'+esc(K.name||'')+'" placeholder="match_6" data-hint="control.align_fixture_name" autocomplete="off" spellcheck="false"><button class="btn" data-al="fixture" data-hint="control.align_fixture_run">copy into fixtures</button></div><p class="muted">The group, then a number: match_6 for photos that share a scene, mismatch_8 for two that do not. A session writes the catalogue\'s row; this page only copies the photos and drafts it.</p>'+alPhotos(v);}
+ const K=knobState(v,s);return '<div class="al-form"><label class="label" for="alFxName">name in the catalogue</label><input id="alFxName" data-alk="import_fixture.name" value="'+esc(K.name||'')+'" placeholder="match_6" data-hint="control.align_fixture_name" autocomplete="off" spellcheck="false"><button class="btn" data-al="fixture" data-hint="control.align_fixture_run">copy into fixtures</button></div><p class="muted">The group, then a number: match_6 for photos that share a scene, mismatch_8 for two that do not. A session writes the catalogue\'s row; this page only copies the photos and drafts it.</p>'+alPhotos(v);}
 
 // ------------------------------------------------------------------ the saved clips
 function alPlain(v){return v.candidates.filter(c=>c.stage==='render');}
@@ -210,7 +223,10 @@ function alClipList(){const v=S.view,es=alPlain(v).slice().sort((a,b)=>a.mtime<b
 function alClipOver(r){const v=S.view,o=alSt(v).ov;return (r.files||[]).some(f=>f.kind==='mask')?'<section class="al-part">'+alCheck('real',o.real,'darken where Before ends','align.coverage',['realOp',o.realOp])+'</section>':'';}
 function alRender(){const v=S.view,s=stageOf('render');if(!alPlain(v).length)return (headInSide(s)?alHead(s):'')+(alHeld(v,alMode(v))?'<div class="al-photos">'+alPreviews(v)+'</div>':'<p class="empty">Line up the photos first: the clip and the saved photos are made from the fit.</p>');
  return '<div id="viewerWrap"><div class="viewer"><div class="framewrap"><div class="frame" id="frameBox"></div></div><div class="vside" id="vside">'+alHead(s)+alClipList()+'</div></div></div>';}
-function alPreviews(v){const m=alMode(v);return [['before','Before'],['after','After']].map(([k,w])=>{const s=v.align.sources.find(x=>x.key===m+'.'+k);return '<figure><img src="'+esc(s.path)+'" alt="'+w+'"><figcaption><b>'+w+'</b> <span class="muted">'+(k==='after'?'lined up':'the frame it is lined up to')+'</span></figcaption></figure>';}).join('');}
+// what the clip will be made from, on the frame the settings name: the photo that keeps its frame as it is, and the other one
+// with what happens to it (the critique of 2026-12-26, finding 11: the captions said the reverse)
+function alPreviews(v){const m=alVal(stageOf('render'),'mode'),on=alVal(stageOf('render'),'frame'),of=k=>(v.align.sources.find(x=>x.key===m+'.'+k)||{}).path,whole={before:(alBefore(v)||{}).url,after:(alAfter(v)||{}).url};
+ return [['before','Before'],['after','After']].map(([k,w])=>{const keeps=k===on,url=on==='after'?whole[k]||of(k):of(k),other=on==='after'?'After':'Before';return '<figure><img src="'+esc(url)+'" alt="'+w+'"><figcaption><b>'+w+'</b> <span class="muted">'+(keeps?'keeps its frame':on==='after'?'warped onto '+other+' when you save':'lined up and cropped to '+other)+'</span></figcaption></figure>';}).join('');}
 // the decoded clip's change from frame to frame on the shared axis: the holds lie on the ground, the reveal is the hill
 function alPlots(){const r=S.render,steps=r.steps||[],n=r.frames_available||r.frames||steps.length+1,W=plotW(),H=120,x0=40,x1=W-10,y0=22,y1=H-22,maxv=Math.max(0.01,...steps),yOf=x=>y1-(x/maxv)*(y1-y0);
  let s='<svg viewBox="0 0 '+W+' '+(H+8)+'" width="'+W+'" height="'+(H+8)+'" style="width:100%;height:auto" aria-label="the change from one frame of the clip to the next"><line x1="'+x0+'" y1="'+y1+'" x2="'+x1+'" y2="'+y1+'" stroke="'+LINE+'"/><line x1="'+x0+'" y1="'+y0+'" x2="'+x0+'" y2="'+y1+'" stroke="'+LINE+'"/>';
@@ -228,18 +244,22 @@ function alSideDone(v,s,p){const c=alDone(v),st=alSt(v),head=alHead(s)+(s.reason
  return head+(cs.length>1?'<div class="cands">'+cs.map(x=>'<button class="al-pick" data-al="done" data-name-of="'+esc(x.name)+'" data-hint="control.align_done" aria-selected="'+(x===c)+'"><span class="nm"><span class="label">'+esc(x.name)+'</span>'+alDoneChips(x)+'</span><span class="dt">'+(x.field?'field '+alNum(x.field)+' px, moves '+alNum(x.field_max_px,2)+' px at most':'the fit alone, no field')+'</span></button>').join('')+'</div>'
    :'<div class="vtitle"><h3>'+esc(c.name)+'</h3>'+alDoneChips(c)+'</div><p class="muted small">'+(c.field?'A field of '+alNum(c.field)+' px on top of the fit; it moves a pixel by '+alNum(c.field_max_px,2)+' px at most '+hintBtn('align.field_max'):'The fit alone, no field '+hintBtn('align.field'))+'</p>')
   +'<div class="seg al-seg" role="group" aria-label="which part of the frame">'+c.views.map(x=>'<button data-al="view" data-view-of="'+x.key+'" data-hint="'+AL_VIEW_HINT[x.key]+'" aria-pressed="'+(x===w)+'">'+esc(x.label)+'</button>').join('')+'</div>'
-  +'<p class="small al-real"><span class="data">'+alNum(100*w.real_share,1)+'</span><span class="unit">%</span> of this view is real Before '+hintBtn('align.real_share')+' '+w.chips.map(x=>chip(x.text,x.key==='align.cuts_keep_box'?'bad':'gen',x.key)).join(' ')+'</p>'
+  +'<p class="small al-real"><span class="data">'+alNum(100*w.real_share,1)+'</span><span class="unit">%</span> of this view is real Before '+hintBtn('align.real_share')+' '+w.chips.filter(x=>x.key!=='align.cuts_keep_box').map(x=>chip(x.text,'gen',x.key)).join(' ')+(alCuts(v,w).length?' '+chip('cuts a kept box','bad','align.cuts_keep_box'):'')+'</p>'
   +p.modes+p.ctl+alCheck('filled',st.ov.filled,'show the filled-in part','control.align_filled',['filledOp',st.ov.filledOp])
   +'<div class="al-links">'+(clip?alLink(v,c,clip,'download this clip')+'<a class="btn ghost" href="'+esc(clip.url)+'" target="_blank" data-hint="control.mp4">play it</a>':'')+c.files.filter(f=>/\.jpg$/.test(f.name)||f.kind==='mask').map(f=>alLink(v,c,f,AL_FILES[f.name]||f.name,' ghost')).join('')+'</div>'+alKeepPart(v);}
+// The boxes this view cuts, among those marked now: one marked after the export was made counts too, and one you took away no
+// longer does (the critique's defect 6: the server's chip knows the boxes the script was given)
+function alCuts(v,w){const [x,y,W,H]=w.rect;return alKeeps(v).filter(k=>{const xs=k.pts.map(p=>p[0]),ys=k.pts.map(p=>p[1]);return Math.min(...xs)<x||Math.min(...ys)<y||Math.max(...xs)>x+W||Math.max(...ys)>y+H;});}
 const AL_VIEW_HINT={full:'control.align_view_full',real:'control.align_view_real','4x5':'control.align_view_4x5'};
 function alDoneChips(c){return (c.verdict?chip(c.verdict.verdict,c.verdict.verdict==='NOT READY'?'bad':'ok'):'')+c.chips.map(x=>chip(x.text,'info',x.key)).join(' ')+(c.fit_changed?chip('from an earlier fit','info','align.fit_changed'):'');}
-function alFinish(){const v=S.view;if(alDone(v)||(alHeld(v,'surface')&&alAfter(v)))return '<div id="viewerWrap"></div>';return stageSay('finish')+'<p class="empty">It is made from a surface fit: '+(alSubject(v)?'choose "A repainted surface" on the align stage and line them up.':'draw the subject\'s outline on the align stage first.')+'</p>';}
+function alFinish(){const v=S.view;if(alDone(v)||(alHeld(v,'surface')&&alAfter(v)))return '<div id="viewerWrap"></div>';return '<p class="empty">It is made from a surface fit: '+(alSubject(v)?'choose "Surface fit" on the align stage and line them up.':'draw the subject\'s outline on the align stage first.')+'</p>';}
 // ---- the joint measure: each run's offsets with what the measure reads of a shift it was given
-function alPx(x){return x==null?'<span class="muted">no joint</span>':(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(2);}
-function alMeasure(){const v=S.view,s=stageOf('measure'),head=headInSide(s)?alHead(s):'',cs=v.align.completed;if(!cs.length)return head+stageSay('measure')+'<p class="empty">It reads a completed export, and this job holds none yet.</p>';
- const all=cs.filter(c=>c.measures.length);if(!all.length)return head+stageSay('measure')+'<p class="empty">No joint is measured yet. It takes about 5 s and only reads the export.</p>';
+function alPx(x){return x==null?'<span class="muted">none</span>':(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(2);}
+function alOff(x){return alPx(x)+(x==null?'':'<span class="unit">px</span>');}
+function alMeasure(){const v=S.view,s=stageOf('measure'),head=headInSide(s)?alHead(s):'',cs=v.align.completed;if(!cs.length)return head+'<p class="empty">It reads a completed export, and this job holds none yet.</p>';
+ const all=cs.filter(c=>c.measures.length);if(!all.length)return head+'<p class="empty">No joint is measured yet. It takes about 5 s and only reads the export.</p>';
  return head+all.map(c=>{const ms=c.measures.slice().reverse(),z=ms[0];return '<section class="al-measure"><h3>'+esc(c.name)+' '+alDoneChips(c)+'</h3><table><tr><th rowspan="2">run</th><th rowspan="2" class="num">strip</th><th colspan="2" class="grp">joints found '+hintBtn('align.joints')+'</th><th colspan="2" class="grp">After against Before</th><th colspan="2" class="grp">a shift of '+z.control.shift.map(x=>alPx(x)).join(', ')+' px reads '+hintBtn('align.joint_control')+'</th></tr><tr><th class="num g0">upright</th><th class="num">level</th><th class="num g0">sideways'+hintBtn('align.joint_dx')+'</th><th class="num">up or down'+hintBtn('align.joint_dy')+'</th><th class="num g0">sideways</th><th class="num">up or down</th></tr>'
-   +ms.map(q=>'<tr><td class="data">'+esc(String(q.at).replace('T',' ').slice(0,19))+'</td><td class="num">'+alNum(q.strip_px)+'<span class="unit">px</span></td><td class="num g0">'+alNum(q.joints[0])+'</td><td class="num">'+alNum(q.joints[1])+'</td><td class="num g0">'+alPx(q.dx)+'<span class="unit">px</span></td><td class="num">'+alPx(q.dy)+'<span class="unit">px</span></td><td class="num g0">'+alPx(q.control.dx)+'<span class="unit">px</span></td><td class="num">'+alPx(q.control.dy)+'<span class="unit">px</span></td></tr>').join('')+'</table>'
+   +ms.map(q=>'<tr><td class="data">'+esc(String(q.at).replace('T',' ').slice(0,19))+'</td><td class="num">'+alNum(q.strip_px)+'<span class="unit">px</span></td><td class="num g0">'+alNum(q.joints[0])+'</td><td class="num">'+alNum(q.joints[1])+'</td><td class="num g0">'+alOff(q.dx)+'</td><td class="num">'+alOff(q.dy)+'</td><td class="num g0">'+alOff(q.control.dx)+'</td><td class="num">'+alOff(q.control.dy)+'</td></tr>').join('')+'</table>'
    +'<h3>The newest run, zone by zone '+hintBtn('align.zones')+'</h3><table><tr><th>zone</th><th class="num">upright joints</th><th class="num">sideways</th><th class="num">the shift reads</th><th class="num g0">level joints</th><th class="num">up or down</th><th class="num">the shift reads</th></tr>'+z.zones.map(q=>'<tr><td>'+esc(alZone(q.zone))+'</td><td class="num">'+alNum(q.n_v)+'</td><td class="num">'+alPx(q.dx)+'</td><td class="num muted">'+alPx(q.control_dx)+'</td><td class="num g0">'+alNum(q.n_h)+'</td><td class="num">'+alPx(q.dy)+'</td><td class="num muted">'+alPx(q.control_dy)+'</td></tr>').join('')+'</table></section>';}).join('')
   +'<p class="muted">Offsets are medians in px of the before photo; positive is right and down. The measure reads the joints the field was made from, so it grades no field.</p>';}
 function alZone(z){const m=/^r(\d)c(\d)$/.exec(z);if(!m)return z;const [r,c]=[['top','middle','bottom'][+m[1]],['left','centre','right'][+m[2]]];return r==='middle'&&c==='centre'?'centre':r+' '+c;}
@@ -247,7 +267,7 @@ function alZone(z){const m=/^r(\d)c(\d)$/.exec(z);if(!m)return z;const [r,c]=[['
 function alSkeptic(){const v=S.view,cs=v.align.completed,reqs=v.requests.filter(r=>r.kind==='skeptic');if(!cs.length)return '<p class="muted">'+esc(stageOf('skeptic').what)+'</p>';
  return '<div class="box"><h3>Request</h3><div class="label muted">completed exports to compare</div>'+cs.map(c=>'<label class="al-check"><input type="checkbox" class="alSkc" value="'+esc(c.name)+'" data-hint="control.align_skeptic" checked> '+esc(c.name)+' <span class="muted small">'+(c.field?'field '+alNum(c.field)+' px':'no field')+'</span> '+alDoneChips(c)+'</label>').join('')+(cs.length===1&&cs[0].field?'<p class="muted small">With a second export at field 0 the look has something to compare it with.</p>':'')
   +'<label class="label muted al-brief" for="alSkBrief">what to look at, in your words</label><textarea id="alSkBrief" data-hint="control.align_skeptic" placeholder="the joints left of the face, with the field and without"></textarea><div class="al-acts"><button class="btn" data-al="ask" data-hint="control.align_skeptic">send the request</button></div></div>'
-  +'<div class="box"><h3>Requests and answers</h3>'+(reqs.length?reqs.map(r=>'<div class="req"><div><span class="data">'+esc(r.name)+'</span> '+(r.answered?chip('answered','ok'):chip('waiting '+fmtAge(r.age_s),'run'))+'</div><div class="muted">'+esc(r.brief)+'</div><div class="data muted">'+esc(r.candidates.join(', '))+'</div></div>').join(''):'<p class="muted">No request yet. A Claude session finds the open ones with <code>reveal-studio requests</code>.</p>')
+  +'<div class="box"><h3>Requests and answers</h3>'+(reqs.length?reqs.map(r=>'<div class="req"><div><span class="data">'+esc(r.name)+'</span> '+(r.answered?chip('answered','ok'):chip('waiting '+fmtAge(r.age_s),'run'))+'</div><div class="muted">'+esc(r.brief)+'</div><div class="data muted">'+esc(r.candidates.join(', '))+'</div></div>').join(''):'<p class="muted">No request yet. Nothing runs by itself: '+ANSWER_HOW+'.</p>')
   +(cs.some(c=>c.verdict)?'<h3>Verdicts</h3><table>'+cs.filter(c=>c.verdict).map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+chip(c.verdict.verdict,c.verdict.verdict==='NOT READY'?'bad':'ok')+'</td><td>'+esc(c.verdict.note||'')+'</td></tr>').join('')+'</table>':'')+'</div>';}
 
 // ------------------------------------------------------------------ the settings and the numbers, in the inspector
@@ -262,7 +282,7 @@ function alModeTail(v,m){const r=v.align.modes[m];if(r&&r.metrics&&r.chip==='don
 function alSettings(s){const v=S.view;
  if(s.name==='align')return '<h3 class="al-h">How alike are the photos? '+hintBtn('control.align_mode')+'</h3>'+alRadios(['alMode','how alike the photos are'],alMode(v),AL_MODES.map(m=>[m,AL_WORDS[m].t,AL_WORDS[m].d,alModeTail(v,m)]),'control.align_mode')+alTuneFold(v,'tune');
  if(s.name==='review')return alHeld(v,alMode(v))?alTuneFold(v,'tuneReview'):'';
- if(s.name==='render'){const o=alKnobsOf(s),held=AL_MODES.filter(m=>alHeld(v,m));return (held.length>1?alField(s,'mode','fit','control.align_export_mode',alSelect(o.mode,held.map(m=>[m,AL_WORDS[m].s+', '+v.align.modes[m].metrics.confidence+' of 100']))):'')
+ if(s.name==='render'){const o=alKnobsOf(s),held=AL_MODES.filter(m=>alHeld(v,m));return (held.length>1?alField(s,'mode','match','control.align_export_mode',alSelect(o.mode,held.map(m=>[m,AL_WORDS[m].s+', '+v.align.modes[m].metrics.confidence+' of 100']))):'')
    +alField(s,'style','change','control.align_export_style',alSelect(o.style,Object.entries(AL_STYLES)))+alField(s,'aspect','shape','control.align_export_aspect',alSelect(o.aspect,Object.entries(AL_ASPECTS)))+alField(s,'seconds','length, s','control.align_export_seconds',alSlide(s,'seconds',o.seconds,0.1))
    +'<h3 class="al-h">Whose frame? '+hintBtn('control.align_export_frame')+'</h3>'+alRadios(['alFrame','the photo that keeps its frame'],o.frame,Object.entries(AL_FRAMES).map(([k,x])=>[k,x.t,x.d]),'control.align_export_frame')+alField(s,'name','name','control.align_export_name',alText(o.name,'named for you'));}
  if(s.name==='finish'){const o=alKnobsOf(s);return alField(s,'field','field, px','control.align_finish_field',alText(o.field,'0',true))+'<p class="muted small">0 is the fit alone. A field bends Before by a few px where the joints ask for it; the two wall pairs took 200. It stays ungraded until a second look.</p>'+alField(s,'win45','4:5 window','control.align_finish_win45',alText(o.win45,'the largest real one'),true)+alField(s,'name','name','control.align_finish_name',alText(o.name,'named for you'));}
@@ -274,23 +294,25 @@ function alTuneFold(v,fold){const m=alMode(v),n=alTuneChanges(v,m),set=AL_TUNE.f
   +AL_TUNE.map(([k,t,hint,mul,unit,step,dig])=>{const now=alTuneNow(v,m,k),val=now??alTuneRest(v,m,k),[lo,hi]=alTuneRange(v,m,k),show=(x)=>+(x*mul).toFixed(dig+1);
    return '<div class="knob al-knob al-t"><span class="key'+((k in alTuneOf(v,m))&&(alTuneOf(v,m)[k]??null)!==(alTuneSaved(v,m)[k]??null)?' changed':'')+'"><label for="alT_'+k+'" data-hint="'+hint+'">'+esc(t)+'</label>'+hintBtn(hint)+'</span><span class="slide"><input type="range" data-tune="'+k+'" min="'+show(lo)+'" max="'+show(hi)+'" step="'+step+'" value="'+show(val)+'" data-hint="'+hint+'" aria-label="'+esc(t)+'" tabindex="-1"><span class="al-num"><input id="alT_'+k+'" data-tune-n="'+k+'" value="'+(+(val*mul).toFixed(dig))+'" inputmode="decimal" data-hint="'+hint+'" autocomplete="off"><span class="unit">'+unit+'</span></span></span></div>';}).join('')
   +'<div class="al-acts"><button class="btn" id="alTuneReset" data-hint="control.align_tune_reset"'+(set||n?'':' disabled')+'>reset all</button><span class="muted small">Double-click a slider to reset it. It applies when you line them up again.</span></div></details>';}
+// a setting of the export also changes the two pictures that stand for the clip before one is saved
+function alSet(){renderInspector();if(S.stage==='render'&&!alPlain(S.view).length)renderPanel();renderNext();}
 function alWireSettings(s){const v=S.view,ins=$('#inspector'),m=alMode(v);
- ins.querySelectorAll('[data-alr]').forEach(r=>{r.onchange=()=>{if(r.dataset.alr==='alMode')alPickMode(r.value);else{knobState(v,s).frame=r.value;renderInspector();renderNext();}};});
- const put=(path,raw)=>{const [st,key]=path.split('.'),k=stageOf(st).knobs.find(x=>x.key===key);let x=raw;if(k.type==='int'||k.type==='float'){x=raw.trim()===''?k.default:Number(raw);if(!Number.isFinite(x)){setMsg('That field takes a number.','bad');return;}if(k.type==='int')x=Math.round(x);}else if(typeof x==='string')x=x.trim();setMsg('');knobState(v,stageOf(st))[key]=x;renderInspector();renderNext();};
+ ins.querySelectorAll('[data-alr]').forEach(r=>{r.onchange=()=>{if(r.dataset.alr==='alMode')alPickMode(r.value);else{knobState(v,s).frame=r.value;alSet();}};});
+ const put=(path,raw)=>{const [st,key]=path.split('.'),k=stageOf(st).knobs.find(x=>x.key===key);let x=raw;if(k.type==='int'||k.type==='float'){x=raw.trim()===''?k.default:Number(raw);if(!Number.isFinite(x)){alBad(ins.querySelector('[data-alk="'+path+'"]'),'This takes a number.');return;}if(k.type==='int')x=Math.round(x);}else if(typeof x==='string')x=x.trim();setMsg('');knobState(v,stageOf(st))[key]=x;alSet();};
  ins.querySelectorAll('[data-alk]').forEach(f=>{f.onchange=()=>put(f.dataset.alk,f.value);});
  ins.querySelectorAll('[data-als]').forEach(r=>{const n=ins.querySelector('[data-alk="'+r.dataset.als+'"]');r.oninput=()=>{n.value=r.value;};r.onchange=()=>put(r.dataset.als,r.value);});
  // a slider moves the photo as you drag it; the bar and the count follow when you let go
  const T=Object.fromEntries(AL_TUNE.map(t=>[t[0],t])),set=(k,x)=>{alTuneOf(v,m)[k]=x==null?null:(k==='exposure'?Math.round(x):+(x/T[k][3]).toFixed(6));};
  const done=()=>{renderInspector();renderNext();if($('#cmpStack'))showFrame();};
  ins.querySelectorAll('[data-tune]').forEach(r=>{const k=r.dataset.tune,n=ins.querySelector('[data-tune-n="'+k+'"]');r.oninput=()=>{n.value=r.value;set(k,+r.value);if($('#cmpStack'))showFrame();};r.onchange=()=>{set(k,+r.value);done();};r.ondblclick=()=>{set(k,null);done();};});
- ins.querySelectorAll('[data-tune-n]').forEach(n=>{n.onchange=()=>{const k=n.dataset.tuneN,raw=n.value.trim(),x=Number(raw);const [lo,hi]=alTuneRange(v,m,k),mul=T[k][3];if(raw!==''&&!Number.isFinite(x)){setMsg(T[k][1]+' takes a number.','bad');return;}if(raw!==''&&(x<lo*mul-1e-9||x>hi*mul+1e-9)){setMsg(T[k][1]+' goes from '+ +(lo*mul).toFixed(2)+' to '+ +(hi*mul).toFixed(2)+' '+T[k][4]+' in the '+AL_WORDS[m].fit+'.','bad');return;}setMsg('');set(k,raw===''?null:x);done();};});
+ ins.querySelectorAll('[data-tune-n]').forEach(n=>{n.onchange=()=>{const k=n.dataset.tuneN,raw=n.value.trim(),x=Number(raw);const [lo,hi]=alTuneRange(v,m,k),mul=T[k][3];if(raw!==''&&!Number.isFinite(x)){alBad(n,T[k][1]+' takes a number.');return;}if(raw!==''&&(x<lo*mul-1e-9||x>hi*mul+1e-9)){alBad(n,T[k][1]+' goes from '+ +(lo*mul).toFixed(2)+' to '+ +(hi*mul).toFixed(2)+' '+T[k][4]+' in the '+AL_WORDS[m].fit+'.');return;}setMsg('');set(k,raw===''?null:x);done();};});
  // the field is the Tab stop: its up and down arrows step the value as the slider does, with Shift ten steps
  ins.querySelectorAll('[data-tune-n]').forEach(n=>{n.onkeydown=e=>{if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();e.stopPropagation();const k=n.dataset.tuneN,[lo,hi]=alTuneRange(v,m,k),mul=T[k][3],x=(Number(n.value)||0)+(e.key==='ArrowUp'?1:-1)*T[k][5]*(e.shiftKey?10:1);const y=+Math.min(hi*mul,Math.max(lo*mul,x)).toFixed(2);n.value=y;ins.querySelector('[data-tune="'+k+'"]').value=y;set(k,y);renderNext();if($('#cmpStack'))showFrame();};});
  const rs=$('#alTuneReset');if(rs)rs.onclick=()=>{AL_TUNE.forEach(([k])=>{alTuneOf(v,m)[k]=null;});done();};}
 function alPickMode(m){const v=S.view;alSt(v).mode=m;if(drawing())drawEnd();if(S.vw.align)S.vw.align.a='points';alDraw();}
 // the numbers behind the ones the panel names: the tool's own diagnostics, each with what it can and cannot say
 function alNumbers(s){const v=S.view;if(s.name==='align'||s.name==='review'){const m=alMode(v),run=v.align.modes[m];if(!alHeld(v,m))return '';const x=run.metrics,yes=b=>b==null?'—':b?'yes':'no';const p=run.params||{};
-  return '<section><table class="al-diag">'+alRow('passes its bar',yes(x.passed),'','align.passed')+alRow('last polish',alNum(x.ecc_rho,3),'','align.ecc_rho')+alRow('likeness around it',alNum(x.peripheral_ssim,3),'','align.peripheral_ssim')+alRow('its drop at 3 px',alNum(x.sharpness,3),'','align.sharpness')+alRow('no better place near',yes(x.local_max),'','align.local_max')+alRow('edges that meet',alNum(x.edge_overlap==null?null:100*x.edge_overlap,1),'%','align.edge_overlap')+alRow('light apart',alNum(x.luma_distance,3),'','align.luma_distance')+alRow('smooth correction',x.residual?'used':'not used','','align.residual')+alRow('time',alNum(run.wall_s,1),'s','align.wall')
+  return '<section><table class="al-diag">'+alRow('passes its bar',yes(x.passed),'','align.passed')+alRow('last polish',alNum(x.ecc_rho,3),'of 1','align.ecc_rho')+alRow('likeness around it',alNum(x.peripheral_ssim,3),'of 1','align.peripheral_ssim')+alRow('its drop at 3 px',alNum(x.sharpness,3),'of 1','align.sharpness')+alRow('no better place near',yes(x.local_max),'','align.local_max')+alRow('edges that meet',alNum(x.edge_overlap==null?null:100*x.edge_overlap,1),'%','align.edge_overlap')+alRow('light apart',alNum(x.luma_distance,3),'of 1','align.luma_distance')+alRow('smooth correction',x.residual?'used':'not used','','align.residual')+alRow('time',alNum(run.wall_s,1),'s','align.wall')
    +'</table></section><section><h3>What the run applied '+hintBtn('align.params')+'</h3><div class="data small">'+esc(AL_TUNE.map(([k,t,,mul,unit,,dig])=>t.toLowerCase()+' '+(p[k]==null?'—':+(p[k]*mul).toFixed(dig)+unit)).join(' · '))+'</div></section>';}
  if(s.name==='render'&&S.render&&S.render.stage==='render'){const r=S.render,d=r.decode||{},e=alExportRow(v,r.name)||{};return '<section><h3>The clip, decoded</h3><table class="al-diag">'+alRow('frames',alNum(d.frames),'','align.decode_frames')+alRow('size',(d.size||[]).join('×')||'—','px','align.decode_size')+alRow('rate',alNum(d.fps,2),'fps','align.decode_fps')+alRow('darkest frame',alNum(d.darkest_mean,1),'of 255','align.decode_darkest')+alRow('whose frame',e.frame==='after'?'After':'Before','','align.export_frame')+'</table></section>';}
  if(s.name==='finish'){const c=alDone(v);if(!c)return '';const d=alClips(v,c);return '<section><h3>The clips, decoded '+hintBtn('align.decode_frames')+'</h3>'+(d?'<table class="al-diag al-clips"><tr><th>view</th><th class="num">frames</th><th class="num">size</th><th class="num">darkest</th></tr>'+d.map(q=>'<tr><td>'+esc((c.views.find(x=>x.key===q.view)||{}).label||q.view)+'</td><td class="num">'+(q.frames?alNum(q.frames):chip('does not open','bad','align.clip_broken'))+'</td><td class="num">'+esc((q.size||[]).join('×')||'—')+'</td><td class="num">'+alNum(q.darkest_mean,0)+'</td></tr>').join('')+'</table>':'<p class="muted small">Counting the frames of the three clips; about 13 s the first time.</p>')+'</section>';}
@@ -301,69 +323,96 @@ function alClips(v,c){const k=v.job.id+'/'+c.name+'/'+c.md5_mp4;if(!AL_CLIPS.has
 
 // ------------------------------------------------------------------ the runs and the downloads
 function alLines(v,m){const n=alTuneChanges(v,m),held=alHeld(v,m);return {id:'runStage',hint:m==='surface'?'control.align_surface':m==='loose'?'control.align_loose':'control.align_run',off:m==='surface'&&!alSubject(v)?'draw the subject\'s outline first':'',
- label:held?({reshot:'line them up again',loose:'match them loosely again',surface:'fit on the surface again'})[m]+(n?' with '+count(n,'change'):''):({reshot:'line them up',loose:'try the loose match',surface:'fit on its surface'})[m],run:()=>alStart(m,n&&held&&S.stage==='review'?'review':'align')};}
+ label:held?({reshot:'line them up again',loose:'run the loose match again',surface:'run the surface fit again'})[m]+(n?' with '+count(n,'change'):''):({reshot:'line them up',loose:'try the loose match',surface:'try the surface fit'})[m],run:()=>alStart(m,n&&held&&['review','render'].includes(S.stage)?S.stage:'align')};}
 function alTry(v,m,label){return Object.assign(alLines(v,m),{id:({loose:'tryLoose',surface:'trySurface',reshot:'tryStrict'})[m],run:()=>{alTuneClear(v,m);return alStart(m);}},label?{label}:{});}
 function alTuneClear(v,m){alSt(v).tune[m]={};AL_TUNE.forEach(([k])=>{alSt(v).tune[m][k]=null;});}
 // the surface fit from anywhere: with an outline it runs, without one it opens the drawing first
-function alSurface(v){return alSubject(v)?alTry(v,'surface'):{id:'trySurface',label:'fit on its surface…',hint:'control.align_draw_subject',off:alBefore(v)?'':'the before photo shows here after a first alignment',run:()=>{alPickMode('surface');alDrawSubject();}};}
+function alSurface(v){return alSubject(v)?alTry(v,'surface'):{id:'trySurface',label:'try the surface fit…',hint:'control.align_draw_subject',off:alBefore(v)?'':AL_NO_PIC,run:()=>{alPickMode('surface');alDrawSubject();}};}
 function alSaveAll(files){files.filter(Boolean).forEach(([url,name],i)=>setTimeout(()=>{const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();},i*250));setMsg(count(files.length,'file is','files are')+' on the way to your downloads folder.','ok');}
-function alPhotosAct(v,m){const r=v.align.modes[m];return {id:'savePhotos',label:'save the photos',hint:'control.align_save_photos',run:()=>alSaveAll([[r.stills.before,v.job.seq+'_before.jpg'],[r.stills.after,v.job.seq+'_after.jpg']])};}
+// the two photos on the frame the export's settings name: a saved clip of that frame holds them; the alignment's own stand on
+// Before's, and the button says so when that is not the frame you chose (the critique's defect 2)
+const AL_PAIR={after:['before_aligned.png','after.png'],before:['before.jpg','after_aligned.jpg']};
+function alPhotosAct(v,m,o){const r=v.align.modes[m],on=(o||{}).frame||'before',e=o&&alMade(v,Object.assign({},o,{mode:m}),['mode','frame']),got=e&&AL_PAIR[on].map(n=>e.files.find(f=>f.name===n)),seq=v.job.seq;
+ const files=got&&got.every(Boolean)?got.map((f,i)=>[f.url,seq+(i?'_after.':'_before.')+f.name.split('.').pop()]):[[r.stills.before,seq+'_before.jpg'],[r.stills.after,seq+'_after.jpg']];
+ return {id:'savePhotos',label:'save the photos'+(on==='after'&&!(got&&got.every(Boolean))?' on Before\'s frame':''),hint:'control.align_save_photos',run:()=>alSaveAll(files)};}
 function alSaveClip(v,e,f,label){return {id:'downloadClip',label:label||'download the clip',hint:'control.align_save_clip',run:()=>alSaveAll([[f.url,v.job.seq+'_'+e.name+'.mp4']])};}
 function alFree(base,taken){return taken.includes(base)?freeName(base,taken):base;}
-function alActs(s){const v=S.view;if(s.name==='align'){const m=alMode(v),r=v.align.modes[m];return r&&!r.metrics&&r.chip==='refused'&&!alTuneChanges(v,m)&&m!=='surface'||m==='surface'&&!alSubject(v)?[]:[alLines(v,m)];}
- if(s.name==='render')return [{id:'runStage',label:alMade(v,alKnobsOf(stageOf('render')))?'save another':'save the clip',hint:'control.align_export_run',off:alHeld(v,alVal(s,'mode'))?'':'line up the photos first',run:()=>startRun('render',alKnobsOf(stageOf('render')))}];
+function alActs(s){const v=S.view;if(s.name==='align'){const m=alMode(v),r=v.align.modes[m];return r&&!r.metrics&&r.chip==='refused'&&!alTuneChanges(v,m)&&m!=='surface'||m==='surface'&&!alHeld(v,m)?[]:[alLines(v,m)];}
+ if(s.name==='render'){const made=alMade(v,alKnobsOf(stageOf('render')));return [{id:'runStage',label:made?'save another':'save the clip',hint:'control.align_export_run',off:!alHeld(v,alVal(s,'mode'))?'line up the photos first':made&&!alVal(s,'name')?'this clip is saved already: change a setting for another one':'',run:()=>startRun('render',alKnobsOf(stageOf('render')))}];}
  if(s.name==='finish')return [{id:'runStage',label:v.align.completed.length?'make another':'fill in the frame',hint:'control.align_finish_run',off:alHeld(v,'surface')?'':'it needs a surface fit first',run:alRunFinish}];
  if(s.name==='measure')return [{id:'runStage',label:s.latest?'measure again':'measure the joints',hint:'control.align_measure_run',off:v.align.completed.length?'':'it reads a completed export',run:()=>alPost('measure',alKnobsOf(stageOf('measure')))}];
  if(s.name==='import_fixture')return v.job.fixture||v.align.fixture?[]:[{id:'runStage',label:'copy into fixtures',hint:'control.align_fixture_run',run:alRunFixture}];
  return [];}
 function alPost(name,knobs){const v=S.view;return postRun(name,knobs,()=>{delete knobState(v,stageOf(name)).name;});}
-function alRunFinish(){const v=S.view,k=alKnobsOf(stageOf('finish'));if(!k.name){const base='field'+String(k.field).replace('.','p');const free=alFree(base,v.align.completed.map(c=>c.name.replace(/^finish_/,'')));if(free!==base)k.name=free;}alSt(v).done=null;S.vw.finish=alSeed('finish');return alPost('finish',k);}
-function alRunFixture(){const v=S.view,s=stageOf('import_fixture'),name=(($('#alFxName')||{}).value||knobState(v,s).name||'').trim();if(!name){setMsg('Name the pair first, as match_6.','bad');const f=$('#alFxName');if(f)f.focus();else goStage('import_fixture','#alFxName');return null;}return postRun('import_fixture',{name});}
+function alRunFinish(){const v=S.view,k=alKnobsOf(stageOf('finish'));if(!k.name){const base='field'+String(k.field).replace('.','p');const free=alFree(base,v.align.completed.map(c=>c.name.replace(/^finish_/,'')));if(free!==base)k.name=free;}alSt(v).done=null;return alPost('finish',k);}
+function alRunFixture(){const v=S.view,s=stageOf('import_fixture'),name=(($('#alFxName')||{}).value||knobState(v,s).name||'').trim();const f=()=>$('#alFxName')||(goStage('import_fixture','#alFxName'),$('#alFxName'));if(!name){alBad(f(),'Name the pair first, as match_6.');return null;}
+ // the name's own refusal stands under the field, whole; the bar would cut it
+ return postRun('import_fixture',{name},null,e=>alBad(f(),plainReason(e.message)));}
 function alRunKnobs(name){return name==='align'?alKnobs(S.view,alMode(S.view)):null;}
 
 // ------------------------------------------------------------------ the next bar's rows
 // The row is a function of the job view and of the facts below, which are the page's own: the match in use, the values not
 // run yet, the clip the export's settings describe. What you answered with "go on" is kept by the md5 of the fitted photo, so
 // a run that gives the same photo does not ask again.
-function alFactsOf(v){const r=stageIn(v,'render'),same=S.view===v&&r;return {m:alMode(v),changes:alTuneChanges(v,alMode(v)),exp:same?alKnobsOf(r):null,meas:same?alVal(stageIn(v,'measure'),'name'):null};}
-function alNext(v,p){alSettle(v);return alNextRow(v,Object.assign({},p,alFactsOf(v)));}
+// On the export the match is the one its settings name.
+function alFactsOf(v,stage){const r=stageIn(v,'render'),same=S.view===v&&r,exp=same?alKnobsOf(r):null,m=stage==='render'&&exp&&alHeld(v,exp.mode)?exp.mode:alMode(v);return {m,changes:alTuneChanges(v,m),exp,meas:same?alVal(stageIn(v,'measure'),'name'):null,moved:alSt(v).moved===alEdgeKey(v)};}
+function alNext(v,p){alSettle(v);return alNextRow(v,Object.assign({},p,alFactsOf(v,p.stage)));}
 function alGo(stage,label,hint){return {id:'goThere',label,hint,run:()=>goStage(stage)};}
-function alCompareAct(v,key){return {id:'nextCompare',label:'compare them',hint:'control.align_compare',run:()=>{if(key)goOn(key);S.vw.review=alSeed('review');if(S.stage==='review')renderViewer();else selectStage('review');}};}
-// the clip that already holds what the export's settings ask for, made from the fit on screen
-function alMade(v,o){if(!o)return null;const r=v.align.modes[o.mode],same=e=>e.params&&r&&r.params&&['dx','dy','rot','scale','kh','kv'].every(k=>e.params[k]===r.params[k]);
- return v.align.exports.filter(e=>['mode','style','aspect','seconds','frame'].every(k=>String(e[k])===String(o[k]))&&same(e)).sort((a,b)=>a.mtime<b.mtime?1:-1)[0]||null;}
+function alCompareAct(v,key,label){return {id:'nextCompare',label:label||'compare them',hint:'control.align_compare',run:()=>{if(key)goOn(key);S.vw.review=alSeed('review');if(S.stage==='review')renderViewer();else selectStage('review');}};}
+// the clip that already holds what the export's settings ask for (or the ones of them that `keys` names), made from the fit on
+// screen; on After's frame no light is matched, so the light of the run does not count there
+function alMade(v,o,keys){if(!o)return null;const r=v.align.modes[o.mode],same=e=>e.params&&r&&r.params&&['dx','dy','rot','scale','kh','kv'].concat(e.frame==='after'?[]:['exposure']).every(k=>e.params[k]===r.params[k]);
+ return v.align.exports.filter(e=>(keys||['mode','style','aspect','seconds','frame']).every(k=>String(e[k])===String(o[k]))&&same(e)).sort((a,b)=>a.mtime<b.mtime?1:-1)[0]||null;}
 function alClipWords(o){return AL_STYLES[o.style]+', '+(o.aspect==='original'?'the photo\'s own shape':o.aspect)+', '+(+o.seconds)+' s, on '+(o.frame==='after'?'After':'Before')+'\'s frame.';}
+// "Do they match?" has a no: the ways on that this fit leaves open, amber on the first (the critique of 2026-12-26, finding 4)
+function alNoMatch(v){const m=alMode(v),A=v.align,ways=[];
+ if(m!=='loose')ways.push(alHeld(v,'loose')?{id:'seeLoose',label:'look at the loose match',hint:'control.align_result',run:()=>{S.ask=null;alPickMode('loose');}}:alTry(v,'loose'));
+ ways.push(m==='surface'?{id:'drawSubject',label:'draw the outline again',hint:'control.align_draw_subject',run:()=>{S.ask=null;alDrawSubject();}}:Object.assign(alSurface(v),alSubject(v)?{}:{run:()=>{S.ask=null;alPickMode('surface');alDrawSubject();}}));
+ ways.push({id:'byHand',label:'fine-tune by hand',hint:'control.align_tune_fold',run:alByHand});
+ return {key:'al:no',stage:'review',most:4,say:'They do not match.',why:'Another way may hold better; this one stays.',act:ways[0],also:ways.slice(1).concat([Object.assign(dropAsk(),{label:'back'})])};}
+function alByHand(){S.ask=null;S.fold.settings=S.fold.tuneReview=true;renderInspector();const f=$('#alT_dx');if(f){f.scrollIntoView({block:'nearest'});focusQuiet(f);}}
+function alNoMatchAct(v){return {id:'noMatch',label:'they do not match…',hint:'control.align_no_match',must:true,run:()=>{S.ask=alNoMatch(v);}};}
 function alNextRow(v,p){const A=v.align,m=p.m,run=A.modes[m],held=alHeld(v,m),sum=A.inliers[m],W=AL_WORDS[m];
  const busy=runningRow(v);if(busy){if(busy.stage==='render')busy.say=busy.say.replace('Rendering','Saving the clip');if(busy.stage==='measure')busy.say=busy.say.replace('Measuring','Measuring the joints');return busy;}
  const own=alOwnRow(v,p);if(own)return own;
  const bad=alBadRow(v,p);if(bad)return bad;
+ // the same photo twice lines up perfectly and shows nothing
+ const twin=alInput(v,'A').sha256&&alInput(v,'A').sha256===alInput(v,'B').sha256;
+ if(twin&&!p.goneOn.includes('twin'))return {key:'twin',stage:'align',bad:true,say:'Before and After are the same photo.',why:'They would line up perfectly, and the clip would show nothing.',act:alOther(),also:[{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn('twin')}]};
  if(!held){
   if(m==='surface')return alSubject(v)?{key:'al:surface',stage:'align',say:'Fit on the subject\'s surface.',why:'It reads the joints, cracks and seams inside your outline. About 25 s on a large photo.',act:alTry(v,'surface')}
-   :!alBefore(v)?{key:'al:nopic',stage:'align',say:'Line them up once first.',why:'You draw the outline on a picture an alignment makes, even a poor one.',act:alTry(v,'reshot','line them up')}
-   :{key:'al:outline',stage:'align',say:'Draw round the subject first.',why:'The surface fit reads only what is inside your outline, on the before photo.',act:{id:'drawSubject',label:'draw the outline',hint:'control.align_draw_subject',off:alBefore(v)?'':'the before photo shows here after a first alignment',run:alDrawSubject}};
+   :!alBefore(v)?{key:'al:nopic',stage:'align',say:'Line them up once first.',why:'The browser shows no HEIC or RAW photo; an alignment, even a poor one, makes the picture you draw on.',act:alTry(v,'reshot','line them up')}
+   :{key:'al:outline',stage:'align',say:'Draw round the subject first.',why:'The surface fit reads only what is inside your outline, on the before photo.',act:{id:'drawSubject',label:'draw the outline',hint:'control.align_draw_subject',off:alBefore(v)?'':AL_NO_PIC,run:alDrawSubject}};
   return {key:'al:first:'+m,stage:'align',say:m==='loose'?'Line them up as similar photos.':'Line up the two photos.',why:'After is moved onto Before. About 5 s, half a minute for a hard pair; your photos stay as they are.',act:Object.assign(alLines(v,m),{off:''}),also:[settingsAct('align')]};}
- const x=run.metrics,at=m+(/m=(\w+)/.exec(run.stills.after||'')||[])[1],here=p.stage==='align'||p.stage==='review';
+ const x=run.metrics,at=m+(/m=(\w+)/.exec(run.stills.after||'')||[])[1],here=p.stage==='align'||p.stage==='review',photos=()=>alPhotosAct(v,m,p.exp);
  if(m==='surface'&&run.outline_moved&&here&&!p.goneOn.includes('moved:'+at))return {key:'moved:'+at,stage:'align',say:'The outline has changed since this fit.',why:'The fit and its clips keep the outline they ran with.',act:alLines(v,m),also:[{id:'goOn',label:'keep this fit',hint:'control.next_go_on',must:true,run:()=>goOn('moved:'+at)}]};
- if(p.changes&&here)return {key:'tune:'+m,stage:p.stage,say:count(p.changes,'change waits','changes wait')+' for a run.',why:'The picture shows a move, a turn and the size at once; lean and light show after the run.',act:alLines(v,m),also:[{id:'tuneUndo',label:'undo',hint:'control.align_tune_undo',must:true,run:()=>{alSt(v).tune[m]={};alDraw();}}]};
+ // on the export too: the clip would be made with the values of the run before it (the critique's defect 5)
+ if(p.changes&&(here||p.stage==='render'))return {key:'tune:'+m+p.stage,stage:p.stage,say:count(p.changes,'change waits','changes wait')+' for a run.',why:p.stage==='render'?'A clip repeats the last run; your change is not in it yet.':'The picture shows a move, a turn and the size at once; lean and light show after the run.',act:alLines(v,m),also:[{id:'tuneUndo',label:'undo',hint:'control.align_tune_undo',must:true,run:()=>{alSt(v).tune[m]={};alDraw();}}]};
  const seen=k=>p.goneOn.includes(k);
  if(x.passed===false&&!seen('bar:'+at)){const loose=m==='reshot'&&!A.modes.loose?alTry(v,'loose'):null,surf=m!=='surface'?alSurface(v):{id:'drawSubject',label:'draw it again',hint:'control.align_draw_subject',run:alDrawSubject},look=alCompareAct(v,'bar:'+at);
   return {key:'bar:'+at,stage:'align',bad:true,say:'The '+W.fit+' is below its bar.',why:m==='surface'?'Too few of the windows kept out of the fit agree with it.':'It may still look right; a wider match may hold better.',act:loose||look,also:[surf].concat(loose?[look]:[])};}
  const ek='edges:'+at+':'+((alSubject(v)||{}).at||'');
  if(sum&&sum.chip&&m!=='surface'&&!seen(ek)&&here){const e=alEdges(v),st=alSt(v),q=e.find(z=>z.w===st.side)||e[0];
   const look={id:'nextEdge',label:'check its edges',hint:'control.align_edge',run:()=>{alToEdge(q?q.p:50);}};
-  const other=e.find(z=>z!==q);
-  return {key:ek,stage:'align',bad:true,say:sum.inside?'Only '+sum.inside+' of '+sum.points+' points sit on the subject.':'No point of the fit sits on the subject.',why:alEdgeWords(v),
-   act:p.stage==='review'?{id:'edgesHold',label:'the edges hold',hint:'control.align_edges_hold',run:()=>goOn(ek)}:look,also:(p.stage==='review'&&other?[Object.assign({},look,{label:'its '+other.w+' edge',run:()=>{st.side=other.w;alToEdge(other.p);}})]:[]).concat([Object.assign(alSurface(v),{must:true})])};}
+  const other=e.find(z=>z!==q)||q,away=Object.assign({},look,{label:other?'its '+other.w+' edge':'put the line on it',run:()=>{if(other)st.side=other.w;alToEdge(other?other.p:50);}});
+  // "the edges hold" is your word on it, so it is the amber one only once you moved the line yourself
+  const hold={id:'edgesHold',label:'the edges hold',hint:'control.align_edges_hold',must:true,run:()=>goOn(ek)},on=p.stage==='review';
+  return {key:ek,stage:'align',bad:true,most:4,say:sum.inside?'Only '+sum.inside+' of '+sum.points+' points sit on the subject.':'No point of the fit sits on the subject.',why:on&&!p.moved?'Drag the line over its edges: a jump there is a shift the fit did not see.':alEdgeWords(v),
+   act:on?(p.moved?hold:away):look,also:(on?[p.moved?away:hold]:[]).concat([Object.assign(alSurface(v),{must:true})])};}
  const made=alMade(v,p.exp),any=A.exports.length>0;
  if(p.stage==='render'){const clip=made&&made.files.find(f=>f.kind==='clip');
-  return clip?{key:'al:made:'+made.name,stage:'render',say:'The clip is ready.',tail:made.name,why:'Change a setting to save another one beside it.',act:alSaveClip(v,made,clip),also:[alActs(stageIn(v,'render'))[0],alPhotosAct(v,m)]}
-   :{key:'al:save',stage:'render',say:any?'Save this one too.':'Save the clip.',why:p.exp?alClipWords(p.exp):'',act:alActs(stageIn(v,'render'))[0],also:[alPhotosAct(v,m)]};}
+  return clip?{key:'al:made:'+made.name,stage:'render',say:'The clip is ready.',tail:made.name,why:'Change a setting to save another one beside it.',act:alSaveClip(v,made,clip),also:[alActs(stageIn(v,'render'))[0],photos()]}
+   :{key:'al:save',stage:'render',say:any?'Save this one too.':'Save the clip.',why:p.exp?alClipWords(p.exp):'',act:alActs(stageIn(v,'render'))[0],also:[photos()]};}
  // a surface fit goes on to the whole frame of After, its missing part filled in; the plain clip stays beside it
  const save=alGo('render',any?'save another clip…':'save the clip…','control.align_open_export');
- if(m==='surface'&&(p.stage==='review'||!p.stage&&A.completed.length))return A.completed.length?{key:'al:done',stage:'finish',say:'The completed export is ready.',why:'Before on the whole frame of After, with its missing part filled in.',act:Object.assign(alGo('finish','look at it…','control.align_open_finish'),{id:'goFinish'}),also:[save]}
-  :{key:'al:finish',stage:'review',say:'Fill in the frame, or save the clip.',why:'After keeps its whole frame; what Before lacks is filled in.',act:Object.assign(alGo('finish','fill in the frame…','control.align_open_finish'),{id:'goFinish'}),also:[save,alPhotosAct(v,m)]};
- if(p.stage==='review'||(!p.stage&&any))return {key:any?'al:saved':'al:export',stage:any&&!p.stage?'render':'review',say:any?'Saved: '+count(A.exports.length,'clip')+'.':'Do they match? Save the clip.',why:any?'Another shape, length or change goes beside '+(A.exports.length>1?'them':'it')+'.':'Drag the line over the edges that should not move.',act:save,also:[alPhotosAct(v,m)]};
+ if(m==='surface'&&(p.stage==='review'||!p.stage&&A.completed.length))return A.completed.length?{key:'al:done',stage:'finish',say:'The completed export is ready.',why:'Before on the whole frame of After, with its missing part filled in.',act:Object.assign(alGo('finish','look at it…','control.align_open_finish'),{id:'goFinish'}),also:[save,alNoMatchAct(v)]}
+  :{key:'al:finish',stage:'review',say:'Fill in the frame, or save the clip.',why:'After keeps its whole frame; what Before lacks is filled in.',act:Object.assign(alGo('finish','fill in the frame…','control.align_open_finish'),{id:'goFinish'}),also:[save,alNoMatchAct(v)]};
+ if(p.stage==='review'||(!p.stage&&any))return {key:any?'al:saved':'al:export',stage:any&&!p.stage?'render':'review',say:any?'Saved: '+count(A.exports.length,'clip')+'.':sum&&sum.narrow?'Does the rest of the picture match too?':'Do they match? Save the clip.',why:any?'Another shape, length or change goes beside '+(A.exports.length>1?'them':'it')+'.':sum&&sum.narrow?'The points span '+alPct(sum.spread)+' % of it: check other edges.':'Drag the line over the edges that should not move.',act:save,also:[photos(),alNoMatchAct(v)]};
+ // a fit whose points sit in one part of the picture speaks for that part (STUDIO.md section 14; views/align.py SPREAD_FLOOR)
+ if(sum&&sum.narrow)return {key:'al:narrow:'+at,stage:'align',say:'It passed its bar on points in one part of the picture.',why:'They span '+alPct(sum.spread)+' % of it: drag the line over the edges elsewhere.',act:alCompareAct(v,null,'check the rest'),also:alSubject(v)||!alBefore(v)?[]:[{id:'drawSubject',label:'draw the outline',hint:'control.align_draw_subject',run:alDrawSubject}]};
  return {key:'al:ok:'+at,stage:'align',say:'They line up.',tail:x.confidence+' of 100',why:'Drag the line between the two photos and look at the edges that should not move.',act:alCompareAct(v),also:[]};}
+const AL_CUT_SAY='This view cuts a box you marked to keep: another view, or a 4:5 window of your own, may hold it.';
+const AL_SHORT=32;  // the strip that reads joints which slope (registry/align.py, the knob `strip`)
 // the rows of a stage that stands beside the main way: the copy into fixtures, the completed export, its measure, the second look
 function alOwnRow(v,p){const A=v.align,c=alDone(v),s=stageIn(v,p.stage||''),last=lastRun(s);
  if(!s||!['import_fixture','finish','measure','skeptic'].includes(s.name))return null;const act=alActs(s)[0];
@@ -374,14 +423,18 @@ function alOwnRow(v,p){const A=v.align,c=alDone(v),s=stageIn(v,p.stage||''),last
  if(!alHeld(v,'surface')&&!c)return {key:'fin:none',stage:s.name,say:'A completed export needs a surface fit.',why:'It is for a subject painted over: the fit rests on the relief inside your outline.',act:alSurface(v)};
  const open=v.requests.find(r=>r.kind==='skeptic'&&!r.answered),ask={id:'nextAsk',label:'ask for a second look…',hint:'control.align_skeptic',run:()=>goStage('skeptic','#alSkBrief')};
  if(!c)return s.name==='finish'?{key:'fin:first',stage:'finish',say:'Fill in the frame.',why:'Before is warped onto After\'s whole frame; the part it never showed is made up and marked. About 25 s.',act}:{key:'fin:make',stage:s.name,say:'Make a completed export first.',why:'The measure and the second look read one.',act:Object.assign(alGo('finish','fill in the frame…','control.align_open_finish'),{id:'goFinish'})};
- if(s.name==='measure'){const c=A.completed.find(q=>q.name===p.meas)||alDone(v),got=c.measures.length;return {key:'fin:measure:'+c.name+got,stage:'measure',say:got?'The joints of '+c.name+' are measured.':'Measure the joints of '+c.name+'.',why:got?(c.ungraded?'The measure reads the joints the field was made from, so the field still wants a second look.':'Compare it with another export, or go back to the picture.'):'It says how far the joints sit apart, and what it reads of a shift it is given.',act:got?(c.ungraded&&!open?ask:Object.assign(alGo('finish','look at the export…','control.align_open_finish'),{id:'goFinish'})):act};}
- if(open)return {key:'wait:'+open.name,stage:'skeptic',say:'Waiting for Claude.',tail:fmtAge(open.age_s),why:'The second look at '+open.candidates.join(', ')+' comes back as a verdict.',act:null,also:[]};
+ if(s.name==='measure'){const c=A.completed.find(q=>q.name===p.meas)||alDone(v),got=c.measures.length,z=got?c.measures[got-1]:null;
+  // a direction without a joint reads nothing, and joints that slope need a shorter strip (the critique of 2026-12-26, 8)
+  const none=z&&['upright','level'].filter((w,i)=>!z.joints[i]);if(none&&none.length)return {key:'fin:nojoint:'+c.name+got,stage:'measure',bad:true,say:'No '+none.join(' and no ')+' joints found on '+c.name+'.',why:z.strip_px>AL_SHORT?'Joints that slope need a shorter strip: '+AL_SHORT+' px found 58 and 145 on wall_2.':'Another strip length may find them, or the outline holds none.',act:z.strip_px>AL_SHORT?{id:'shortStrip',label:'measure with a strip of '+AL_SHORT+' px',hint:'control.align_measure_strip',run:()=>alPost('measure',{name:c.name,strip:AL_SHORT})}:Object.assign(alGo('finish','look at the export…','control.align_open_finish'),{id:'goFinish'})};
+  return {key:'fin:measure:'+c.name+got,stage:'measure',say:got?'The joints of '+c.name+' are measured.':'Measure the joints of '+c.name+'.',why:got?(c.ungraded?'It read the joints the field was made from: ask for a second look.':'Compare it with another export, or go back to the picture.'):'It says how far the joints sit apart, and what it reads of a shift it is given.',act:got?(c.ungraded&&!open?ask:Object.assign(alGo('finish','look at the export…','control.align_open_finish'),{id:'goFinish'})):act};}
+ if(open)return {key:'wait:'+open.name,stage:'skeptic',say:'Waiting for Claude.',tail:fmtAge(open.age_s),why:ANSWER_SAY+' The verdict on '+open.candidates.join(', ')+' comes back here.',act:null,also:[]};
  const w=alViewOf(c,alSt(v).view),clip=w.clip&&c.files.find(f=>f.name===w.clip.name),get=clip?Object.assign(alSaveClip(v,c,clip,'download this clip'),{id:'downloadClip'}):null,meas=Object.assign(alGo('measure','measure the joints…','control.align_measure_run'),{id:'goMeasure'});
  if(s.name==='skeptic')return c.verdict&&!A.completed.some(q=>q.ungraded)?{key:'sk:'+c.name+c.verdict.verdict,stage:s.name,say:'The second look says '+c.verdict.verdict+'.',why:c.verdict.note||'Its answer lists what it saw.',act:Object.assign(alGo('finish','look at the export…','control.align_open_finish'),{id:'goFinish'})}
   :{key:'sk:ask',stage:s.name,say:'Ask for a second look.',why:'A Claude session compares the exports by a method of its own and gives each a verdict.',act:{id:'nextAsk',label:'send the request',hint:'control.align_skeptic',run:alAsk}};
+ const cuts=alCuts(v,w).length>0;
  if(c.verdict&&c.verdict.verdict==='NOT READY')return {key:'fin:no:'+c.name,stage:'finish',bad:true,say:'The second look found faults in '+c.name+'.',why:c.verdict.note||'Its answer lists them.',act:settingsAct('finish','change the settings'),also:[act].concat(get?[Object.assign(get,{label:'download it anyway',must:true})]:[])};
- if(c.ungraded)return {key:'fin:ungraded:'+c.name,stage:'finish',say:'The field on '+c.name+' has no grade yet.',why:'The measure shares the fit\'s method; a second look does not.',act:ask,also:[get,act,meas]};
- return {key:'fin:ready:'+c.name+w.key,stage:'finish',say:c.name+' is ready.',tail:w.label,why:c.verdict?'The second look says '+c.verdict.verdict+'.':'The fit alone, no field on top.',act:get,also:[act,meas]};}
+ if(c.ungraded)return {key:'fin:ungraded:'+c.name,stage:'finish',say:'The field on '+c.name+' has no grade yet.',why:cuts?AL_CUT_SAY:'The measure shares the fit\'s method; a second look does not.',act:ask,also:[get,act,meas]};
+ return {key:'fin:ready:'+c.name+w.key,stage:'finish',say:c.name+' is ready.',tail:w.label,bad:cuts,why:cuts?AL_CUT_SAY:c.verdict?'The second look says '+c.verdict.verdict+'.':'The fit alone, no field on top.',act:get,also:[act,meas]};}
 // A run that left nothing. The tool's refusal of a pair is an answer, and each has a way on: the other match, the surface,
 // or a transition, which asks for no shared detail.
 function alBadRow(v,p){const s=stageIn(v,'align'),e=stageIn(v,'render'),la=lastRun(s),le=lastRun(e),newer=le&&(!la||le.started>la.started),st=newer?e:s,last=newer?le:la;
@@ -395,7 +448,8 @@ function alBadRow(v,p){const s=stageIn(v,'align'),e=stageIn(v,'render'),la=lastR
  if(mode==='surface')return Object.assign(base,{say:'The surface inside your outline gave no fit.',why:plainReason(last.reason),act:{id:'drawSubject',label:'draw it again',hint:'control.align_draw_subject',run:alDrawSubject},also:[keep||(A.modes.loose?null:alTry(v,'loose')),log].filter(Boolean)});
  if(mode==='reshot'&&!A.modes.loose)return Object.assign(base,{say:'They share too little detail. Try the loose match?',why:'The loose one takes photos that only resemble each other.',act:alTry(v,'loose'),also:[alSurface(v)].concat(keep?[keep]:[])});
  if(keep)return Object.assign(base,{say:'The '+AL_WORDS[mode].s+' match found too little detail.',why:'The '+AL_WORDS[any[0]].fit+' stands as it was.',act:Object.assign(keep,{must:false}),also:[alSurface(v)]});
- return Object.assign(base,{say:'These two photos do not line up.',why:'A transition turns one into the other without lining them up.',act:{id:'toTransition',label:'make a transition…',hint:'control.align_to_transition',run:alToTransition},also:[alSurface(v),{id:'anotherPair',label:'try another pair',hint:'control.align_new_job',must:true,run:()=>{showHome(true);openAlignForm();}}]});}
+ return Object.assign(base,{say:'These two photos do not line up.',why:'A transition turns one into the other without lining them up.',act:{id:'toTransition',label:'make a transition…',hint:'control.align_to_transition',run:alToTransition},also:[alSurface(v),Object.assign(alOther(),{must:true})]});}
+function alOther(){return {id:'anotherPair',label:'try another pair',hint:'control.align_new_job',run:()=>{showHome(true);openAlignForm(true);}};}
 async function alAskRow(){await api(jobUrl()+'/requests/import',{});await alReload();loadJobs();}
 function alAsk(){return sendReview('/requests/skeptic',{brief:fieldOr('#alSkBrief',''),candidates:checkedOr('.alSkc',S.view.align.completed.map(c=>c.name))},askedSays);}
 // the pair's own form on the start screen, filled in with these two photos
@@ -409,8 +463,10 @@ function alFormHTML(){return '<div id="alForm" class="newform" hidden><div class
  +'<div class="acts"><button class="btn primary" id="alGo" data-hint="control.align_create">open the pair</button><button class="btn ghost" id="alCancel" data-hint="control.align_new_job">cancel</button></div><div id="alErr" class="formerr" role="alert"></div></div>';}
 async function alFixtures(){const sel=$('#alFixture');if(!sel||sel.dataset.loaded)return;try{const fx=await api('/api/fixtures');sel.insertAdjacentHTML('beforeend',fx.map(f=>'<option value="'+esc(f.name)+'">'+esc(f.name+' · '+f.A.name+' → '+f.B.name)+'</option>').join(''));sel.dataset.loaded='1';}catch(e){$('#alErr').textContent=e.message;}}
 function alFormSync(){const fx=!!$('#alFixture').value;['#alA','#alB'].forEach(q=>{$(q).disabled=fx;});}
-function openAlignForm(){let f=$('#alForm');if(!f){$('#flowForms').insertAdjacentHTML('beforeend',alFormHTML());f=$('#alForm');$('#alFixture').onchange=alFormSync;$('#alCancel').onclick=()=>closeForms(true);
-  $('#alGo').onclick=()=>busy($('#alGo'),()=>{const fx=$('#alFixture').value,name=$('#alName').value.trim(),a=$('#alA').value.trim(),b=$('#alB').value.trim();if(!fx&&(!a||!b)){$('#alErr').textContent='Give both photos: the earlier one as before, the later one as after.';return null;}const body=fx?{flow:'align',fixture:fx}:{flow:'align',a,b};if(name)body.seq=name;return makeJob($('#alErr'),body,fx?null:['align',[a,b]]);});}
+const AL_FIELDS={a:'#alA',b:'#alB',seq:'#alName',fixture:'#alFixture'};
+function openAlignForm(empty){let f=$('#alForm');if(!f){$('#flowForms').insertAdjacentHTML('beforeend',alFormHTML());f=$('#alForm');$('#alFixture').onchange=alFormSync;$('#alCancel').onclick=()=>closeForms(true);
+  $('#alGo').onclick=()=>busy($('#alGo'),()=>{const fx=$('#alFixture').value,name=$('#alName').value.trim(),a=$('#alA').value.trim(),b=$('#alB').value.trim();if(!fx&&(!a||!b)){formErr($('#alErr'),a?'The after photo is missing.':'The before photo is missing.',a?'#alB':'#alA');return null;}const body=fx?{flow:'align',fixture:fx}:{flow:'align',a,b};if(name)body.seq=name;return makeJob($('#alErr'),body,fx?null:['align',[a,b]],AL_FIELDS);});}
+ if(empty){['#alFixture','#alA','#alB','#alName'].forEach(q=>{$(q).value='';});alFormSync();formErr($('#alErr'),'');}
  alFixtures();openForm('align',f,$('#alFixture').value?'#alFixture':'#alA');}
 
 // ------------------------------------------------------------------ the wiring
@@ -421,6 +477,8 @@ function alWire(){const v=S.view,p=$('#panel'),h=S.stage;wireCands(p);p.querySel
  const hosts=['align','review','finish','skeptic'],w=$('#viewerWrap');
  // the stage's head stands in the side column, so the picture starts where the panel does
  const hd=p.querySelector(':scope > .head');if(hd){if(w&&hosts.includes(h))hd.remove();else hd.outerHTML=alHead(stageOf(h));}
+ // the completed export's stage shows After alone until there is a Before to wipe it against, and the wipe from then on
+ if(h==='finish'){const has=!!alDone(v);if(!S.vw.finish||S.vw.finish.has!==has)S.vw.finish=Object.assign(alSeed('finish'),has?{}:{cmp:'single',a:'whole'},{has});}
  if(!S.vw[h]&&(hosts.includes(h)||h==='render')){S.vw[h]=alSeed(h);if(h==='skeptic'){const ss=alLookSources(v);S.vw[h].a=(ss[0]||{}).id;S.vw[h].b=(ss[1]||{}).id;}}
  if(w&&hosts.includes(h))renderViewer();
  if(h==='render'){const mine=alPlain(v);if(S.cand&&!mine.some(c=>c.name===S.cand.name)){S.cand=null;S.render=null;}if(mine.length)showNewest(mine);}}
@@ -433,6 +491,12 @@ $('#panel').addEventListener('click',e=>{if(!S.view||!S.view.align||S.stage!=='r
 $('#panel').addEventListener('change',e=>{if(!S.view||!S.view.align||S.stage!=='review'||e.target.id!=='srcA')return;const st=vstate();if(AL_ALONE.includes(st.a)&&st.cmp!=='single'){st.cmp='single';renderViewer();}});
 $('#panel').addEventListener('click',e=>{const b=e.target.closest('[data-al]');if(!b||b.disabled)return;const act=()=>AL_ACT[b.dataset.al](b);const oops=x=>setMsg(x.message,'bad');
  if(AL_SENDS.includes(b.dataset.al))busy(b,async()=>act()).catch(oops);else{setMsg('');act();}});
+// the line moved by your hand or by its keys, not put on an edge by the bar: your word on the edges is then the next step, for
+// this match and this outline
+function alEdgeKey(v){return alMode(v)+((alSubject(v)||{}).at||'');}
+const alMoved=e=>{if(!S.view||!S.view.align||S.stage!=='review'||vstate().cmp!=='wipe')return;const st=alSt(),k=alEdgeKey(S.view);if(st.moved!==k){st.moved=k;renderNext();}};
+$('#panel').addEventListener('pointerup',e=>{if(e.target.closest('#cmpStack')&&!drawing())alMoved(e);},true);
+$('#panel').addEventListener('keydown',e=>{if(e.target.id==='wipeHandle'&&/^Arrow(Left|Right)$/.test(e.key))alMoved(e);if(e.target.id==='alCorners'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const b=document.querySelector('[data-al="corners"]');if(b)busy(b,async()=>alCorners()).catch(x=>setMsg(x.message,'bad'));}},true);
 // what lies over the picture: a box shows it, the slider beside it says how strongly
 $('#panel').addEventListener('input',e=>{const t=e.target,o=S.view&&S.view.align&&alSt().ov;if(!o)return;if(t.dataset.op){o[t.dataset.op]=+t.value;applyCompare();}
  if(t.dataset.alk==='import_fixture.name')knobState(S.view,stageOf('import_fixture')).name=t.value;});
@@ -442,7 +506,13 @@ $('#panel').addEventListener('change',e=>{const t=e.target,o=S.view&&S.view.alig
  if(t.checked&&t.dataset.ov==='mask'&&!['after','before'].includes(st.a))st.a='after';
  renderViewer();});
 
+// where a pair stands, in the words of the bar: the red first, then what is saved, then what holds
+function alStands(v){const A=v.align,last=lastRun(stageIn(v,'align')),held=AL_MODES.filter(m=>alHeld(v,m)).map(m=>A.modes[m]),n=A.exports.length,k=A.completed.length;
+ if(!held.length){const cut=last&&['failed','lost','refused'].includes(last.state)?Object.values(A.modes).filter(Boolean).map(r=>r.chip):[];return cut.length?(cut.includes('refused')?{t:'does not line up',c:'bad',k:'align.refused'}:{t:'the alignment stopped',c:'bad',k:'align.failed'}):{t:'not lined up yet',c:'',k:'align.not_tried'};}
+ if(n||k)return {t:[n?count(n,'clip'):'',k?count(k,'completed export'):''].filter(Boolean).join(', '),c:'ok',k:'align.saved'};
+ return held.some(r=>r.chip==='done')?{t:'lined up',c:'ok',k:'align.ready'}:{t:'below its bar',c:'bad',k:'align.below_the_bar'};}
 Object.assign(flowEntry('align'),{
+ stands:alStands,brief:s=>s.name==='render'?(alVal(s,'frame')==='after'?'After':'Before')+'\'s frame, '+(alVal(s,'aspect')==='original'?'the photo\'s shape':alVal(s,'aspect')):s.name==='align'?AL_WORDS[alMode(S.view)].s:'',
  panels:{import:alImport,import_fixture:alFixture,align:alAlign,review:alReview,render:alRender,finish:alFinish,measure:alMeasure,skeptic:alSkeptic},
  wire:alWire,sources:alSources,side:alSide,over:alOver,candList:alClipList,candActs:alClipOver,plots:alPlots,numbers:alNumbers,settings:alSettings,wireSettings:alWireSettings,runKnobs:alRunKnobs,
  newJob:openAlignForm,inputsWord:'photos',hosts:['align','review','render','finish'],axis:['render'],
@@ -450,5 +520,5 @@ Object.assign(flowEntry('align'),{
  groups:[['Prepare',['import','align']],['Compare',['review']],['Save',['render','finish']],['Judge',['skeptic']]],
  // the wall stages wait for what they read, so a plain pair keeps the three groups of the core (ruling 50)
  shows:(v,n)=>n==='skeptic'?v.align.judge:n==='finish'?alHeld(v,'surface')||v.align.completed.length>0:n==='measure'?v.align.completed.length>0:true,
- next:alNext,acts:alActs,baseName:k=>(k.mode+'_'+k.style+'_'+k.aspect).replace(/:/g,'x'),
+ next:alNext,acts:alActs,baseName:k=>(AL_WORDS[k.mode].s+'_'+k.style+'_'+k.aspect).replace(/:/g,'x'),
  graph:{hosts:['align','render'],cost:{align:'The result of the match you picked is replaced',render:'A new clip under the next free name',finish:'A new completed export under the next free name',measure:'A new measure of the export the inspector names',import_fixture:'The two photos are copied into fixtures/'}}});

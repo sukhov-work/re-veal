@@ -2,25 +2,36 @@
 // grouped by scene with their filter, then the models and the keys at the foot; the loop's new-job form and the form
 // that opens an older run folder, which stand on the start screen (home.js).
 'use strict';
-Object.assign(S,{openGroups:{},filter:'',jobTab:null});
+Object.assign(S,{openGroups:{},filter:'',jobTab:null,stands:{}});
 // One group per scene and flow, the newest job first and the group with the newest job on top (68 jobs were 6 scenes).
 // The rail and the start screen draw the same groups; GET /api/jobs holds every field.
 function jobStamp(j){return String(j.created||'');}
 function jobGroups(jobs){const by=new Map();jobs.slice().sort((a,b)=>jobStamp(a)<jobStamp(b)?1:-1).forEach(j=>{const k=j.flow+'/'+j.seq;if(!by.has(k))by.set(k,{key:k,flow:j.flow,seq:j.seq,jobs:[]});by.get(k).jobs.push(j);});return [...by.values()];}
 function jobDay(j){return jobStamp(j).slice(0,16).replace('T',' ');}
-// where a job stands, in a chip with a word: its round, else its renders, else its last render's state
-function jobStands(j){if(j.round)return chip('round '+j.round+(j.graded?' graded':(j.ungraded_by_his_word?' left ungraded':' waits for your grade')),j.graded?'ok':'info','chip.round');
+// Where a job stands. GET /api/jobs says nothing of an alignment or of a still that would not line up, so the rail read "no
+// render yet" for a refused pair and a calm count beside a red bar (the critique of 2026-12-26, 18; T149). A flow's `stands`
+// reads the words from the job's own view, as the bar does; they are kept by the row's state, so a poll asks for nothing twice.
+function standsKey(j){return [j.id,j.last_render,j.last_attempt,j.candidates,j.unjudged,j.round,j.graded,j.running.length].join('|');}
+function keepStands(j,v){const f=j&&(FLOW_UI[v.job.flow]||{}).stands;if(!f)return;const k=standsKey(j),s=f(v)||{};if(JSON.stringify(S.stands[k])===JSON.stringify(s))return;S.stands[k]=s;document.querySelectorAll('[data-stands="'+CSS.escape(j.id)+'"]').forEach(x=>{x.innerHTML=jobStands(j);});}
+// one job after the other, and only the rows on the screen: the rail draws first and corrects itself
+let standsRun=false;
+async function readStands(){if(standsRun)return;standsRun=true;try{for(const x of [...document.querySelectorAll('#jobs [data-stands]')]){const j=S.jobs.find(q=>q.id===x.dataset.stands);if(j&&(FLOW_UI[j.flow]||{}).stands&&!S.stands[standsKey(j)])await jobThumbs(j);}}finally{standsRun=false;}}
+// in a chip with a word: the flow's own word, else its round, else its renders, else its last render's state
+function jobStands(j){const own=S.stands[standsKey(j)];if(own&&own.t)return chip(own.t,own.c,own.k);if(j.round)return chip('round '+j.round+(j.graded?' graded':(j.ungraded_by_his_word?' left ungraded':' waits for your grade')),j.graded?'ok':'info','chip.round');
  if(j.candidates)return chip(count(j.candidates,'render')+(j.unjudged?(j.unjudged===j.candidates?', no second look yet':', '+j.unjudged+' without a second look'):''),j.unjudged?'info':'ok','chip.candidates');
  return j.last_render==='none'?chip('no render yet','','chip.none'):(j.last_render==='done'?chip('drafts only','','chip.draft'):stateChip(j.last_render));}
-function jobRow(j){return '<li class="job" data-id="'+esc(j.id)+'" data-hint="region.rail" data-detail="'+esc(j.id+(j.source?' · from '+j.source:''))+'" tabindex="-1" aria-current="'+(j.id===S.jid)+'"><div class="name">'+esc(j.seq)+' <span class="muted">'+esc(flowWord(j.flow))+'</span></div><div class="meta">'+esc(jobDay(j))+(j.source&&j.source!==j.seq?' · '+esc(j.source):'')+'</div><div class="stands">'+jobStands(j)+(j.last_attempt?' '+chip('last run '+stateWord(j.last_attempt),stateClass(j.last_attempt),'chip.'+j.last_attempt):'')+(j.adopted?' '+chip('adopted'):'')+'</div></li>';}
+function jobRow(j){return '<li class="job" data-id="'+esc(j.id)+'" data-hint="region.rail" data-detail="'+esc(j.id+(j.source?' · from '+j.source:''))+'" tabindex="-1" aria-current="'+(j.id===S.jid)+'"><div class="name">'+esc(j.seq)+' <span class="muted">'+esc(flowWord(j.flow))+'</span></div><div class="meta">'+esc(jobDay(j))+(j.source&&j.source!==j.seq?' · '+esc(j.source):'')+'</div><div class="stands"><span data-stands="'+esc(j.id)+'">'+jobStands(j)+'</span>'+(j.last_attempt?' '+chip('last run '+stateWord(j.last_attempt),stateClass(j.last_attempt),'chip.'+j.last_attempt):'')+(j.adopted?' '+chip('adopted'):'')+'</div></li>';}
 function matchJob(j,q){return !q||(j.seq+' '+flowWord(j.flow)+' '+(j.source||'')+' '+j.id).toLowerCase().includes(q);}
-async function loadJobs(){S.jobs=await api('/api/jobs');drawJobs();drawTasks();const reqs=await api('/api/requests');drawRequests(reqs);drawHomeJobs();}
+async function loadJobs(){const was=S.jobs;S.jobs=await api('/api/jobs');
+ // a run that ended changed what its job holds, while the row reads as it did before the run
+ was.filter(j=>j.running.length).forEach(j=>{const now=S.jobs.find(x=>x.id===j.id);if(now&&!now.running.length)[S.stands,S.thumbs].forEach(m=>{delete m[standsKey(now)];});});
+ if(S.view&&S.view.job.id===S.jid)keepStands(S.jobs.find(j=>j.id===S.jid),S.view);drawJobs();drawTasks();const reqs=await api('/api/requests');drawRequests(reqs);drawHomeJobs();}
 function drawJobs(){const ul=$('#jobs'),q=S.filter.trim().toLowerCase();const sig=JSON.stringify([S.jobs,S.jid,q,S.openGroups]);if(sig===S.jobsSig)return;S.jobsSig=sig;const fk=focusKey(ul);
  const gs=jobGroups(S.jobs.filter(j=>matchJob(j,q)));
  ul.innerHTML=gs.length?gs.map(g=>{const at=g.jobs.findIndex(j=>j.id===S.jid),open=S.openGroups[g.key]!==undefined?S.openGroups[g.key]:at>0||!!q;const more=g.jobs.length-1;
   return jobRow(g.jobs[0])+(more?'<li class="jobmore" data-group="'+esc(g.key)+'" data-hint="control.job_group" tabindex="-1" role="button" aria-expanded="'+open+'">'+(open?'hide ':'')+count(more,'earlier job')+'</li>'+(open?g.jobs.slice(1).map(jobRow).join(''):''):'');}).join(''):'<li class="muted railnote">'+(S.jobs.length?'no job matches "'+esc(S.filter)+'"':'no jobs yet')+'</li>';
  $('#jobCount').textContent=S.jobs.length?String(S.jobs.length):'';$('#jobFilter').hidden=S.jobs.length<8&&!q;
- wireJobs(ul);if(fk)restoreFocus(ul,fk);}
+ wireJobs(ul);if(fk)restoreFocus(ul,fk);readStands();}
 // the list is one Tab stop: the open job, else the last one opened, else the first; the arrows move, Enter opens
 function wireJobs(ul){const rows=[...ul.querySelectorAll('.job,.jobmore')];if(!rows.length)return;let last=null;try{last=localStorage.getItem('studio_job');}catch(e){}
  const tab=rows.find(x=>x.dataset.id&&x.dataset.id===S.jobTab)||rows.find(x=>x.dataset.id===S.jid)||rows.find(x=>x.dataset.id===last)||rows[0];tab.tabIndex=0;
@@ -49,6 +60,6 @@ function openLoopForm(){openForm('loop',$('#newForm'),'#newFolder');}
 $('#newCancel').onclick=()=>closeForms(true);
 $('#btnAdopt').onclick=()=>openForm('loop',$('#adoptForm'),'#adoptRoot');
 $('#adoptCancel').onclick=()=>openLoopForm();
-$('#newGo').onclick=()=>busy($('#newGo'),()=>makeJob($('#newErr'),{flow:'loop',folder:$('#newFolder').value.trim(),seq:$('#newSeq').value.trim()||undefined},['loop',$('#newFolder').value]));
+$('#newGo').onclick=()=>busy($('#newGo'),()=>makeJob($('#newErr'),{flow:'loop',folder:$('#newFolder').value.trim(),seq:$('#newSeq').value.trim()||undefined},['loop',$('#newFolder').value],{folder:'#newFolder',seq:'#newSeq'}));
 $('#adoptGo').onclick=()=>busy($('#adoptGo'),()=>makeJob($('#adoptErr'),{flow:'loop',adopt:$('#adoptRoot').value.trim(),seq:$('#adoptSeq').value.trim()}));
 Object.assign(flowEntry('loop'),{newJob:openLoopForm,inputsWord:'stills',start:{order:1,title:'Make a loop',takes:'2 to 10 photos of one scene, from a folder',word:'loop'}});

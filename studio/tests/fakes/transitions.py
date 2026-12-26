@@ -130,7 +130,9 @@ def cmd_pair(a: argparse.Namespace) -> int:
         },
         "correspondence_s": round(time.time() - t0, 4),
         "render_s": round(time.time() - t0, 4),
-        "total_s": round(time.time() - t0, 6),
+        # the process's id in the last digits: two quick runs took 2,424 µs each, and the report is then the same file
+        # (backlog T144; 2 of 60 runs on 2026-12-26)
+        "total_s": round(time.time() - t0, 6) + os.getpid() * 1e-12,
         "outputs": ["transition.mp4", "strip.jpg", "report.json"],
     }
     if cls == "B":

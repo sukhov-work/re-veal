@@ -109,6 +109,10 @@ HINTS: dict[str, dict[str, Any]] = {
         "Your word that the subject's edges meet. The bar goes on to the clip and does not ask again for this fit and this outline.",
         stage="review",
     ),
+    "control.align_no_match": H(
+        "Shows the ways on when the photos do not meet: the other match, the fit on a repainted surface, and the sliders. Nothing runs yet and nothing is lost.",
+        stage="review",
+    ),
     "control.align_to_transition": H(
         "Opens the form of a transition with these two photos filled in. It turns one photo into the other and asks for no shared detail.",
     ),
@@ -145,7 +149,7 @@ HINTS: dict[str, dict[str, Any]] = {
         "Puts the clip into your downloads folder. The export stays in the job.", stage="render"
     ),
     "control.align_save_photos": H(
-        "Saves the two photos at full size to your downloads folder: before.jpg and after_aligned.jpg from an alignment, or the files of an export.",
+        "Saves the two photos at full size to your downloads folder, on the frame the settings name. Before a clip on After's frame is saved, only the alignment's pair exists, on Before's frame; the button then says so.",
         stage="render",
     ),
     "control.align_open_export": H("Goes to the export: the clip's change, shape, length and frame.", stage="render"),
@@ -207,7 +211,7 @@ HINTS: dict[str, dict[str, Any]] = {
         source="reveal.py CFG, MODES",
     ),
     "align.refused": H(
-        "The tool could not fit this pair in this mode, and nothing was written: the photos share too little detail, or the relief inside your outline is too faint. The loose mode takes photos that differ more.",
+        "The tool could not fit this pair in this mode, and nothing was written: the photos share too little detail, or the surface inside your outline is too small or too faint. The loose mode takes photos that differ more.",
         stage="align",
         source="reveal.py estimate_alignment, surface_fit",
     ),
@@ -216,7 +220,7 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="align",
     ),
     "align.no_inlier_on_subject": H(
-        "Under a tenth of the points sit inside your outline. Check the subject's edges in the wipe; the surface mode is the second way to fit it. match_4 reads 0 of 481 on its box and is aligned.",
+        "Under a tenth of the points sit inside your outline; the chip says how many. Check the subject's edges in the wipe; the surface mode is the second way to fit it. match_4 reads 0 of 481 on its box and is aligned.",
         stage="align",
         source="STUDIO.md §14",
     ),
@@ -247,7 +251,7 @@ HINTS: dict[str, dict[str, Any]] = {
         source="STUDIO.md §14",
     ),
     "align.cuts_keep_box": H(
-        "This view cuts through a box you marked to keep. The export is not refused: use another view, or give the 4:5 window yourself in win45.",
+        "This view cuts through a box you marked to keep, before or after the export was made. Nothing is refused: use another view, or give the 4:5 window yourself in win45.",
         stage="finish",
         source=R,
     ),
@@ -316,6 +320,11 @@ HINTS: dict[str, dict[str, Any]] = {
         "The points inside your outline over all points of the map. The page counts them on each read, so a new outline needs no new run.",
         source=G,
     ),
+    "align.spread": H(
+        "How much of the before photo the points span: the area inside the line drawn round the outermost ones. The fit speaks for that part; under 15 % the bar asks you to look at the rest.",
+        source="views/align.py SPREAD_FLOOR; " + G,
+    ),
+    "align.saved": H("The clips and the completed exports this pair holds. The export stage lists them."),
     "align.held_out": H(
         "The surface mode keeps a quarter of its windows out of the fit and judges it by them: how many agree within 3 px, and their error in px of the full photo.",
         source=G,

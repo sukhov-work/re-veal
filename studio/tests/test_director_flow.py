@@ -245,7 +245,8 @@ def test_the_director_hints_use_the_flows_prefixes() -> None:
         k for k in DIRECTOR_HINTS if not k.startswith(prefixes)
     ]
     assert all(HINTS[k] is DIRECTOR_HINTS[k] for k in DIRECTOR_HINTS)
-    assert len(DIRECTOR_HINTS) == 196  # four rows of the phase B fix round: plans, next_knobs, planner_notes, set_group
+    # 196 after phase B's fix round; next_knobs went on 2026-12-26, since no control names it (backlog T154)
+    assert len(DIRECTOR_HINTS) == 195
     keys = {"pair", "concept", "canvas", "frames", "anchors", "layers", "info", "camera", "renderer_md5"}
     assert {k.split(".", 1)[1] for k in DIRECTOR_HINTS if k.startswith("anchors.")} == keys
     ro = DIRECTOR_HINTS["set.tr.edge"]["what"]

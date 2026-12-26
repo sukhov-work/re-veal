@@ -50,9 +50,8 @@ def get_mask(h: Handler, m: re.Match[str], body: Json) -> None:
     folder = job_root(h.app.settings, job) / "align" / mode
     if mode not in MODES or not folder.is_dir():
         raise StudioError(f"no alignment in the mode {mode} yet", 404)
-    with h.app.runner.state_lock:  # a rerun replaces the folder under this lock (Runner.finalize)
-        png = mask_overlay(folder, "change_mask.png")
-    h._file(png, cacheable=True)
+    # a rerun replaces the folder under this lock (Runner.finalize)
+    h._file(mask_overlay(folder, "change_mask.png", h.app.runner.state_lock), cacheable=True)
 
 
 def get_cut(h: Handler, m: re.Match[str], body: Json) -> None:

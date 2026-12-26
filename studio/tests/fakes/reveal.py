@@ -20,7 +20,8 @@ without --subject. The environment steers the rest:
 - FAKE_SLOW="align=2" spends that many seconds before writing;
 - FAKE_REFUSE="align" prints a FAILED: line and exits 2 with nothing written but the work folder;
 - FAKE_FEW="reshot,loose" refuses those modes with the real text for photos that share too little;
-- FAKE_SURFACE="grooves", "faint", "fit" or "bent" refuses the surface mode with one of the real fit's four sentences;
+- FAKE_SURFACE="grooves", "small", "faint", "fit" or "bent" refuses the surface mode with one of the real fit's five
+  sentences;
 - FAKE_BELOW="reshot" writes those modes with `passed` false (wall_1's numbers: 26 inliers, 1.18 px, 40);
 - FAKE_FAIL="align" exits 1 after a traceback line; FAKE_FAIL="video" does so after the stills are written, as the
   encoder's failure does.
@@ -45,6 +46,9 @@ FEW = (
 NO_FIT = {
     "grooves": "Could not find enough common relief (joints, cracks, seams) on the subject in the two photos. Check"
     " that the outline holds the same surface in both.",
+    "small": "The subject is too small for the surface mode: its outline spans 700 x 500 px of a 4032 x 3024 px BEFORE"
+    " photo. It holds 6 match windows of 320 px (3 across, 2 down); the fit needs 12, at least 2 across and 2 down."
+    " Outline more of the surface, or use larger photos.",
     "faint": "The relief on the subject is too faint or too regular to place the photo exactly (7 usable windows).",
     "fit": "The relief on the subject gave no consistent fit.",
     "bent": "The fit on the subject bends the AFTER photo out of shape. Check that the outline holds one flat surface.",

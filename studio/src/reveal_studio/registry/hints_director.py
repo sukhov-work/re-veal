@@ -105,7 +105,7 @@ CONTROL_HINTS: dict[str, dict[str, Any]] = {
         stage="page",
     ),
     "control.director_grade": H(
-        "His grade per clip in the picks shape: one picture, content transforms, nothing invented, acceptable as-is and a note, with the marked frames; the best clip per plan; his words verbatim beside them.",
+        "Your grade per clip in the picks shape: one picture, content transforms, nothing invented, acceptable as-is and a note, with the marked frames; the best clip per plan; your words as you typed them beside them.",
         stage="grades",
         source="director_page.py:155-160",
     ),
@@ -141,9 +141,6 @@ DIRECTOR_HINTS: dict[str, dict[str, Any]] = {
     ),
     "director.plans": H(
         "The plans this job can render: the pair's frozen plans under scripts/research/plans/ and the plans saved in this job. The plan panel opens the newest frozen plan."
-    ),
-    "director.next_knobs": H(
-        "The knobs the panel's run button sends, read-only here: the plan, the concept, the set dict and the command. Change them in the plan panel and in the resolve or render panel."
     ),
     "director.planner_notes": H(
         "The planner's idea for this concept and its risk note, from the plan file, folded under the timeline.",

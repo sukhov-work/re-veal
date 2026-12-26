@@ -6,6 +6,8 @@ The align view:
   {"modes":   {mode: run | null},           one run per mode of reveal.py; null when the mode never ran
    "inliers": {mode: summary | null},       the inlier map's numbers; the points stay in geometry.json
    "annotations": [...],                    jobs/annotations.load
+   "bars":    {mode: {...}},                what each mode asks of a fit (registry/align.BARS)
+   "photos":  {"A": {...} | null, "B": ...}, each photo before any run: a reduced picture and the whole one's size
    "sources": [...],                        the pictures the viewer can show, per finished mode
    "exports": [...],                        the finished exports with their files
    "completed": [...],                      the completed exports of a surface alignment (views/finish.py)
@@ -34,7 +36,8 @@ from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import job_root
 from reveal_studio.media.align import picture_size
 from reveal_studio.media.pair import step_series
-from reveal_studio.registry.align import MODES, REFUSALS, TUNE_KEYS
+from reveal_studio.media.pictures import photo_picture
+from reveal_studio.registry.align import BARS, MATCH_NAMES, MODES, REFUSALS, TUNE_KEYS
 from reveal_studio.registry.flows import identity_of
 from reveal_studio.runner.argv_align import subject_of
 from reveal_studio.views.base import TileContext, TileFn, attempt_note, base_render_view, done_wall, skeptic_state
@@ -45,6 +48,14 @@ THUMB_SUFFIXES = (".jpg", ".jpeg", ".png")
 """The originals the studio's thumbnails read (cv2.imread); any other shows the first alignment's preview instead."""
 SUBJECT_FLOOR = 0.1
 """Under this share of inliers inside the subject's outline the map carries its chip (decision 12)."""
+SPREAD_FLOOR = 0.15
+"""Under this share of BEFORE inside the hull of the fit's points, the page asks for a look at the rest of the picture
+and no longer says of the whole of it that the photos line up; it never says that the fit is wrong. PROVISIONAL
+(2026-12-26, 20 fits of 10 fixture pairs; benchmarks/runs/2026-12-26/studio/agents/c_critique_final.md, finding 3, and
+c_studio_fixes.md). Under it: wall_2 strict 3.5 % and loose 4.0 %, wall_1 strict 7.8 % and loose 11.2 %, all on the
+wrong part of the photo, and mismatch_7 strict 3.7 %, right on its far buildings alone. Over it: match_1 loose 16.5 %,
+match_3 strict 19.8 %, wall_2 surface 22.1 %, wall_1 surface 33.3 %, and match_1, match_2, match_4 and match_5 strict at
+37.2 to 73.7 %. The nearest right fit stands 1.5 points above it."""
 DEFAULT_FPS = 30
 """reveal.py's CFG video_fps; the decode reads the real one."""
 STILLS = {"before": "before.jpg", "after": "after_aligned.jpg"}
@@ -153,9 +164,41 @@ def _mask_url(d: Path, job: Json, folder: Path, mode: str, rec: Json) -> str | N
     return url and f"/api/jobs/{job['id']}/align/mask/{mode}.png?{url.rsplit('?', 1)[1]}"
 
 
+def spread(pts: list[Any], size: list[int]) -> float | None:
+    """The share of the photo inside the convex hull of the points (Andrew's monotone chain; both in px of the whole
+    photo): 0 for points on one line, None without points."""
+    if not pts:
+        return None
+
+    def chain(ps: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        out: list[tuple[float, float]] = []
+        for p in ps:
+            while len(out) > 1 and _turn(out[-2], out[-1], p) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+
+    ps = sorted({(float(x), float(y)) for x, y in pts})
+    hull = chain(ps) + chain(ps[::-1])
+    twice = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(hull, hull[1:] + hull[:1], strict=True))
+    return round(abs(twice) / 2 / (size[0] * size[1]), 4)
+
+
+def _turn(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _map_chip(n: int | None, total: int) -> str | None:
+    """The map's chip under a tenth of the points inside the outline (decision 12), with the count it has."""
+    if n is None or n / total >= SUBJECT_FLOOR:
+        return None
+    return f"{n} of {total} points on the subject" if n else "no inlier on the subject"
+
+
 def inlier_summary(settings: Settings, d: Path, job: Json, run: Json | None) -> Json | None:
-    """The inlier map's numbers from geometry.json: the tool's count, the points it wrote, and how many of them lie in
-    the subject's outline. The share is computed on each read, so a new outline needs no new run. None before a run."""
+    """The inlier map's numbers from geometry.json: the tool's count, the points it wrote, how much of BEFORE they span,
+    and how many of them lie in the subject's outline. The shares are computed on each read, so a new outline needs no
+    new run. None before a run."""
     if run is None or not run.get("geometry"):
         return None
     g = read_json(job_root(settings, job) / "align" / run["mode"] / "geometry.json")
@@ -165,13 +208,16 @@ def inlier_summary(settings: Settings, d: Path, job: Json, run: Json | None) -> 
     outline = subject(d, job)
     n = sum(inside(x, y, outline["pts"]) for x, y in pts) if outline and pts else None
     share = None if n is None else round(n / len(pts), 4)
+    span = spread(pts, g["size_a"]) if g.get("size_a") else None
     return {
         **{k: g.get(k) for k in ("mode", "method", "inliers", "rmse_px", "passed", "held_out")},
         **{k: g.get(k) for k in ("size_a", "size_b", "crop", "full_scale")},
         "points": len(pts),
         "inside": n,
         "share": share,
-        "chip": "no inlier on the subject" if share is not None and share < SUBJECT_FLOOR else None,
+        "chip": _map_chip(n, len(pts)),
+        "spread": span,
+        "narrow": span is not None and span < SPREAD_FLOOR,
         "geometry": run["geometry"],
         "picture": run["before_full"],
     }
@@ -204,6 +250,18 @@ def sources(settings: Settings, job: Json, modes: dict[str, Json | None]) -> lis
             out += row
         out += _source(folder, "mask", mode, "Change mask", run["mask"], "preview_before.jpg")
         out += _source(folder, "inliers", mode, "Inlier map", run["before_full"], "before_full.jpg")
+    return out
+
+
+def photos(settings: Settings, d: Path, job: Json) -> dict[str, Json | None]:
+    """Each photo as it can be looked at and drawn on before any run: a reduced picture (`path`, `w`, `h`) and the whole
+    photo's `size` in px; None for a HEIC or a RAW one, which the first alignment makes a picture of (backlog T147)."""
+    out: dict[str, Json | None] = {"A": None, "B": None}
+    for i, row in enumerate(job.get("inputs") or []):
+        pic = photo_picture(settings, d, job, i)
+        if pic and row.get("role") in out:
+            url = f"/api/jobs/{job['id']}/photo/{i}.jpg?m={str(row['sha256'])[:8]}"
+            out[row["role"]] = {"path": url, "w": pic["w"], "h": pic["h"], "size": pic["size"]}
     return out
 
 
@@ -247,8 +305,10 @@ def align_view(settings: Settings, d: Path, job: Json) -> Json:
     completed = completed_exports(settings, d, job, recs)
     return {
         "modes": modes,
+        "bars": BARS,
         "inliers": {m: inlier_summary(settings, d, job, run) for m, run in modes.items()},
         "annotations": load(d, job),
+        "photos": photos(settings, d, job),
         "sources": sources(settings, job, modes),
         "exports": exports(settings, d, job),
         "completed": completed,
@@ -302,8 +362,8 @@ def tile_import_fixture(ctx: TileContext, v: Json, latest: Json | None) -> None:
 def _numbers(run: Json) -> str:
     m = run["metrics"]
     return (
-        f"{run['mode']} · {m.get('method')} · {m.get('inliers')} inliers · rmse {m.get('rmse_px')} px · confidence"
-        f" {m.get('confidence')}"
+        f"{MATCH_NAMES[run['mode']]} · {m.get('inliers')} points · drift {m.get('rmse_px')} px · "
+        f"{m.get('confidence')} of 100"
     )
 
 
@@ -324,7 +384,7 @@ def tile_align(ctx: TileContext, v: Json, latest: Json | None) -> None:
     if v["state"] == "below the bar":
         v["chip_key"] = "align.below_the_bar"
     if run.get("metrics") is not None and latest["state"] not in ("running", "cancelling"):
-        others = [r["mode"] for r in held if r["mode"] != run["mode"]]
+        others = [MATCH_NAMES[r["mode"]] for r in held if r["mode"] != run["mode"]]
         v["detail"] = _numbers(run) + (f" · also {', '.join(others)}" if others else "")
         v["thumb"] = run["stills"]["preview_after"]
         s = view["inliers"][run["mode"]]
@@ -340,7 +400,7 @@ def tile_review(ctx: TileContext, v: Json, latest: Json | None) -> None:
         v["detail"] = "waits for an alignment"
         return
     v["state"], v["chip_key"] = "ready", "align.ready"
-    v["detail"] = f"{', '.join(r['mode'] for r in held)} to compare"
+    v["detail"] = f"{', '.join(MATCH_NAMES[r['mode']] for r in held)} to compare"
     v["thumb"] = held[0]["stills"]["preview_before"]
 
 

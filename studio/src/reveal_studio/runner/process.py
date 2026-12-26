@@ -27,7 +27,19 @@ from pathlib import Path
 
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
-from reveal_studio.fs import Json, inside, log, md5_file, now_iso, read_json, rel, stamp, tail_lines, write_json
+from reveal_studio.fs import (
+    Json,
+    inside,
+    log,
+    md5_file,
+    now_iso,
+    read_json,
+    rel,
+    sha256_file,
+    stamp,
+    tail_lines,
+    write_json,
+)
 from reveal_studio.jobs.candidates import candidates, rounds
 from reveal_studio.jobs.grades import write_import_request
 from reveal_studio.jobs.plans import run_warnings
@@ -99,6 +111,20 @@ def drop_work(folder: Path, names: list[str]) -> None:
         folder.rmdir()
 
 
+def copied_anyway(settings: Settings, rec: Json) -> str:
+    """For a copy into fixtures/ that was cut (cancelled, or its server stopped) after its photos got their names: the
+    sentence that says so, else "". Without it the name reads "taken" and nothing says why (review F7). The sha256s
+    tell this pair from another one of that name."""
+    if rec["stage"] != "import_fixture":
+        return ""
+    name = str((rec.get("knobs") or {}).get("name") or "")
+    for side, want in zip(("S", "F"), rec.get("inputs") or [], strict=False):
+        found = settings.fixtures / f"{name}_{side}{Path(want['path']).suffix}"
+        if not found.is_file() or sha256_file(found) != want["sha256"]:
+            return ""
+    return f"; the copy had finished: both photos are in fixtures/ as {name}, and no request for their row was written"
+
+
 def _written_since(p: Path, term: str | None, rec: Json) -> bool:
     """Whether the stage's terminal file (`p` itself for a file, else `p/term`) was written after the record started:
     a run that finished, not an output an earlier run left (an in-place page, a relation or a prep that a rerun
@@ -113,14 +139,15 @@ def _written_since(p: Path, term: str | None, rec: Json) -> bool:
 class Runner:
     """Holds the children this process started (`procs`), the records re-attached after a restart (`watching`), the
     records left to another live server (`left`, one log line each), the lock every record write takes (`state_lock`)
-    and this server's own name on its records (`me`: its pid and its start)."""
+    and this server's own name on its records (`me`: its pid and its start). The first three name a record by its job's
+    folder and its id: two jobs that start one stage in one second share the id (review F2)."""
 
     def __init__(self, settings: Settings, flags: ScriptFlags) -> None:
         self.settings = settings
         self.flags = flags
-        self.procs: dict[str, subprocess.Popen[bytes]] = {}
-        self.watching: set[str] = set()
-        self.left: set[str] = set()
+        self.procs: dict[tuple[str, str], subprocess.Popen[bytes]] = {}
+        self.watching: set[tuple[str, str]] = set()
+        self.left: set[tuple[str, str]] = set()
         self.state_lock = threading.Lock()
         self.me = (os.getpid(), started_at(os.getpid()))
 
@@ -138,7 +165,7 @@ class Runner:
             rs = rounds(d)
             if rs and not rs[-1].get("grade") and not rs[-1].get("ungraded_by_his_word"):
                 raise StudioError(
-                    f"round {rs[-1]['n']} has no grade text: save his words, or mark the round ungraded by his word, "
+                    f"round {rs[-1]['n']} has no grade text: save your words, or leave the round ungraded, "
                     "before the next round's first full render",
                     409,
                     {"round": rs[-1]["n"]},
@@ -220,7 +247,7 @@ class Runner:
             rec["previous"] = previous
         if links or stage.get("scratch"):
             rec["work"] = links + list(stage.get("scratch") or [])  # finalize takes these out of the finished folder
-        self.procs[rid] = p  # before the record: a poll that reads a running record finds its child here
+        self.procs[d.name, rid] = p  # before the record: a poll that reads a running record finds its child here
         write_json(rec_dir / "stage.json", rec)
         threading.Thread(target=self._wait, args=(d, rid, p), daemon=True).start()
         log(f"{job['id']} {rid}: pid {p.pid}: {' '.join(argv)}")
@@ -231,7 +258,7 @@ class Runner:
         try:
             self.finalize(d, rid, rc)
         finally:  # after the record: a poll that found neither the child nor its process would write "lost"
-            self.procs.pop(rid, None)
+            self.procs.pop((d.name, rid), None)
 
     def finalize(self, d: Path, rid: str, rc: int | None) -> Json | None:
         """Writes the terminal state of a record from its exit code (None: unknown, after a restart) and its files."""
@@ -265,7 +292,9 @@ class Runner:
             failed_line = next((ln for ln in reversed(lines) if ln.startswith("FAILED:")), None)
             if rec["state"] == "cancelling":
                 rec["state"] = "cancelled"
-                rec["reason"] = "cancelled; the server restarted before the record was written"
+                rec["reason"] = "cancelled; the server restarted before the record was written" + copied_anyway(
+                    self.settings, rec
+                )
                 if (
                     out_part is not None
                     and out_part.exists()
@@ -324,7 +353,9 @@ class Runner:
                 return read_json(rec_dir / "stage.json") or rec  # that server's record stands; nothing is written here
             elif rc is None:
                 rec["state"] = "lost"
-                rec["reason"] = "the server restarted while the stage ran and no terminal file was found: run it again"
+                rec["reason"] = "the server restarted while the stage ran and no terminal file was found" + (
+                    copied_anyway(self.settings, rec) or ": run it again"
+                )
                 if (
                     out_part is not None
                     and out_part.exists()
@@ -460,7 +491,7 @@ class Runner:
     def _watch_pid(self, d: Path, rid: str, pid: int) -> None:
         while self.pid_alive(pid):
             time.sleep(1)
-        self.watching.discard(rid)
+        self.watching.discard((d.name, rid))
         self.finalize(d, rid, None)
 
     @staticmethod
@@ -498,11 +529,11 @@ class Runner:
     def reconcile(self, d: Path, rec: Json) -> Json:
         """A running record whose process this server did not start. Another live server runs it: left alone, since that
         server writes its end. Else, once claimed: alive → watched; gone → done from its files, else lost."""
-        if rec.get("state") not in ("running", "cancelling") or rec["id"] in self.procs:
+        if rec.get("state") not in ("running", "cancelling") or (d.name, rec["id"]) in self.procs:
             return rec
         if self._owned_elsewhere(rec):
-            if f"{d.name}/{rec['id']}" not in self.left:
-                self.left.add(f"{d.name}/{rec['id']}")
+            if (d.name, rec["id"]) not in self.left:
+                self.left.add((d.name, rec["id"]))
                 log(f"{d.name} {rec['id']}: left to the studio server that runs it (pid {rec['server_pid']})")
             return rec
         if self._owner(rec) not in (None, self.me):
@@ -512,8 +543,8 @@ class Runner:
             log(f"{d.name} {rec['id']}: taken over from the server pid {rec['server_pid']}, which is gone")
             rec = claimed
         if self.pid_alive(rec["pid"], rec):
-            if rec["id"] not in self.watching:
-                self.watching.add(rec["id"])
+            if (d.name, rec["id"]) not in self.watching:
+                self.watching.add((d.name, rec["id"]))
                 threading.Thread(target=self._watch_pid, args=(d, rec["id"], rec["pid"]), daemon=True).start()
                 log(f"{d.name} {rec['id']}: pid {rec['pid']} still runs after a restart; re-attached")
             return rec
@@ -536,7 +567,7 @@ class Runner:
         """SIGTERM to the record's process group after the pid identity check, SIGKILL after 5 s; the .part removed."""
         rec_dir = record_dir(d, rid)
         rec: Json = read_json(rec_dir / "stage.json")
-        if rec["state"] == "running" and rid not in self.procs and not self.pid_alive(rec["pid"], rec):
+        if rec["state"] == "running" and (d.name, rid) not in self.procs and not self.pid_alive(rec["pid"], rec):
             return self.reconcile(d, rec)  # the process is gone (or the pid is a stranger's): no signal
         with self.state_lock:
             rec = read_json(rec_dir / "stage.json")
@@ -546,7 +577,7 @@ class Runner:
             write_json(rec_dir / "stage.json", rec)
         with contextlib.suppress(ProcessLookupError):
             os.killpg(rec["pid"], signal.SIGTERM)
-        p = self.procs.get(rid)
+        p = self.procs.get((d.name, rid))
         deadline = time.time() + 5
         while self.pid_alive(rec["pid"]) and time.time() < deadline:
             time.sleep(0.2)
@@ -556,7 +587,7 @@ class Runner:
         if p is not None:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 p.wait(timeout=5)
-        self.procs.pop(rid, None)
+        self.procs.pop((d.name, rid), None)
         with self.state_lock:
             rec = read_json(rec_dir / "stage.json")
             rec["state"] = "cancelled"
@@ -564,7 +595,7 @@ class Runner:
             rec["wall_s"] = round(
                 (dt.datetime.fromisoformat(rec["ended"]) - dt.datetime.fromisoformat(rec["started"])).total_seconds(), 1
             )
-            rec["reason"] = "cancelled by you"
+            rec["reason"] = "cancelled by you" + copied_anyway(self.settings, rec)
             out_part = (self.settings.root / rec["out_part"]) if rec.get("out_part") else None
             if (
                 out_part is not None

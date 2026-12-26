@@ -9,8 +9,8 @@ const PE={jid:null,plan:null,from:'',base:'null',hist:[],cur:-1,sel:{k:'plan'},t
   name:'',words:'',faster:'',focus:null,focusNext:null,hits:[],variants:{}};
 // The state of each job's editor (friction 16 of the critique of 2026-12-26: another job's plan panel dropped an unsaved
 // plan without a word). PE is the open job's; peFor puts it aside and brings that job's back.
-const PE_KEEP=['plan','from','base','hist','cur','sel','tab','json','jsonErr','name','words','faster'],PE_JOBS={};
-function peBlank(jid){return {jid,plan:null,from:'',base:'null',hist:[],cur:-1,sel:{k:'plan'},tab:'bars',json:null,jsonErr:'',name:'',words:'',faster:''};}
+const PE_KEEP=['plan','from','base','hist','cur','sel','tab','json','jsonErr','name','words','faster','opened','others'],PE_JOBS={};
+function peBlank(jid){return {jid,plan:null,from:'',base:'null',hist:[],cur:-1,sel:{k:'plan'},tab:'bars',json:null,jsonErr:'',name:'',words:'',faster:'',opened:false,opening:'',others:false};}
 function peFor(jid){if(PE.jid===jid)return;if(PE.jid)PE_JOBS[PE.jid]=Object.fromEntries(PE_KEEP.map(k=>[k,PE[k]]));Object.assign(PE,peBlank(jid),PE_JOBS[jid]||{});}
 // how many changes the job's editor holds that no saved plan has
 function peUnsaved(jid){const st=PE.jid===jid?PE:PE_JOBS[jid];return st&&st.plan?planDiff(JSON.parse(st.base),st.plan).length:0;}
@@ -88,11 +88,15 @@ function peTimeline(plan){let cur=null,f=0,est=false;return (plan.timeline||[]).
 
 // ------------------------------------------------------------------ the panel
 function panelPlan(){
-  peFor(S.view.job.id);
+  peFor(S.view.job.id);peOpenSaved();
   const ae=document.activeElement;const inside=!!(ae&&ae.closest&&ae.closest('#pe'));
   const k=inside?peKey(ae):null;if(k){PE.focus=k;queueMicrotask(peAfter);}  // after renderPanel's innerHTML
   pePending=false;
-  return stageSay('plan')+'<div id="pe">'+peHTML()+'</div>';}
+  return '<div id="pe">'+peHTML()+'</div>';}
+// A job that holds a saved plan opens the editor on it (the main thread's ruling of 2026-12-26: it stood on "an empty plan"):
+// the one the next render takes when it is saved here, else the newest. Once a job, so a plan you put aside stays aside.
+function peOpenSaved(){const v=S.view,jid=v.job.id;if(PE.plan||PE.opened||!v.plans.length)return;PE.opened=true;const next=loopPlanRef(v),ref=String(next).startsWith('job:')?next:newestPlan(v).ref,name=ref.split(':')[1];PE.opening=name;
+  planOf(ref).then(p=>{if(PE.jid!==jid)return;PE.opening='';if(PE.plan)return;pePut(ref,p,nextPlan(name));peRender();}).catch(e=>{if(PE.jid!==jid)return;PE.opening='';setMsg(e.message,'bad');peRender();});}
 // Rebuilds the editor only; the focus returns to the element of the same data-pf (an action may name the next one),
 // and is never pulled into the editor from a control outside it.
 function peRender(){const box=$('#pe');pePending=false;if(!box)return;const ae=document.activeElement;const inside=!!(ae&&box.contains(ae));
@@ -103,10 +107,12 @@ function peKey(el){if(!el||!el.dataset)return null;if(el.dataset.pf)return el.da
 function peFind(k){if(k.startsWith('hint:')){const m=k.match(/^hint:(\d+):(.*)$/);const same=[...document.querySelectorAll('#pe .hint')].filter(x=>x.dataset.hint===m[2]);return same[+m[1]]||null;}return document.querySelector('#pe [data-pf="'+CSS.escape(k)+'"]');}
 function peAfter(){if(!PE.focus)return;const el=peFind(PE.focus);if(el)focusQuiet(el);}
 function peHTML(){
-  const v=S.view;const opt=(p,t)=>'<option value="'+esc(p.ref)+'"'+(PE.from===p.ref?' selected':'')+'>'+esc(t)+'</option>',cut=t=>t?' · '+t.slice(0,60):'';
+  const v=S.view;const opt=(p,t)=>'<option value="'+esc(p.ref)+'"'+(PE.from===p.ref?' selected':'')+'>'+esc(t)+'</option>',cut=t=>t?' · '+t.slice(0,60):'',own=v.frozen_plans.filter(p=>p.seq===v.job.seq),far=v.frozen_plans.filter(p=>p.seq!==v.job.seq);
   let h='<div class="pe-top"><label class="label muted" for="peFrom">start from</label><select id="peFrom" data-pf="from" data-name="pe:from" data-hint="control.plan_load"><option value="">an empty plan</option>'
     +(v.plans.length?'<optgroup label="saved in this job">'+v.plans.map(p=>opt(p,p.name+cut(p.title))).join('')+'</optgroup>':'')+'<optgroup label="a first plan for these stills"><option value="starter:">'+esc(starterWords(stillCount(v)))+'</option></optgroup>'
-    +'<optgroup label="the plan library: plans of other scenes">'+v.frozen_plans.map(p=>opt(p,p.name+(p.seq?', for '+p.seq:''))).join('')+'</optgroup></select><button class="btn" data-pa="load" data-pf="btn:load" data-hint="control.plan_load">load</button>'+hintBtn('control.plan_load');
+    // the library's plans of this scene; those of another one, each made for other photos, open behind one line (finding 33)
+    +(own.length?'<optgroup label="the plan library, for '+esc(v.job.seq)+'">'+own.map(p=>opt(p,p.name)).join('')+'</optgroup>':'')
+    +(PE.others||far.some(p=>p.ref===PE.from)?'<optgroup label="the plan library: plans of other scenes">'+far.map(p=>opt(p,p.name+(p.seq?', for '+p.seq:''))).join('')+'</optgroup>':far.length?'<option value="others:">'+far.length+' plans of other scenes…</option>':'')+'</select><button class="btn" data-pa="load" data-pf="btn:load" data-hint="control.plan_load">load</button>'+hintBtn('control.plan_load');
   if(PE.plan){const n=planDiff(JSON.parse(PE.base),PE.plan).length;const tl=peTimeline(PE.plan);const last=tl[tl.length-1];
     h+='<div class="seg" role="group" aria-label="editor view"><button data-pa="tab" data-tab="bars" data-pf="tab:bars" data-hint="control.plan_json" aria-pressed="'+(PE.tab==='bars')+'">bars</button><button data-pa="tab" data-tab="json" data-pf="tab:json" data-hint="control.plan_json" aria-pressed="'+(PE.tab==='json')+'">JSON</button></div>'+hintBtn('control.plan_json');
     h+='<button class="btn" data-pa="undo" data-pf="btn:undo" data-hint="control.plan_undo"'+(PE.cur>0?'':' disabled')+' aria-keyshortcuts="Meta+Z Control+Z">undo</button>'+hintBtn('control.plan_undo')+'<button class="btn" data-pa="redo" data-pf="btn:redo" data-hint="control.plan_redo"'+(PE.cur<PE.hist.length-1?'':' disabled')+' aria-keyshortcuts="Shift+Meta+Z Shift+Control+Z">redo</button>'+hintBtn('control.plan_redo');
@@ -114,7 +120,7 @@ function peHTML(){
     h+='<span class="pe-faster"><input id="peFaster" data-pf="faster" data-name="pe:faster" data-hint="control.plan_faster" inputmode="decimal" value="'+esc(PE.faster)+'" aria-label="percent faster"><span class="unit">% faster</span><button class="btn" data-pa="faster" data-pf="btn:faster" data-hint="control.plan_faster">apply</button>'+hintBtn('control.plan_faster')+'</span>';
     h+='<span class="pe-total data">'+(last?(last.anyEst?'≈':'')+last.total+'<span class="unit">f</span> · '+(last.total/25).toFixed(2)+'<span class="unit">s at 25 fps</span>':'0<span class="unit">f</span>')+'</span>';}
   h+='</div>';
-  if(!PE.plan)return h+'<div class="empty">'+(v.plans.length?'Pick a plan above to edit it as bars and forms.':'No plan yet. The bar above makes a first one for these '+stillCount(v)+' stills; or pick one of another scene here and change it.')+'</div>';
+  if(!PE.plan)return h+'<div class="empty">'+(v.plans.length?(PE.opening?'Opening '+esc(PE.opening)+'…':'Pick a plan above to edit it as bars and forms.'):'No plan yet. The bar above makes a first one for these '+stillCount(v)+' stills; or pick one of another scene here and change it.')+'</div>';
   PE.hits=planHits(PE.plan);
   if(PE.json!==null&&PE.jsonErr&&PE.tab==='bars')h+='<div class="msg bad">The JSON tab holds text that does not parse ('+esc(PE.jsonErr)+'): the bars show the last valid plan. <button class="btn ghost" data-pa="tab" data-tab="json" data-pf="btn:fixjson" data-hint="control.plan_json">fix it</button><button class="btn ghost" data-pa="json-discard" data-hint="control.plan_json" data-pf="btn:discard">discard the text</button></div>';
   if(PE.hits.length)h+='<div class="pe-hits"><span class="label">'+PE.hits.length+' ruled value'+(PE.hits.length>1?'s':'')+'</span> '+PE.hits.map(w=>{const m=w.path.match(/^\/(timeline|effects)\/(\d+)/);return '<button class="btn ghost data" data-hint="chip.ruled_out" data-pa="sel" data-k="'+(m&&m[1]==='effects'?'fx':(m?'step':'plan'))+'" data-i="'+(m?m[2]:'')+'" data-pf="hit:'+esc(w.path)+'">'+esc(w.path)+' = '+esc(JSON.stringify(w.value))+'</button>';}).join(' ')+'</div>';
@@ -127,22 +133,25 @@ function peJsonTab(){
     '<p class="muted pe-keys">The bars tab shows each key\'s sentence, default and units beside its field. Methods: '+S.reg.methods.map(m=>'<code>'+esc(m)+'</code>').join(' ')+'; eases: '+S.reg.eases.map(m=>'<code>'+esc(m)+'</code>').join(' ')+'.</p>';}
 
 // ------------------------------------------------------------------ the bars
-function barLabel(r){const st=r.st;if(!('to' in st))return 'hold · '+r.n+' f';const m=st.method||'rife';
+// what a bar does, in words: "hold, 12 frames", "8 in-betweens (rife, sine)"
+function barLabel(r){const st=r.st;if(!('to' in st))return 'hold, '+count(r.n,'frame');const m=st.method||'rife';
   if(m==='cut')return 'cut';
-  const e=st.ease||(m==='sheets'?'linear':'smooth');
-  return m+(m==='snap'||m==='rewind'?'':' · '+e)+(st.through?' · through '+st.through.join(', '):'')+(m==='sheets'&&st.sheets?' · '+st.sheets.length+' sheets':'')+' · '+(r.est?'≈':'')+r.n+' f';}
+  const e=st.ease||(m==='sheets'?'linear':'smooth'),how=[m].concat(m==='snap'||m==='rewind'?[]:[e]).concat(m==='sheets'&&st.sheets?[st.sheets.length+' sheets']:[]).join(', ');
+  return (r.est?'≈':'')+count(r.n,GEN_METHODS.includes(m)?'in-between':'frame')+' ('+how+')'+(st.through?', through '+st.through.join(', '):'');}
+// the pictures of the stills a bar shows: a hold its own, a chain the ones it passes; none before the stills are lined up
+function barStills(st){const n=((S.view.prep||{}).n)||0,ks='to' in st?(st.through||[]):[st.key];return ks.filter(k=>typeof k==='number'&&k<n).slice(0,8).map(k=>'<img src="/api/jobs/'+esc(encodeURIComponent(S.view.job.id))+'/thumb/still/'+k+'" alt="">').join('');}
 function peBarsTab(){
   const tl=peTimeline(PE.plan);const fx=PE.plan.effects||[];const sel=PE.sel;
   const hitSteps=new Set(PE.hits.map(w=>(w.path.match(/^\/timeline\/(\d+)/)||[])[1]).filter(x=>x!==undefined).map(Number));
   let bars=tl.map(r=>{const st=r.st;const m='to' in st?(st.method||'rife'):null;const cls=['pe-bar',m?'tr':'hold',m==='cut'?'cut':'',GEN_METHODS.includes(m)?'gen':'',hitSteps.has(r.i)?'ruled':''].join(' ');
-    const on=sel.k==='step'&&sel.i===r.i;const label=barLabel(r);const ends=m?('k'+(r.from==null?'?':r.from)+' → k'+r.to):('k'+st.key);
+    const on=sel.k==='step'&&sel.i===r.i;const label=barLabel(r);const ends=m?('still '+(r.from==null?'?':r.from)+' → '+r.to):('still '+st.key);
     const tabi=(on||(sel.k!=='step'&&r.i===0))?'0':'-1';
     if(m==='cut')return '<button class="'+cls+'" data-pa="sel" data-k="step" data-i="'+r.i+'" data-pf="bar:'+r.i+'" data-hint="region.plan_bars" tabindex="'+tabi+'" role="tab" aria-selected="'+on+'" aria-label="step '+r.i+': cut '+esc(ends)+'" title="step '+r.i+': cut '+esc(ends)+'"></button>';
     return '<button class="'+cls+'" style="flex-grow:'+Math.max(1,r.n)+'" data-pa="sel" data-k="step" data-i="'+r.i+'" data-pf="bar:'+r.i+'" data-hint="region.plan_bars" tabindex="'+tabi+'" role="tab" aria-selected="'+on+'" aria-label="step '+r.i+': '+esc(label)+', '+esc(ends)+'" title="step '+r.i+' · frames '+r.start+'–'+(r.start+r.n-1)+' · '+esc(label)+'">'+
-      '<span class="pe-end l data">'+(m?'k'+(r.from==null?'?':r.from):'k'+st.key)+'</span><span class="pe-lb">'+esc(label)+(hitSteps.has(r.i)?' · ruled':'')+'</span>'+(m?'<span class="pe-end r data">k'+r.to+'</span>':'')+'</button>';}).join('');
+      '<span class="pe-end">'+esc(ends)+'</span><span class="pe-pics">'+barStills(st)+'</span><span class="pe-lb">'+esc(label)+(hitSteps.has(r.i)?' · ruled':'')+'</span></button>';}).join('');
   if(!tl.length)bars='<span class="muted">no steps: add a hold</span>';
   let h='<div class="pe-main"><div class="pe-left">';
-  h+='<div class="pe-acts"><button class="btn" data-pa="add-hold" data-pf="btn:add-hold" data-hint="control.plan_add_hold">add a hold after</button>'+hintBtn('control.plan_add_hold')+'<button class="btn" data-pa="add-tr" data-pf="btn:add-tr" data-hint="control.plan_add_transition">add a transition after</button>'+hintBtn('control.plan_add_transition')+'<button class="btn" data-pa="move" data-d="-1" data-pf="btn:left" data-hint="control.plan_move"'+(sel.k==='step'&&sel.i>0?'':' disabled')+'>move left</button><button class="btn" data-pa="move" data-d="1" data-pf="btn:right" data-hint="control.plan_move"'+(sel.k==='step'&&sel.i<tl.length-1?'':' disabled')+'>move right</button>'+hintBtn('control.plan_move')+'<button class="btn" data-pa="remove" data-pf="btn:remove" data-hint="control.plan_remove"'+(sel.k==='step'||sel.k==='fx'?'':' disabled')+'>remove</button>'+hintBtn('control.plan_remove')+'<button class="btn" data-pa="sel" data-k="plan" data-hint="region.plan_form" data-pf="btn:plan" aria-pressed="'+(sel.k==='plan')+'">plan keys</button></div>';
+  h+='<div class="pe-acts"><button class="btn" data-pa="add-hold" data-pf="btn:add-hold" data-hint="control.plan_add_hold">add a hold after</button>'+hintBtn('control.plan_add_hold')+'<button class="btn" data-pa="add-tr" data-pf="btn:add-tr" data-hint="control.plan_add_transition">add a transition after</button>'+hintBtn('control.plan_add_transition')+'<button class="btn" data-pa="move" data-d="-1" data-pf="btn:left" data-hint="control.plan_move"'+(sel.k==='step'&&sel.i>0?'':' disabled')+'>move left</button><button class="btn" data-pa="move" data-d="1" data-pf="btn:right" data-hint="control.plan_move"'+(sel.k==='step'&&sel.i<tl.length-1?'':' disabled')+'>move right</button>'+hintBtn('control.plan_move')+'<button class="btn" data-pa="remove" data-pf="btn:remove" data-hint="control.plan_remove"'+(sel.k==='step'||sel.k==='fx'?'':' disabled')+'>remove</button>'+hintBtn('control.plan_remove')+'<button class="btn" data-pa="sel" data-k="plan" data-hint="region.plan_form" data-pf="btn:plan" aria-pressed="'+(sel.k==='plan')+'">the whole plan</button></div>';
   h+='<div class="label muted pe-rowlbl">timeline '+hintBtn('region.plan_bars')+'</div><div class="pe-bars" role="tablist" aria-label="the timeline, one bar per step">'+bars+'</div>';
   h+='<div class="label muted pe-rowlbl">effects over the loop '+hintBtn('region.plan_effects')+'</div><div class="pe-fxs" role="tablist" aria-label="the effects over the loop">'+(fx.length?fx.map((e,i)=>{const on=sel.k==='fx'&&sel.i===i;const ruled=PE.hits.some(w=>w.path.startsWith('/effects/'+i+'/'));return '<button class="pe-fx'+(ruled?' ruled':'')+'" data-pa="sel" data-k="fx" data-i="'+i+'" data-pf="fx:'+i+'" data-hint="region.plan_effects" role="tab" tabindex="'+(on||(sel.k!=='fx'&&i===0)?'0':'-1')+'" aria-selected="'+on+'">'+esc(fxLabel(e))+'</button>';}).join(''):'<span class="muted">no effects</span>')+'</div>';
   h+='<div class="pe-acts"><select id="peFxKind" data-pf="fxkind" data-name="pe:fxkind" data-hint="control.plan_add_effect" aria-label="effect kind">'+S.reg.effects.map(k=>'<option>'+esc(k)+'</option>').join('')+'</select><button class="btn" data-pa="add-fx" data-pf="btn:add-fx" data-hint="control.plan_add_effect">add an effect</button>'+hintBtn('control.plan_add_effect')+'</div>';
@@ -153,9 +162,10 @@ function fxLabel(e){const k=e.kind;const nums=Object.keys(e).filter(x=>x!=='kind
 // ------------------------------------------------------------------ the forms
 function peForm(){const s=PE.sel,p=PE.plan;
   if(s.k==='step'){const st=p.timeline[s.i];const groups=stepGroups(st);const r=peTimeline(p)[s.i];
-    return '<h3>step '+s.i+' · '+esc('to' in st?'a transition k'+(r.from==null?'?':r.from)+' → k'+st.to:'a hold on k'+st.key)+hintBtn('region.plan_form')+'</h3>'+peFields(st,'/timeline/'+s.i,groups);}
+    return '<h3>step '+s.i+' · '+esc('to' in st?'from still '+(r.from==null?'?':r.from)+' to still '+st.to:'a hold on still '+st.key)+hintBtn('region.plan_form')+'</h3>'+peFields(st,'/timeline/'+s.i,groups);}
   if(s.k==='fx'){const e=p.effects[s.i];return '<h3>effect '+s.i+' · '+esc(e.kind||'?')+hintBtn(((peSchema().groups.find(g=>g.group==='effect.'+e.kind)||{}).hint||'region.plan_form').replace(/\.$/,''))+'</h3>'+peFields(e,'/effects/'+s.i,['effect.'+e.kind,'effect']);}
-  return '<h3>the plan'+hintBtn('region.plan_form')+'</h3>'+peFields(p,'',['plan']);}
+  // the twelve keys of the whole plan rarely change; a press on a bar opens the keys of that step (finding 14)
+  return '<p class="muted">Press a bar to change that step.</p><details class="more" data-fold="planKeys"'+(S.fold.planKeys?' open':'')+'><summary data-hint="region.plan_form">keys of the whole plan: its title, sizes and limits</summary>'+peFields(p,'',['plan'])+'</details>';}
 // The entries of an element's groups in display order: the transition's keys (a method's override in their place),
 // the chain's, then the method's own; a group's own keys for the others.
 function peEntriesOf(groups){const all=peSchema().entries;const own=g=>all.filter(e=>e.group===g);
@@ -235,7 +245,7 @@ function starterWords(n){return n<3?'holds of 12, 8 in-betweens each way':'one m
 async function makeStarter(){const v=S.view,plan=starterPlan(v),name=freePlan('starter');const r=await api('/api/jobs/'+encodeURIComponent(v.job.id)+'/plans',{name,plan,words:'starter: the playbook\'s first recipe for '+stillCount(v)+' stills',author:'generator'});
   if(S.jid!==v.job.id)return;peFor(v.job.id);pePut(r.ref,plan,nextPlan(name));delete knobState(v,stageOf('render')).plan;S.stage='plan';S.sig=null;await openJob(v.job.id,true);}
 // a plan opened on one of its fields: a saved plan's own copy to edit, with the field's step selected and the field focused
-async function openPlanAt(ref,ptr){const plan=await planOf(ref);S.ask=null;peFor(S.jid);if(PE.from!==ref||!PE.plan)pePut(ref,plan,nextPlan(ref.split(':')[1]));PE.tab='bars';PE.sel=planStep(ptr||'');if(S.stage!=='plan')selectStage('plan');else peRender();if(ptr)peFocusField(ptr);}
+async function openPlanAt(ref,ptr){const plan=await planOf(ref);S.ask=null;peFor(S.jid);if(PE.from!==ref||!PE.plan)pePut(ref,plan,nextPlan(ref.split(':')[1]));PE.tab='bars';PE.sel=planStep(ptr||'');if(ptr&&PE.sel.k==='plan')S.fold.planKeys=true;if(S.stage!=='plan')selectStage('plan');else peRender();if(ptr)peFocusField(ptr);}
 function peFocusField(ptr){const el=document.querySelector('#pe [data-ptr="'+CSS.escape(ptr)+'"]');if(el){el.scrollIntoView({block:'center'});focusQuiet(el);}}
 function peStillAfter(i){const tl=peTimeline(PE.plan);return i>=0&&tl[i]?tl[i].to:(tl.length?tl[0].to:0);}
 function peInsert(st){const next=peClone(PE.plan);next.timeline=next.timeline||[];const i=PE.sel.k==='step'?PE.sel.i+1:next.timeline.length;next.timeline.splice(i,0,st);PE.sel={k:'step',i};PE.focusNext='bar:'+i;peCommit(next);}
@@ -258,7 +268,7 @@ function peFaster(){const raw=String(PE.faster).trim();if(raw===''){setMsg('type
 function peFlushJson(){if(PE.json===null)return true;try{const p=JSON.parse(PE.json);if(!isObj(p))throw new Error('the plan is a JSON object');PE.jsonErr='';const keep=PE.tab;if(JSON.stringify(p)!==PE.hist[PE.cur])peCommit(p);PE.json=null;PE.tab=keep;return true;}catch(e){PE.jsonErr=e.message;return false;}}
 async function peSave(){const v=S.view;if(!peFlushJson()){peRender();setMsg('the JSON text does not parse ('+PE.jsonErr+'): fix it or discard it before saving','bad');return;}
   // a plan with an empty required field is not saved: the field opens instead (friction 5)
-  const miss=planMissing(PE.plan);if(miss.length){PE.tab='bars';PE.sel=planStep(miss[0].ptr);peRender();peFocusField(miss[0].ptr);setMsg(missingSays(miss)+' Fill it in, then save.','bad');return;}
+  const miss=planMissing(PE.plan);if(miss.length){PE.tab='bars';PE.sel=planStep(miss[0].ptr);if(PE.sel.k==='plan')S.fold.planKeys=true;peRender();peFocusField(miss[0].ptr);setMsg(missingSays(miss)+' Fill it in, then save.','bad');return;}
   const name=PE.name.trim()||freePlan(v.job.seq);
   try{const r=await api('/api/jobs/'+encodeURIComponent(v.job.id)+'/plans',{name,plan:PE.plan,from:PE.from||undefined,words:PE.words});
     pePut(r.ref,PE.plan,nextPlan(name,[name]));PE.words='';delete knobState(v,stageOf('render')).plan;
@@ -286,12 +296,13 @@ function variantsControl(full){const st=variantsState(full);const by={};full.for
     if(a==='load')peLoad();else if(a==='undo')peUndo();else if(a==='redo')peRedo();else if(a==='save')peSave();else if(a==='faster')peFaster();
     else if(a==='tab'){if(PE.tab==='json'&&b.dataset.tab==='bars'&&!peFlushJson()){peRender();setMsg('the JSON text does not parse ('+PE.jsonErr+'): fix it, or discard the text to return to the last valid plan','bad');return;}PE.tab=b.dataset.tab;if(PE.tab==='json'&&!PE.jsonErr)PE.json=null;peRender();}
     else if(a==='json-discard'){PE.json=null;PE.jsonErr='';peRender();}
-    else if(a==='sel'){PE.sel=b.dataset.k==='plan'?{k:'plan'}:{k:b.dataset.k,i:+b.dataset.i};PE.focusNext=b.dataset.pf;peRender();}
+    else if(a==='sel'){PE.sel=b.dataset.k==='plan'?{k:'plan'}:{k:b.dataset.k,i:+b.dataset.i};if(b.dataset.pf==='btn:plan')S.fold.planKeys=true;PE.focusNext=b.dataset.pf;peRender();}
     else if(a==='add-hold')peAddHold();else if(a==='add-tr')peAddTr();else if(a==='move')peMove(+b.dataset.d);else if(a==='remove')peRemove();else if(a==='add-fx')peAddFx();
     else if(a==='clear'){const next=peClone(PE.plan);delAt(next,b.dataset.ptr);peCommit(next);}
     else if(a==='add-item'){const next=peClone(PE.plan);const p=b.dataset.ptr;const cur=getAt(next,p);if(Array.isArray(cur))cur.push({});else setAt(next,p,[{}]);peCommit(next);}
     else if(a==='del-item'){const next=peClone(PE.plan);delAt(next,b.dataset.ptr);peCommit(next);}});
   panel.addEventListener('change',e=>{const t=e.target;
+    if(t.id==='peFrom'&&t.value==='others:'){PE.others=true;peRender();const s=$('#peFrom');focusQuiet(s);if(s.showPicker)try{s.showPicker();}catch(x){}return;}
     if(t.dataset.pv!==undefined){const full=S.view.candidates.filter(c=>c.kind==='full');variantsState(full).off[t.dataset.pv]=!t.checked;renderPanel();const nb=document.querySelector('[data-pv="'+CSS.escape(t.dataset.pv)+'"]');if(nb)focusQuiet(nb);return;}
     if(!t.closest('#pe'))return;
     if(t.id==='peJson'){PE.json=t.value;if(peFlushJson())peRender();else{const er=$('#peJsonErr');if(er){er.className='pe-jerr bad';er.textContent='JSON: '+PE.jsonErr+'. The bars keep the last valid plan until the text parses.';}}return;}

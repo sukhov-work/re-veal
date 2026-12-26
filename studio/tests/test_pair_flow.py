@@ -256,6 +256,21 @@ def test_the_relation_runs_and_a_rerun_says_unchanged(settings: Settings, runner
     assert r2["script_md5"] == md5_file(settings.transitions)
 
 
+def test_two_runs_of_the_fake_never_write_one_report(tmp_path: Path, fixture_pair: str, settings: Settings) -> None:
+    """The test above needs two reports that differ, as the real script's do (backlog T144). The clock is held still
+    here. Mutation: the process's id taken out of the fake's total_s turns this red."""
+    held = (
+        "import runpy,sys,time;time.time=lambda:1.0;sys.argv=sys.argv[1:];runpy.run_path(sys.argv[0],None,'__main__')"
+    )
+    photos = [str(settings.fixtures / f"{fixture_pair}_{s}.jpg") for s in "SF"]
+    got = []
+    for _ in range(2):
+        cmd = [sys.executable, "-c", held, str(FAKES / "transitions.py"), "pair", *photos, "--out", str(tmp_path / "o")]
+        subprocess.run(cmd, check=True, capture_output=True, timeout=60)
+        got.append(md5_file(tmp_path / "o" / "report.json"))
+    assert got[0] != got[1]
+
+
 def test_the_relation_view_reads_the_report_the_bars_and_the_frame_urls(
     settings: Settings, runner: Runner, fixture_pair: str
 ) -> None:
@@ -597,7 +612,7 @@ def test_a_restart_reattaches_a_running_pair_render(
     runner.finalize = lambda *a, **k: None  # type: ignore[method-assign]  # the first server is gone (2026-11-05)
     r2 = Runner(settings, FLAGS)
     assert r2.reconcile(d, read_json(d / "stages" / rec["id"] / "stage.json"))["state"] == "running"
-    assert rec["id"] in r2.watching
+    assert (d.name, rec["id"]) in r2.watching
     done = wait_record(d, rec["id"], timeout=30)
     assert done["state"] == "done" and "finished after a restart" in done["note"]
     assert (d / "drafts/tiny_1/slow/transition.mp4").is_file() and not (d / "drafts/tiny_1/slow.part").exists()

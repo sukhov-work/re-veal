@@ -45,7 +45,7 @@ function dPlanPick(st){const v=S.view;const opts=dFrozen().map(p=>({ref:p.ref,la
  return '<label class="label muted" for="dPlan">plan</label><select id="dPlan" data-hint="control.director_plan">'+opts.map(o=>'<option value="'+esc(o.ref)+'"'+(o.ref===(st.ref||dDefaultRef())?' selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>'
   +'<label class="label muted" for="dConcept">concept</label><select id="dConcept" data-hint="control.director_concept" title="'+esc(((dConcept(st)||{}).id)||'')+'">'+(st.pv?st.pv.concepts.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===st.cid?' selected':'')+'>'+esc(c.id+(c.rank!=null?', the planner\'s '+(['first','second','third'][c.rank-1]||'no. '+c.rank)+' choice':''))+'</option>').join(''):'<option>…</option>')+'</select>';}
 // ---------------------------------------------------------------- import: the photos, the overlays, the element tables
-function dImport(){const v=S.view,dv=v.director,st=dSt();let h=stageSay('import');
+function dImport(){const v=S.view,dv=v.director,st=dSt();let h='';
  h+='<table><tr><th>photo '+hintBtn('director.photos')+'</th><th>file</th><th>sha256</th><th class="num">bytes</th><th class="num">elements</th><th class="num">mattes</th><th>elements without a matte</th></tr>'+['A','B'].map(s=>{const p=dv.photos[s],t=dv.tables[s]||{},m=dv.mattes[s]||{};return '<tr><td><span class="label d-side '+s.toLowerCase()+'">'+s+'</span></td><td>'+esc(p.name)+'</td><td class="data">'+esc(p.sha256.slice(0,16))+'…</td><td class="num">'+esc(p.bytes)+'</td><td class="num">'+esc(t.elements!=null?t.elements:'—')+'</td><td class="num">'+esc(m.count||0)+'</td><td class="data">'+(m.missing==null?'no layer table':(m.missing.length?dIds(m.missing):'none'))+'</td></tr>';}).join('')+'</table>';
  h+='<h3 style="margin-top:16px">Overlays '+hintBtn('control.director_overlay')+'</h3><div class="d-ovctl">'+['A','B'].map(s=>'<span class="label">'+s+'</span>'+['elements','disparity'].map(k=>'<label><input type="checkbox" class="dOv" data-side="'+s+'" data-kind="'+k+'"'+(st.ov[s][k]?' checked':'')+' data-hint="control.director_overlay"> '+k+'</label>').join('')).join('')+'<label><input type="checkbox" id="dBoth"'+(st.both?' checked':'')+' data-hint="control.director_both"> both photos together</label><label class="label muted">opacity <input type="range" id="dOp" min="0" max="100" value="'+esc(st.op)+'" data-hint="control.director_opacity" aria-label="overlay opacity"></label></div>';
  h+='<div class="d-stacks">'+['A','B'].map(s=>dStack(s)).join('')+'</div>';
@@ -70,15 +70,15 @@ function dOverlap(){const o=S.view.director.overlap||[];return '<div class="d-el
 // ---------------------------------------------------------------- Reveal's verdict (the shared branch)
 // the shared stage's run button and wording, as the pair's panel draws them (critique B, minor 6); a refusal shows
 // once, in its box (minor 5)
-function dVerdict(){const vd=S.view.verdict;let h=stageSay('verdict');
+function dVerdict(){const vd=S.view.verdict;let h='';
  if(!vd||vd.state==='none')return h+'<div class="empty">Optional: it tells whether Reveal can align the two photos '+hintBtn('director.verdict')+'. It takes 2 to 18 s.</div>';
  h+=vd.state==='refused'?'<div class="msg bad">'+chip('refused','bad')+' '+esc(plainReason(vd.reason))+hintBtn('verdict.refused')+'</div>':'<p>'+chip(vd.state,stateClass(vd.state))+(vd.reason?' <span class="muted">'+esc(vd.reason)+'</span>':'')+'</p>';
  h+='<p class="muted label">what the verdict means here '+hintBtn('director.verdict')+'</p>';if(vd.metrics)h+='<table>'+Object.entries(vd.metrics).filter(([,x])=>x==null||typeof x!=='object').map(([k,x])=>'<tr><td>'+esc(k)+'</td><td class="num">'+esc(x)+'</td></tr>').join('')+'</table>';
  return h;}
 // ---------------------------------------------------------------- resolve: the canvases, the anchors, the layers
 function dResolve(){const v=S.view,st=dSt(),rv=v.resolve,s=stageOf('resolve');dEnsurePlan(st);
- let h=stageSay('resolve');
- if(!rv)return h+'<div class="empty">Optional before a draft: it places the anchors and every layer in both photos, so you see what the plan does before a frame is drawn.</div>';
+ let h='';
+ if(!rv)return '<p class="muted">Optional before a draft: it places the anchors and every layer in both photos, so you see what the plan does before a frame is drawn.</p>'+pairPhotos();
  const cam=rv.camera||{};
  h+='<p class="muted"><span class="data">'+esc(rv.record)+'</span> · '+esc(rv.plan?refWords(rv.plan):'')+' · concept <span class="data">'+esc(rv.concept)+'</span>'+hintBtn('anchors.concept')+' · canvas <span class="data">'+esc((rv.canvas||[]).join('×'))+'</span> px'+hintBtn('anchors.canvas')+' · camera <span class="data">'+esc(cam.kind)+'</span>'+hintBtn('resolve.camera')+' · <span class="data">'+esc(rv.frames)+'</span> frames'+hintBtn('anchors.frames')+'</p>';
  h+='<p class="muted">anchors.json: <span class="data">'+rv.keys.map(k=>S.reg.hints['anchors.'+k]?'<span data-hint="anchors.'+esc(k)+'">'+esc(k)+'</span>':esc(k)).join(', ')+'</span> '+hintBtn('anchors.info')+' <a href="'+esc(rv.urls.anchors)+'" target="_blank" data-hint="control.show">open</a> · <a href="'+esc(rv.urls.info)+'" target="_blank" data-hint="control.show">info.json</a></p>';
@@ -97,7 +97,7 @@ function dCanvas(side,rv){const W=(rv.canvas||[1,1])[0],H=(rv.canvas||[1,1])[1];
 // the editing surface first (critique B, P2 7): the timeline, the concept's knobs, the command they make and the
 // buttons over the set dict; then the renderer's --set keys and the extra lines; the planner's Idea and Risk folded
 // last, each paragraph held to about 78 characters a line (the detector's line-length)
-function dPlan(){const st=dSt();dEnsurePlan(st);let h=stageSay('plan')+'<div class="d-row">'+dPlanPick(st)+'</div>';
+function dPlan(){const st=dSt();dEnsurePlan(st);let h='<div class="d-row">'+dPlanPick(st)+'</div>';
  if(st.err)h+='<div class="msg bad">'+esc(st.err)+'</div>';
  const c=dConcept(st);if(!c)return h+'<div class="empty">'+(st.loading?'Loading the plan…':'No director plan names this pair.')+'</div>';
  const pv=st.pv;
@@ -155,7 +155,7 @@ function dRows(rows,st,pre){let h='<table class="d-set"><tr><th>send</th><th>key
   h+='<tr class="'+(r.applies===false?'d-off':'')+(on?' d-changed':'')+'"><td><input type="checkbox" class="dSetOn" data-set="'+esc(r.set_key)+'" data-row="'+id+'"'+(on?' checked':'')+' data-hint="control.director_set" aria-label="'+esc('send '+r.set_key)+'"></td><td class="data">'+esc(r.set_key)+hintBtn(r.hint)+'</td><td class="data">'+esc(JSON.stringify(def))+'</td><td>'+dSetInput(id,r,v)+'</td><td class="muted d-when">'+esc(r.when)+'</td></tr>';});
  return h+'</table>';}
 function dReadSet(el){const t=el.dataset.type;if(el.type==='checkbox')return el.checked;if(t==='bool')return el.value==='true';if(t==='int'||t==='float'){const n=parseFloat(el.value);return isNaN(n)?null:n;}if(t==='str')return el.value;try{return JSON.parse(el.value);}catch(e){return el.value;}}
-function dQuote(a){return a.map(x=>/[\s"'<>]/.test(x)?"'"+x.replace(/'/g,"'\\''")+"'":x).join(' ');}
+function dQuote(a){return a.map(x=>!/^[\w@%+=:,./-]+$/.test(x)?"'"+x.replace(/'/g,"'\\''")+"'":x).join(' ');}
 function dCommand(st,draft){const v=S.view,c=dConcept(st);if(!c||!st.pv)return '';const set=dAllSet(st);const jd=v.job.root.replace(/\/run$/,'');const name=st.pv.stem+'_'+c.id+(st.tag?'-'+st.tag:'');
  const a=['.venv/bin/python','scripts/research/director_render.py',st.pv.path,(draft?jd+'/drafts/':v.job.root+'/')+name+'.part','--concept',c.id,'--max-long',String(draft?480:st.full),'--seconds',dSec(st.sec),'--fps',String(st.fps)];
  Object.keys(set).sort().forEach(k=>a.push('--set',k+'='+pyJson(set[k])));
@@ -193,7 +193,7 @@ function dCandActs(r){return r.record_knobs&&r.record_knobs.plan?'<div class="d-
 function dRunKnobs(name){const st=dSt();if(name==='resolve')return dResolveKnobs(st);if(name==='render')return dRenderKnobs(st,true);return null;}
 // ---------------------------------------------------------------- render: the shared viewer
 function dRender(){const v=S.view,st=dSt();dEnsurePlan(st);
- if(!v.candidates.length)return stageSay('render')+'<div class="empty">'+(stageOf('render').state==='running'?RENDERS_HERE:'No render yet. A 480 draft comes first; the full renders go on the review page.')+'</div>';
+ if(!v.candidates.length)return (stageOf('render').state==='running'?'<p class="muted">'+RENDERS_HERE+'</p>':'')+pairPhotos();
  return '<div id="viewerWrap"><div class="viewer"><div class="framewrap"><div class="frame" id="frameBox"></div></div><div class="vside" id="vside">'+stageHead(stageOf('render'),true)+candList()+'</div></div></div>';}
 function dWirePick(st){const pl=$('#dPlan');if(pl)pl.onchange=async()=>{dSnap(st);st.ref=pl.value;st.pv=null;st.set={};st.cid=null;try{await dLoadPlan(st,pl.value);}catch(e){st.err=e.message;}dRedraw();renderInspector();};
  const cs=$('#dConcept');if(cs)cs.onchange=()=>{dSnap(st);st.cid=cs.value;st.set={};dRedraw();renderInspector();};}
@@ -201,7 +201,7 @@ function dWireSide(){const rr=$('#dReRender');if(rr)rr.onclick=()=>busy(rr,()=>{
 function dRenderKnobs(st,draft){const c=dConcept(st);return {plan:st.ref||dDefaultRef(),concept:c?c.id:'',name:st.tag,draft:draft?480:0,max_long:parseInt(st.full,10)||1920,seconds:parseFloat(st.sec),fps:parseInt(st.fps,10),set:dAllSet(st)};}
 // ---------------------------------------------------------------- page and grades
 function dPage(){const v=S.view;const full=v.candidates.filter(c=>c.kind==='full');const bad=full.filter(c=>c.unjudged||(c.verdict&&c.verdict.verdict==='NOT READY'));const n=v.rounds.length+1;const pg=stageOf('page');
- let h=stageSay('page')+'<div class="cols"><div class="box"><h3>Build the page</h3>'+(full.length?'<p class="muted">'+full.length+' full render'+(full.length>1?'s':'')+': <span class="data">'+esc(full.map(c=>c.name).join(', '))+'</span></p>':'<p class="muted">no full render yet</p>')+(bad.length?gateMessage(bad):'');
+ let h='<div class="cols"><div class="box"><h3>Build the page</h3>'+(full.length?'<p class="muted">'+full.length+' full render'+(full.length>1?'s':'')+': <span class="data">'+esc(full.map(c=>c.name).join(', '))+'</span></p>':'<p class="muted">no full render yet</p>')+(bad.length?gateMessage(bad):'');
  const field=(id,label,val)=>'<label class="label muted" for="'+id+'" style="display:block;margin-top:6px">'+label+'</label><input id="'+id+'" data-hint="control.director_page" style="width:100%" value="'+esc(val)+'">';
  h+='<details class="more" data-fold="words"'+(S.fold.words?' open':'')+'><summary data-hint="control.page_words">its title, key, head and what to look at</summary>'+field('dpTitle','title',v.job.seq+': round '+n)+field('dpKey','key',v.job.id+'_r'+n)+field('dpHead','head (an HTML file in the repo)','')+field('dpKeyframes','keyframes.json of the generated helpers','');
  h+='<div class="label muted" style="margin-top:8px">per clip: what to look at and the faults to expect (the skeptic\'s answers fill them on the page)</div>'+full.map(c=>'<div class="d-note"><span class="data">'+esc(c.name)+'</span><input class="dpLook" data-name="'+esc(c.name)+'" data-hint="control.director_page" aria-label="'+esc('look at, '+c.name)+'" placeholder="look at"><input class="dpFaults" data-name="'+esc(c.name)+'" data-hint="control.director_page" aria-label="'+esc('faults to expect, '+c.name)+'" placeholder="faults to expect"></div>').join('');
@@ -209,32 +209,34 @@ function dPage(){const v=S.view;const full=v.candidates.filter(c=>c.kind==='full
  return h+pageFoot('control.director_page',pg.previous?' · <a href="'+esc(pg.previous)+'" target="_blank" data-hint="control.director_page">the previous page</a>':'')+'</div>';}
 function dSplit(name){const i=name.lastIndexOf('_');return i<0?{stem:name,ct:''}:{stem:name.slice(0,i),ct:name.slice(i+1)};}
 // The grades (critique B, P2 5; the drive's defect 6, retirement row 22): every round, newest first; a graded round
-// read-only with its picks file and his words; an ungraded round's form lists the renders its page shows, pre-filled
-// once from the newest picks file (the boxes, the notes and the best, never his words), as the workbench did
-// (director_ui.py:1113). The picks files are fetched once per job and path.
+// read-only with its picks file and your words; an ungraded round's form lists the renders its page shows, pre-filled
+// once from the newest picks file (the boxes, the notes and the best, never your words), as the workbench did
+// (director_ui.py:1113). The picks files are fetched once per job and path. The fields are drawn from this state each time
+// (`data-own`), the form says where it was filled in from, and a form nobody touched saves nothing: on 2026-12-26 it showed
+// empty boxes and saved the last round's picks (the critique's defect 1).
 function dPicksCache(){return S.dPicks||(S.dPicks={});}
 function dPickKey(r){return S.view.job.id+'/'+r.grade.picks;}
 async function dLoadPicks(){const v=S.view,rs=(v.rounds||[]).filter(r=>r.grade&&r.grade.picks),cache=dPicksCache();let fresh=false;
  for(const r of rs){const k=dPickKey(r);if(k in cache)continue;cache[k]=null;try{cache[k]=await api('/api/jobs/'+dEnc(v.job.id)+'/file/'+r.grade.picks);fresh=true;}catch(e){}}
  if(fresh&&S.view&&S.view.job.id===v.job.id&&JUDGE.includes(S.stage)&&!typing($('#panel')))renderPanel();}
-function dNewestPicks(){const rs=(S.view.rounds||[]).filter(r=>r.grade&&r.grade.picks).sort((a,b)=>b.n-a.n);for(const r of rs){const x=dPicksCache()[dPickKey(r)];if(x)return x;}return null;}
+function dNewestPicks(){const rs=(S.view.rounds||[]).filter(r=>r.grade&&r.grade.picks).sort((a,b)=>b.n-a.n);for(const r of rs){const x=dPicksCache()[dPickKey(r)];if(x)return Object.assign({round:r.n},x);}return null;}
 function dGr(st,n){const g=st.gr[n]||(st.gr[n]={clips:{},best:{},text:'',seeded:false,touched:false});
- if(!g.seeded&&!g.touched){const x=dNewestPicks();if(x){g.seeded=true;Object.entries(x.clips||{}).forEach(([nm,c])=>{const pr=c.props||{};g.clips[nm]={acceptable:!!c.acceptable,note:c.note||'',props:{one_picture:!!pr.one_picture,transforms:!!pr.transforms,not_invented:!!pr.not_invented}};});g.best=Object.assign({},x.best||{});}}
+ if(!g.seeded&&!g.touched){const x=dNewestPicks();if(x){g.seeded=true;g.from=x.round;Object.entries(x.clips||{}).forEach(([nm,c])=>{const pr=c.props||{};g.clips[nm]={acceptable:!!c.acceptable,note:c.note||'',props:{one_picture:!!pr.one_picture,transforms:!!pr.transforms,not_invented:!!pr.not_invented}};});g.best=Object.assign({},x.best||{});}}
  return g;}
 function dGClip(g,name){return g.clips[name]||(g.clips[name]={acceptable:false,note:'',props:{one_picture:false,transforms:false,not_invented:false}});}
-function dGrades(){const v=S.view,st=dSt();let h=stageSay('grades');
+function dGrades(){const v=S.view,st=dSt();let h='';
  if(!v.rounds.length)return h+'<div class="empty">No round yet: a round opens when the review page is built.</div>';
  dLoadPicks();
  return h+'<div class="cols">'+v.rounds.slice().reverse().map(r=>dRoundBox(st,r)).join('')+'</div>';}
-function dRoundBox(st,r){const v=S.view,n=r.n;let h='<div class="box"><h3>Round '+esc(n)+' '+roundChip(r)+'</h3><p class="muted">'+roundLine(r)+(r.override?'<br>'+esc(r.override):'')+'</p>';
+function dRoundBox(st,r){const v=S.view,n=r.n;let h='<div class="box"><h3>Round '+esc(n)+' '+roundChip(r)+'</h3><p class="muted">'+roundLine(r)+overrideLine(r)+'</p>';
  if(r.grade){const x=r.grade.picks?dPicksCache()[dPickKey(r)]:null;return h+'<div class="d-picks">'+pairPicksView(x)+'</div>'+(r.grade.text?'<blockquote class="d-words">'+esc(r.grade.text)+'</blockquote>':'')+'<p class="muted">saved '+esc(r.grade.at)+' on page md5 '+esc((r.grade.page_md5||'').slice(0,8))+'…'+(r.grade.picks?' · <a href="/api/jobs/'+esc(dEnc(v.job.id))+'/file/'+esc(r.grade.picks)+'" target="_blank" data-hint="control.director_grade">'+esc(r.grade.picks)+'</a>':'')+'</p></div>';}
  if(r.ungraded_by_his_word)return h+'<p class="muted">marked '+esc(r.ungraded_by_his_word.at)+'</p></div>';
- const g=dGr(st,n),marks=v.owner_frames||[];
+ const g=dGr(st,n),marks=v.owner_frames||[];if(g.seeded&&!g.touched)h+='<p class="muted">Filled in from round '+esc(g.from)+'. Change what is different, or type your words, then save.</p>';
  r.candidates.forEach(name=>{const c=dGClip(g,name);const fr=marks.filter(o=>o&&o.name===name&&o.kind==='full').map(o=>o.frame);
-  h+='<div class="d-clip"><h3><span class="data">'+esc(name)+'</span></h3><div class="d-props">'+[['one_picture','one picture'],['transforms','content transforms'],['not_invented','nothing invented']].map(([k,l])=>'<label><input type="checkbox" class="dgProp" data-round="'+n+'" data-name="'+esc(name)+'" data-prop="'+k+'"'+(c.props[k]?' checked':'')+' data-hint="control.director_grade"> '+l+'</label>').join('')+'<label><input type="checkbox" class="dgOk" data-round="'+n+'" data-name="'+esc(name)+'"'+(c.acceptable?' checked':'')+' data-hint="control.director_grade"> acceptable as-is</label>'+(fr.length?'<span class="muted">marked frames <span class="data">'+esc(fr.join(', '))+'</span></span>':'')+'</div><textarea class="dgNote" data-round="'+n+'" data-name="'+esc(name)+'" data-hint="control.director_grade" rows="2" aria-label="'+esc('your note on '+name)+'" placeholder="what is wrong, what should happen instead, which knob">'+esc(c.note)+'</textarea></div>';});
+  h+='<div class="d-clip"><h3><span class="data">'+esc(name)+'</span></h3><div class="d-props">'+[['one_picture','one picture'],['transforms','content transforms'],['not_invented','nothing invented']].map(([k,l])=>'<label><input type="checkbox" class="dgProp" data-own data-round="'+n+'" data-name="'+esc(name)+'" data-prop="'+k+'"'+(c.props[k]?' checked':'')+' data-hint="control.director_grade"> '+l+'</label>').join('')+'<label><input type="checkbox" class="dgOk" data-own data-round="'+n+'" data-name="'+esc(name)+'"'+(c.acceptable?' checked':'')+' data-hint="control.director_grade"> acceptable as-is</label>'+(fr.length?'<span class="muted">marked frames <span class="data">'+esc(fr.join(', '))+'</span></span>':'')+'</div><textarea class="dgNote" data-own data-round="'+n+'" data-name="'+esc(name)+'" data-hint="control.director_grade" rows="2" aria-label="'+esc('your note on '+name)+'" placeholder="what is wrong, what should happen instead, which knob">'+esc(c.note)+'</textarea></div>';});
  const stems=[...new Set(r.candidates.map(nm=>dSplit(nm).stem))];
- h+=stems.map(sm=>'<p><label class="label muted">best for <span class="data">'+esc(sm)+'</span> <select class="dgBest" data-round="'+n+'" data-stem="'+esc(sm)+'" data-hint="control.director_best"><option value="none">none</option>'+r.candidates.filter(nm=>dSplit(nm).stem===sm).map(nm=>{const ct=dSplit(nm).ct;return '<option value="'+esc(ct)+'"'+(g.best[sm]===ct?' selected':'')+'>'+esc(ct)+'</option>';}).join('')+'</select></label>'+hintBtn('control.director_best')+'</p>').join('');
- return h+'<div class="label muted">your words, kept as you type them</div><textarea class="dgText" data-round="'+n+'" data-hint="control.director_grade" aria-label="'+esc('your words for round '+n)+'">'+esc(g.text)+'</textarea><div class="pair-acts"><button class="btn dgSave" data-round="'+n+'" data-hint="control.director_grade">save your grade</button><button class="btn ghost dgSkip" data-round="'+n+'" data-hint="control.director_grade_skip">leave it ungraded</button></div></div>';}
+ h+=stems.map(sm=>'<p><label class="label muted">best for <span class="data">'+esc(sm)+'</span> <select class="dgBest" data-own data-round="'+n+'" data-stem="'+esc(sm)+'" data-hint="control.director_best"><option value="none">none</option>'+r.candidates.filter(nm=>dSplit(nm).stem===sm).map(nm=>{const ct=dSplit(nm).ct;return '<option value="'+esc(ct)+'"'+(g.best[sm]===ct?' selected':'')+'>'+esc(ct)+'</option>';}).join('')+'</select></label>'+hintBtn('control.director_best')+'</p>').join('');
+ return h+'<div class="label muted">your words, kept as you type them</div><textarea class="dgText" data-own data-round="'+n+'" data-hint="control.director_grade" aria-label="'+esc('your words for round '+n)+'">'+esc(g.text)+'</textarea><div class="pair-acts"><button class="btn dgSave" data-round="'+n+'" data-hint="control.director_grade">save your grade</button><button class="btn ghost dgSkip" data-round="'+n+'" data-hint="control.director_grade_skip">leave it ungraded</button></div></div>';}
 // the picks of round n: its own renders only, so a draft the page never showed is never graded
 function dPicks(st,n){const v=S.view,r=v.rounds.find(x=>x.n===n),g=dGr(st,n),clips={},marks=v.owner_frames||[],by={};v.candidates.forEach(c=>{if(c.kind==='full')by[c.name]=c;});
  r.candidates.forEach(name=>{const c=dGClip(g,name);const fr=marks.filter(o=>o&&o.name===name&&o.kind==='full').map(o=>o.frame);const x={acceptable:!!c.acceptable,note:c.note||'',props:{one_picture:!!c.props.one_picture,transforms:!!c.props.transforms,not_invented:!!c.props.not_invented},draft:false};if(by[name]&&by[name].record)x.render=by[name].record;if(fr.length)x.frames=fr;clips[name]=x;});
@@ -280,8 +282,8 @@ const D_REVIEW={hints:{ask:'control.request_skeptic',build:'control.director_pag
  build:without=>{const v=S.view,notes={};document.querySelectorAll('.dpLook,.dpFaults').forEach(i=>{const x=i.value.trim();if(!x)return;const n=notes[i.dataset.name]||(notes[i.dataset.name]={});n[i.classList.contains('dpLook')?'look':'faults']=x;});
   return sendReview('/page',{title:fieldOr('#dpTitle',pageTitle()),key:fieldOr('#dpKey',v.job.id+'_r'+(v.rounds.length+1)),head:fieldOr('#dpHead',''),keyframes:fieldOr('#dpKeyframes',''),notes,override:without||!!($('#dpOverride')||{}).checked},builtSays);},
  again:v=>({say:'Change the plan, then look at a draft.',act:dActs(stageIn(v,'render'))[0]}),
- save:n=>sendReview('/picks',dPicks(dSt(),n),()=>'Round '+n+' is graded: the picks file is saved, with your words as you typed them.'),
- skip:n=>sendReview('/picks',{round:n,ungraded_by_his_word:true})};
+ save:async n=>{const g=dGr(dSt(),n);if(!g.touched){setMsg(g.seeded?'These are your picks of round '+g.from+'. Change one or type your words, then save.':'Tick a box, choose the best or type your words first.','bad');const el=document.querySelector('.dgText[data-round="'+n+'"]');if(el)el.focus();return null;}return sendReview('/picks',dPicks(dSt(),n),()=>'Round '+n+' is graded: the picks file is saved, with your words as you typed them.');},
+ skip:n=>sendReview('/picks',{round:n,ungraded_by_his_word:true},()=>skippedSays(n))};
 // the next bar's rows: a draft first (the scene check beside it), the full render, then the review rows (next.js)
 function dNext(v,p){const now=runningRow(v)||failedRow(v,p);if(now)return now;const s=stageIn(v,'render'),[draft,full]=dActs(s);
  if(!v.frozen_plans.length&&!v.plans.length)return {key:'noplan',stage:'plan',say:'No plan names this pair yet.',why:'A Claude session writes one; the job can render once the plan names this pair.'};
@@ -360,7 +362,7 @@ function dRecord(r){const pv=r.provenance||{};let h='<section><h3>Provenance</h3
 async function dNewJob(){let f=$('#dNewForm');
  if(!f){$('#flowForms').insertAdjacentHTML('beforeend','<div id="dNewForm" class="newform" hidden><div class="field wide"><label class="label" for="dPair">a photo pair with a plan</label><select id="dPair" data-hint="control.director_pair"><option value="">loading…</option></select><div id="dPairInfo" class="muted small"></div></div><div class="acts"><button class="btn primary" id="dNewGo" data-hint="control.director_new_job">start the clip</button><button class="btn ghost" id="dNewCancel" data-hint="control.director_new_job">cancel</button></div><div id="dNewErr" class="formerr" role="alert"></div></div>');
   f=$('#dNewForm');$('#dNewCancel').onclick=()=>closeForms(true);
-  const go=$('#dNewGo');go.onclick=()=>busy(go,()=>makeJob($('#dNewErr'),{flow:'director',pair:$('#dPair').value}));}
+  const go=$('#dNewGo');go.onclick=()=>busy(go,()=>makeJob($('#dNewErr'),{flow:'director',pair:$('#dPair').value},null,{fixture:'#dPair'}));}
  openForm('director',f,'#dPair');const sel=$('#dPair');if(sel.dataset.loaded)return;
  let pairs=[];try{pairs=await api('/api/pairs');}catch(e){$('#dNewErr').textContent=e.message;return;}
  const ph=p=>p.photos?['A','B'].map(s=>{const x=p.photos[s];return s+' '+x.file+(x.layers?' · '+x.elements+' elements, '+x.mattes+' mattes':' · no layer table');}).join('; '):(p.missing||'photos missing');

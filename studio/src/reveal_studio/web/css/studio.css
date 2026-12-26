@@ -41,10 +41,11 @@ td{padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 td.num{text-align:right}
 tr:hover td{background:var(--raised)}
 .unit{color:var(--muted);margin-left:4px}
-.hint{display:inline-block;width:14px;height:14px;line-height:12px;text-align:center;border:1px solid var(--line-strong);border-radius:3px;color:var(--muted);font:500 10px/12px var(--sans);cursor:help;margin-left:4px;vertical-align:middle;background:none;padding:0}
+.hint{display:inline-block;width:14px;height:14px;line-height:12px;text-align:center;border:1px solid var(--line-strong);border-radius:3px;color:var(--muted);font:500 .75rem/12px var(--sans);cursor:help;margin-left:4px;vertical-align:middle;background:none;padding:0}
 .hint:hover,.hint:focus{color:var(--text);border-color:var(--amber)}
 #pop{position:fixed;z-index:40;max-width:420px;background:var(--panel);border:1px solid var(--line-strong);border-radius:6px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:0.8125rem;line-height:1.45;display:none;pointer-events:none}
-#pop .k{font-family:var(--mono);color:var(--text);margin-bottom:4px}
+#pop .k{color:var(--text);font-weight:600;margin-bottom:4px}
+#pop .meta.key{font-family:var(--mono);overflow-wrap:anywhere}
 #pop .meta{color:var(--muted);margin-top:6px;font-size:0.75rem}
 #pop .meta code{color:var(--text)}
 .shell{display:grid;grid-template-columns:240px minmax(0,1fr) 320px;height:100vh}
@@ -58,7 +59,7 @@ tr:hover td{background:var(--raised)}
 .job{padding:8px 16px 8px 14px;border-left:2px solid transparent;cursor:pointer}
 .job:hover{background:var(--raised)}
 .job[aria-current="true"]{border-left-color:var(--amber);background:var(--raised)}
-.job .name{font-weight:600;word-break:break-all}
+.job .name{font-weight:600;overflow-wrap:anywhere}
 .job .meta{color:var(--muted);font-size:0.75rem;margin:2px 0 4px}
 .kv{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 16px}
 .rail .kv{flex-wrap:wrap}
@@ -92,7 +93,8 @@ tr:hover td{background:var(--raised)}
 .inspector h3{display:flex;align-items:center}
 .knob{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .knob .key{font-family:var(--mono);font-size:0.8125rem}
-.knob .key.changed{color:var(--amber);font-weight:600}
+.knob .key.changed{color:var(--text);font-weight:700}
+.knob .key.changed::before{content:'';display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;background:var(--text);border-radius:1px}
 .knob .what{grid-column:1/-1;color:var(--muted);font-size:0.75rem}
 .knob input,.knob select{width:160px}
 .knob input[type=checkbox]{width:14px}

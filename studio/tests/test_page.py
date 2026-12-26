@@ -67,3 +67,111 @@ def test_nothing_on_the_page_speaks_of_its_reader_as_he() -> None:
     for name, text in JS.items():
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("//"))
         assert not re.findall(r"\bhis (?:words|note|word)\b(?!')", re.sub(r"ungraded\(? by his word", "", code)), name
+
+
+# ---------------------------------------------------------------- the fix round of 2026-12-26 (c_critique_final.md)
+
+
+def entry_keys(src: str) -> set[str]:
+    """The keys of every object a script merges into a flow's entry: the names at depth one of the literal's braces,
+    strings and templates skipped."""
+    keys: set[str] = set(re.findall(r"flowEntry\('\w+'\)\.(\w+)=", src))
+    for m in re.finditer(r"Object\.assign\(flowEntry\('\w+'\),\{", src):
+        i, depth, quote, start = m.end(), 1, "", True
+        while depth:
+            c = src[i]
+            if quote:
+                if c == "\\":
+                    i += 1
+                elif c == quote:
+                    quote = ""
+            elif c in "'\"`":
+                quote = c
+            elif src.startswith("//", i):
+                i = src.index("\n", i)
+                continue
+            elif c in "{[(":
+                depth += 1
+            elif c in "}])":
+                depth -= 1
+            elif c == "," and depth == 1:
+                start = True
+                i += 1
+                continue
+            elif start and (k := re.match(r"\s*(\w+):", src[i:])):
+                keys.add(k.group(1))
+            if c.strip():
+                start = False
+            i += 1
+    return keys
+
+
+def test_the_comment_above_flow_ui_names_every_key_of_an_entry() -> None:
+    """The main thread's ruling of 2026-12-26 (backlog T158). Mutation: a key taken out of the comment, or one added to
+    a flow's entry alone, turns this red."""
+    keys = set().union(*(entry_keys(t) for t in JS.values()))
+    assert {"panels", "next", "stands", "runIds", "over", "side", "numbers", "shows", "graph"} <= keys, sorted(keys)
+    comment = JS["core"].split("// FLOW_UI:")[1].split("const FLOW_UI={}")[0]
+    assert sorted(k for k in keys if not re.search(rf"\b{k}\b", comment)) == []
+
+
+def test_a_grade_form_never_saves_what_it_does_not_show() -> None:
+    """Defect 1. Mutation: `data-own` off one of the director's grade fields (the redraw then puts the empty boxes back
+    over the seeded picks), the check for an untouched form dropped, or a box's `prop` out of the form's key."""
+    d = JS["director"]
+    fields = re.findall(r'<(?:input type="checkbox"|textarea|select) class="(dg\w+)"( data-own)?', d)
+    assert {n for n, _ in fields} == {"dgProp", "dgOk", "dgNote", "dgBest", "dgText"} and all(own for _, own in fields)
+    assert "if(!g.touched){" in d and "Filled in from round " in d
+    assert "!('own' in el.dataset)" in JS["panels"] and "d.prop" in JS["panels"].split("function formFields")[0]
+    assert "best render first" in JS["pair"] and "c==='none'?' checked'" not in JS["pair"]
+
+
+def test_one_name_for_each_match() -> None:
+    """Finding 12. Mutation: a second name for a match back in the settings, the bar or a clip's row."""
+    src = "\n".join(ln for ln in JS["align"].splitlines() if not ln.lstrip().startswith("//"))
+    for old in ("re-shot'", "Just similar", "strict fit", "loose fit", "match them loosely", "fit on its surface"):
+        assert old not in src, old
+    assert all(n in src for n in ("'strict match'", "'loose match'", "'surface fit'"))
+
+
+def test_the_bar_says_what_a_narrow_fit_rests_on_and_the_review_has_a_no() -> None:
+    """Findings 3 and 4, as the main thread ruled. Mutation: the narrow row dropped (the bar then says "They line up" of
+    points in one strip), a sentence that calls the fit wrong, or the way out of the review dropped."""
+    row = JS["align"].split("key:'al:narrow:'")[1].split("return ")[0]
+    assert "'check the rest'" in row and "passed its bar on points in one part of the picture" in row
+    assert not re.search(r"wrong|bad:true", row)
+    assert JS["align"].index("al:narrow") < JS["align"].index("say:'They line up.'")
+    assert JS["align"].count("alNoMatchAct(v)") == 4  # its definition and the three rows of the review
+    ways = JS["align"].split("function alNoMatch(v)")[1].split("\nfunction ")[0]
+    assert all(w in ways for w in ("alTry(v,'loose')", "alSurface(v)", "alByHand"))
+
+
+def test_what_the_browser_keeps_and_how_it_is_forgotten() -> None:
+    """The ruling on review F5: five keys, and one control clears the typed paths and the "go on" answers. Mutation: a
+    sixth key kept without a word, or one of the two left out of "forget these"."""
+    code = "\n".join(JS.values())
+    kept = set(re.findall(r"localStorage\.(?:get|set)Item\('(\w+)'", code))
+    assert kept == {"studio_goon", "studio_recent", "studio_job", "studio_view"}
+    assert set(re.findall(r"sessionStorage\.(?:get|set)Item\('(\w+)'", code)) == {"studio_open"}
+    assert "['studio_recent','studio_goon'].forEach(k=>localStorage.removeItem(k))" in JS["home"]
+    assert 'id="forget"' in (WEB / "index.html").read_text()
+
+
+def test_a_new_tab_opens_the_last_job_and_a_saved_plan_its_editor() -> None:
+    """The two rulings on where a visit starts. Mutation: the boot reading this tab's own memory alone, or the plan
+    panel without its call."""
+    assert "||{id:localStorage.getItem('studio_job')}" in JS["boot"]
+    assert "peFor(S.view.job.id);peOpenSaved();" in JS["plan"]
+
+
+def test_a_round_is_left_ungraded_only_after_a_question() -> None:
+    """Finding 20. Mutation: a form's button wired to the request itself."""
+    assert "askSkip(R,+b.dataset.round)" in JS["panels"]
+    assert not re.search(r"on\(skip", JS["panels"]) and JS["panels"].count("R.skip(n)") == 1
+
+
+def test_a_hint_is_titled_with_the_controls_words() -> None:
+    """Finding 16. Mutation: the key back as the title, or the source shown without a press on the "?"."""
+    core = JS["core"]
+    assert "esc(hintTitle(btn,key))" in core and core.count("if(full)html+=hintSource(key,h)") == 1
+    assert "showHint(b,true)" in core and "e.key==='Alt'&&hintAt" in core

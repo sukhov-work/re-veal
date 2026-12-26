@@ -17,7 +17,7 @@ function count(n,one,many){return n+' '+(n===1?one:(many||one+'s'));}
 // ------------------------------------------------------------------ what the page knows beside the job view
 // "go on" answers a row for good: its key is kept per job, so the bar does not say the same thing on the next visit
 function goneOn(jid){try{return (JSON.parse(localStorage.getItem('studio_goon')||'{}'))[jid]||[];}catch(e){return [];}}
-function goOn(key){try{const m=JSON.parse(localStorage.getItem('studio_goon')||'{}');(m[S.jid]=m[S.jid]||[]).push(key);localStorage.setItem('studio_goon',JSON.stringify(m));}catch(e){}}
+function goOn(key){try{const m=JSON.parse(localStorage.getItem('studio_goon')||'{}');const live=new Set(S.jobs.map(j=>j.id));Object.keys(m).forEach(k=>{if(!live.has(k))delete m[k];});(m[S.jid]=m[S.jid]||[]).push(key);localStorage.setItem('studio_goon',JSON.stringify(m));}catch(e){}}
 function pageFacts(v){v=v||S.view;return {stage:S.stage,goneOn:goneOn(v.job.id),unsaved:typeof peUnsaved==='function'?peUnsaved(v.job.id):0,plan:v.job.flow==='loop'?loopPlanRef(v):null};}
 function nextRow(v){const f=(FLOW_UI[v.job.flow]||{}).next;return f?f(v,pageFacts(v)):null;}
 // a job opens on the stage its next step names, so the first amber button there can run
@@ -49,7 +49,7 @@ function reviewRow(v,p){const R=(FLOW_UI[v.job.flow]||{}).review;if(!R)return nu
  const shown=new Set(v.rounds.flatMap(r=>r.candidates));const fresh=v.candidates.filter(c=>c.kind==='full'&&!shown.has(c.name));
  const without={id:'pageNow',label:'build the page without it',hint:R.hints.override,must:true,run:()=>R.build(true)};
  const open=v.requests.find(r=>r.kind==='skeptic'&&!r.answered);
- if(open)return {key:'wait:'+open.name,stage:'skeptic',say:'Waiting for Claude.',tail:fmtAge(open.age_s),why:'The second look at '+open.candidates.join(', ')+' comes back as a verdict.',also:fresh.length?[without]:[]};
+ if(open)return {key:'wait:'+open.name,stage:'skeptic',say:'Waiting for Claude.',tail:fmtAge(open.age_s),why:ANSWER_SAY+' The verdict on '+open.candidates.join(', ')+' comes back here.',also:fresh.length?[without]:[]};
  if(fresh.length){const names=fresh.map(c=>c.name).join(', '),un=fresh.filter(c=>c.unjudged),no=fresh.filter(c=>!c.unjudged&&c.verdict&&c.verdict.verdict==='NOT READY');
   const build=p.stage==='page'?{id:'nextPage',label:'build the page',hint:R.hints.build,run:()=>R.build(false)}:{id:'nextPage',label:'build the page…',hint:R.hints.build,run:()=>goStage('page')};
   if(un.length){const empty=v.requests.some(r=>r.kind==='skeptic'&&r.answered&&un.some(c=>r.candidates.includes(c.name)));
@@ -57,11 +57,12 @@ function reviewRow(v,p){const R=(FLOW_UI[v.job.flow]||{}).review;if(!R)return nu
   if(no.length===fresh.length)return {key:'notready:'+names,stage:'skeptic',say:'The second look found faults in '+names+'.',why:(no[0].verdict||{}).note||'Its answer lists them.',act:{id:'nextFix',label:R.fix,hint:'control.next_fix',run:()=>goStage(R.restart)},also:[Object.assign({},without,{label:'build the page anyway'})]};
   return {key:'page:'+names,stage:'page',say:'Build the review page.',why:'It lists '+count(v.candidates.filter(c=>c.kind==='full').length,'full render')+'; the form says which ones and in what order.',act:build,also:[{id:'nextFix',label:'render another',hint:'control.next_fix',run:()=>goStage(R.restart)}]};}
  // a graded round: the next one starts from your words, on the stage where the clip is changed, with that stage's own step
- if(last){const words=last.grade&&last.grade.text?'Your words on round '+last.n+': '+last.grade.text:'The next round starts from your words.';
+ if(last){const words=last.grade&&last.grade.text?'Your words on round '+last.n+': '+last.grade.text:last.grade?'The next round starts from what you marked.':'No words were saved with it.';
   if(p.stage===R.restart)return Object.assign({key:'again:'+last.n,stage:R.restart,why:words,also:pageLink},R.again(v));
   return {key:'graded:'+last.n,stage:'grades',say:'Round '+last.n+(last.grade?' is graded.':' was left ungraded.'),why:words,act:{id:'nextRound',label:'start round '+(last.n+1),hint:'control.next_round',run:()=>goStage(R.restart)},also:pageLink};}
  return null;}
 
+const ANSWER_SAY=ANSWER_HOW.charAt(0).toUpperCase()+ANSWER_HOW.slice(1)+'.';
 const FULL_WHY='Play it, then render the full size: that one goes on the review page.';
 // a draft made since the last round was graded: the next round is under way, and its full render comes next
 function draftWaits(v){const last=v.rounds[v.rounds.length-1],c=newestClip(v);return !!(last&&(last.grade||last.ungraded_by_his_word)&&c&&c.kind==='draft'&&c.mtime>String(last.at).slice(0,19));}
@@ -87,9 +88,9 @@ function renderName(k){if(k.name)return k.name;const v=S.view,kind=k.draft>0?'dr
 async function startRun(name,over){const v=S.view,s=stageOf(name);const knobs=Object.assign(knobsOf(s),over||{});
  if(name==='render'){if(v.job.flow==='loop'&&!await planReady(knobs.plan,()=>startRun(name,over)))return;knobs.name=renderName(knobs);}
  return postRun(name,knobs,()=>{delete knobState(v,s).name;});}
-async function postRun(name,knobs,done){const v=S.view;let r;
+async function postRun(name,knobs,done,refused){const v=S.view;let r;
  try{r=await api('/api/jobs/'+encodeURIComponent(v.job.id)+'/stages/'+encodeURIComponent(name)+'/run',{knobs});}
- catch(e){setMsg(e.extra&&e.extra.round?'Round '+e.extra.round+' waits for your grade: save your words, or leave it ungraded, before the next full render.':e.message,'bad');return null;}
+ catch(e){if(refused){refused(e);return null;}setMsg(e.extra&&e.extra.round?'Round '+e.extra.round+' waits for your grade: save your words, or leave it ungraded, before the next full render.':plainReason(e.message),'bad');return null;}
  if(done)done();if(S.jid!==v.job.id)return r;if(name==='render')S.follow={jid:v.job.id,rid:r.record};S.stage=name;S.sig=null;S.ask=null;setMsg(r.warnings&&r.warnings.length?'started'+runWarnings(r.warnings):'','ok');await openJob(v.job.id,true);loadJobs();return r;}
 // the clip a run you started has made opens in the viewer when it is done, in place of the one shown before it
 function followRun(v){const f=S.follow;if(!f||f.jid!==v.job.id)return;const h=(stageIn(v,'render')||{history:[]}).history.find(x=>x.id===f.rid);if(!h||h.state==='running'||h.state==='cancelling')return;S.follow=null;const c=h.state==='done'&&newestClip(v);if(c){stopPlay();S.cand={kind:c.kind,name:c.name};S.frame=0;S.render=null;S.sig=null;}}
@@ -128,8 +129,9 @@ function openFold(stage,part){S.fold[part]=true;if(S.stage!==stage)selectStage(s
 function barRow(){const v=S.view,own=ownActs(stageOf(S.stage));const r=S.ask||nextRow(v)||{key:'none',stage:S.stage,say:stageOf(S.stage)?stageOf(S.stage).title:'',why:''};
  const btns=[];const add=(a,amber)=>{if(a&&!btns.some(b=>b.id===a.id))btns.push(Object.assign({},a,{amber}));};
  add(r.act,true);if(!S.ask)own.forEach(a=>add(a,false));(r.also||[]).forEach(a=>add(a,false));
- // three buttons at most; a row's "go on", "cancel" or "build the page without it" stays, as a fourth beside a render's two
- const most=btns.some(b=>b.must)&&own.length>1?4:3;while(btns.length>most){let i=btns.length-1;while(btns[i].must||btns[i].amber)i--;btns.splice(i,1);}
+ // three buttons at most; a row's "go on", "cancel" or "build the page without it" stays, as a fourth beside a render's two,
+ // and a row that asks for a way on may hold four
+ const most=r.most||(btns.some(b=>b.must)&&own.length>1?4:3);while(btns.length>most){let i=btns.length-1;while(i>=0&&(btns[i].must||btns[i].amber))i--;if(i<0)break;btns.splice(i,1);}
  return {r,btns};}
 // The bar redraws its text and its buttons apart, so a running count never rebuilds a button under the pointer; nothing is
 // redrawn while a press runs, so "working…" and the focus stay. A screen reader hears the row's sentence when the row
@@ -154,6 +156,12 @@ function planTried(v,p){const read=((v.graph.ports.plan||{}).out||[]).some(x=>x.
 function loopPlanRef(v){const p=newestPlan(v),last=((stageIn(v,'render')||{}).latest_knobs||{}).plan;if(p&&!planTried(v,p))return p.ref;return last&&v.plans.concat(v.frozen_plans).some(x=>x.ref===last)?last:(p?p.ref:'');}
 function loopFailure(s,r){const m=/^KeyError: '?([\w.]+)'?/.exec(r.reason||'');const ref=(s.latest_knobs||{}).plan;if(s.name!=='render'||!m||!ref)return null;
  return {say:'The plan '+ref.split(':')[1]+' has no '+m[1]+'.',why:'The render needs it and stopped after '+fmtS(r.wall_s)+'.',act:{id:'openField',label:'open the field',hint:'control.next_field',run:async()=>{const miss=planMissing(await planOf(ref));await openPlanAt(ref,miss.length?miss[0].ptr:'');}}};}
+const SEAM_BAR=3;  // grey levels between the last frame and the first (loops.md §6), as the inspector's table reads it
+// where a loop stands when its row cannot say it: a still that no fit held, until you answered it, or a draft past its bar
+function loopStands(v){const left=notLinedUp(v);if(left.length&&v.prep&&!goneOn(v.job.id).includes('identity:'+v.prep.date))return {t:left.length===1?'still '+left[0]+' not lined up':left.length+' stills not lined up',c:'bad',k:'chip.not_lined_up'};
+ return seamDraft(v)?{t:'the draft jumps',c:'bad',k:'measure.seam_step'}:null;}
+// the newest clip when it is a draft that jumps where the loop starts over, and no full render came after its plan
+function seamDraft(v){const c=newestClip(v),plan=newestPlan(v),since=plan?v.candidates.filter(x=>x.mtime>=String(plan.at).slice(0,19)):v.candidates;return c&&c.kind==='draft'&&c.seam_step>SEAM_BAR&&(draftWaits(v)||!since.some(x=>x.kind==='full'))?c:null;}
 function loopNext(v,p){const st=n=>stageIn(v,n),n=stillCount(v);const busy=runningRow(v)||failedRow(v,p,loopFailure);if(busy)return busy;
  if(!v.prep)return {key:'lineup',stage:'registration',say:'Line up the '+n+' stills.',why:'Each one is fitted onto the same view, so only what changed moves.',act:runAct(st('registration')),also:[settingsAct('registration')]};
  const left=notLinedUp(v),lk='identity:'+v.prep.date;
@@ -163,7 +171,9 @@ function loopNext(v,p){const st=n=>stageIn(v,n),n=stillCount(v);const busy=runni
  const plan=newestPlan(v),since=plan?v.candidates.filter(c=>c.mtime>=String(plan.at).slice(0,19)):v.candidates,r=st('render');
  if(plan&&!planTried(v,plan))return {key:'draft:'+plan.name,stage:'render',say:'Look at a quick draft of '+String(p.plan).split(':')[1]+'.',why:'A draft is small and stays off the review page.',act:draftAct(r),also:[fullAct(r)]};
  const last=v.rounds[v.rounds.length-1],open=last&&!last.grade&&!last.ungraded_by_his_word;
+ // a draft that jumps where the loop starts over is named with its measure, and the plan is changed before a full render
+ const dr=!open&&seamDraft(v);if(dr)return {key:'seam:'+dr.name+dr.mtime,stage:'render',bad:true,say:'The draft '+dr.name+' jumps where it starts over.',why:'Its last frame and its first are '+(+dr.seam_step).toFixed(1)+' grey levels apart; the bar is '+SEAM_BAR+'.',act:{id:'editPlan',label:'edit the plan',hint:'control.next_fix',run:()=>goStage('plan')},also:[fullAct(r)]};
  if(!open&&(draftWaits(v)||since.length&&!since.some(c=>c.kind==='full')||!v.candidates.some(c=>c.kind==='full')))return {key:'full',stage:'render',say:'The draft is ready.',why:FULL_WHY,act:fullAct(r),also:[{id:'editPlan',label:'edit the plan',hint:'control.next_fix',run:()=>goStage('plan')}]};
  return reviewRow(v,p);}
-Object.assign(flowEntry('loop'),{next:loopNext,baseName:k=>String(k.plan||'').split(':')[1]||'',groups:[['Prepare',['import','registration']],['Make',['plan','render']],['Judge',['skeptic','page','grades']]],
+Object.assign(flowEntry('loop'),{next:loopNext,stands:loopStands,baseName:k=>String(k.plan||'').split(':')[1]||'',groups:[['Prepare',['import','registration']],['Make',['plan','render']],['Judge',['skeptic','page','grades']]],
  main:{registration:['ref','lock_window','depth_maps'],probe:['pairs'],render:['plan'],measure:['render','windows']}});

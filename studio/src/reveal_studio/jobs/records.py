@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -55,10 +57,28 @@ def progress_of(rec_dir: Path) -> Json | None:
     return None
 
 
+BARE_RE = re.compile(r"[\w@%+=:,./-]+\Z", re.ASCII)
+"""An argument the shell reads as it stands. An outline's semicolons end a command, and brackets are a pattern."""
+
+
 def command_line(argv: list[Any]) -> str:
-    """The argv as one shell line: an argument with a space or a double quote is single-quoted."""
-    return " ".join(
-        a if " " not in a and '"' not in a else "'" + a.replace("'", "'\\''") + "'" for a in (str(x) for x in argv)
+    """The argv as one shell line: every argument that a shell would read otherwise is single-quoted."""
+    return " ".join(a if BARE_RE.match(a) else "'" + a.replace("'", "'\\''") + "'" for a in (str(x) for x in argv))
+
+
+def link_line(rec: Json) -> str:
+    """For a script that reads files from the folder it writes into (the joint measure): the command that makes the
+    links the Runner makes before the run and takes out after it. Empty for every other record."""
+    by_name = {Path(str(i.get("path"))).name: str(i.get("path")) for i in rec.get("inputs") or []}
+    linked = [by_name[n] for n in rec.get("work") or [] if n in by_name]
+    if not linked:
+        return ""
+    part = str(rec["out_part"])
+    return (
+        command_line(["mkdir", "-p", part])
+        + " && "
+        + command_line(["ln", "-sf", *(os.path.relpath(p, part) for p in linked), part + "/"])
+        + " && "
     )
 
 
@@ -81,5 +101,5 @@ def record_detail(d: Path, rec: Json) -> Json:
     v["log_tail"] = tail_lines(rec_dir / "log.txt", 12)
     if rec["state"] == "running":
         v["elapsed_s"] = elapsed_of(rec)
-    v["command"] = command_line(rec["argv"])
+    v["command"] = link_line(rec) + command_line(rec["argv"])
     return v

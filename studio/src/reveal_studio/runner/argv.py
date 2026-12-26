@@ -115,6 +115,8 @@ def coerce(stage: Json, knobs: Json | None) -> Json:
                 out[key] = str(v)
         except (TypeError, ValueError):
             raise StudioError(f"knob {key} takes a {k['type']}, not {v!r}", 400) from None
+        if k["choices"] and out[key] not in k["choices"]:
+            raise StudioError(f"the {key} is one of {k['choices']}, not {out[key]!r}", 400)
     for key, k in known.items():
         d = k["default"]
         out.setdefault(key, list(d) if isinstance(d, list) else dict(d) if isinstance(d, dict) else d)

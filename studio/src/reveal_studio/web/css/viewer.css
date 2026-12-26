@@ -48,7 +48,7 @@
 .cmpstack .wipehandle:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .cmpstack .side{position:absolute;bottom:8px;font:500 0.75rem/1.3 var(--sans);letter-spacing:.01em;background:rgba(20,22,24,.78);padding:1px 6px;border-radius:3px;pointer-events:none}
 .cmpstack .side.a{left:8px;color:var(--text)}
-.cmpstack .side.b{right:8px;color:var(--muted)}
+.cmpstack .side.b{right:8px;color:var(--text)}
 /* the measure control and its runs, under the plots of the shared axis */
 .measurectl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 0 32px}
 .measurectl #mWin{width:440px}

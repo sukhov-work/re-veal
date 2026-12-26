@@ -10,10 +10,14 @@ from pathlib import Path
 
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
-from reveal_studio.fs import Json, log, rel
+from reveal_studio.fs import Json, log, read_json, rel, write_json
 from reveal_studio.jobs.candidates import candidate
 from reveal_studio.jobs.store import prep_dir
 
+PHOTO_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff")
+"""The originals cv2 reads. A HEIC or a RAW photo has no picture before a tool's first run writes one."""
+PHOTO_LONG = 1400
+"""The long edge of a photo's picture: reveal.py's own previews' (CFG preview_long)."""
 DECODE_LOCKS: dict[str, threading.Lock] = {}
 """One lock per decode cache folder, so two requests for one render's frames decode it once."""
 
@@ -32,6 +36,34 @@ def jpeg_thumb(settings: Settings, src: Path, dest: Path, long: int = 160) -> Pa
     dest.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(dest), im, [cv2.IMWRITE_JPEG_QUALITY, 85])
     return dest
+
+
+def photo_picture(settings: Settings, d: Path, job: Json, i: int) -> Json | None:
+    """An original as a picture of at most PHOTO_LONG px, made once under cache/photos/: {file, w, h, size}; `size` is
+    the whole photo's [w, h] with its EXIF turn applied, as the tools read it, so a shape drawn on the picture is
+    saved in the photo's own pixels. None for a format cv2 does not read, or an original that is gone."""
+    row = job["inputs"][i]
+    if Path(str(row.get("name", ""))).suffix.lower() not in PHOTO_SUFFIXES:
+        return None
+    dest = d / "cache" / "photos" / f"{i}_{str(row['sha256'])[:8]}.jpg"
+    with DECODE_LOCKS.setdefault(str(dest), threading.Lock()):
+        known = read_json(dest.with_suffix(".json"))
+        if isinstance(known, dict) and dest.is_file():
+            return {**known, "file": dest}
+        import cv2
+
+        link = row.get("link")
+        im = cv2.imread(str((link and settings.root / link) or row["path"]))
+        if im is None:
+            return None
+        h, w = im.shape[:2]
+        s = min(1.0, PHOTO_LONG / max(h, w))
+        small = (max(1, round(w * s)), max(1, round(h * s)))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(dest), cv2.resize(im, small, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 90])
+        known = {"w": small[0], "h": small[1], "size": [w, h]}
+        write_json(dest.with_suffix(".json"), known)
+    return {**known, "file": dest}
 
 
 def frames_dir(d: Path, c: Json) -> Path:

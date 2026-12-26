@@ -385,6 +385,7 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
         (f"/api/jobs/{jid}/stages/{rec}", 200),
         (f"/api/jobs/{jid}/file/job.json", 200),
         (f"/api/jobs/{jid}/thumb/still/0", 200),
+        (f"/api/jobs/{jid}/photo/0.jpg", 200),
         (f"/api/jobs/{jid}/thumb/render/full/c1", 200),
         (f"/api/jobs/{jid}/render/full/c1", 200),
         (f"/api/jobs/{jid}/render/full/c1/frame/0", 200),
@@ -412,11 +413,11 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
     assert client.post(f"/api/jobs/{jid}/nope")[0] == 404
     missing = sorted(r.name for r in routes.CORE if r.name not in HITS)
     assert not missing, f"routes no test reaches: {missing}"
-    # the 27 shared rows; each flow's list is walked and counted in its own test file (tests/test_pair_flow.py,
-    # tests/test_director_flow.py, tests/test_server_align.py), with a spy of its own: this file's spy sees this
-    # file's requests only. Mutation: a flow's row spliced after the fallbacks (it then never answers), or a shared
-    # row dropped by the split, turns this red.
-    assert len(routes.CORE) == 27 and len(routes.FALLBACKS) == 2
+    # the 28 shared rows (27 until the photo row of 2026-12-26); each flow's list is walked and counted in its own test
+    # file (tests/test_pair_flow.py, tests/test_director_flow.py, tests/test_server_align.py), with a spy of its own:
+    # this file's spy sees this file's requests only. Mutation: a flow's row spliced after the fallbacks (it then never
+    # answers), or a shared row dropped by the split, turns this red.
+    assert len(routes.CORE) == 28 and len(routes.FALLBACKS) == 2
     spliced = [r for r in routes.CORE if r not in routes.FALLBACKS]
     spliced += routes_pair.ROUTES + routes_director.ROUTES + routes_align.ROUTES
     assert spliced + routes.FALLBACKS == routes.ROUTES
@@ -501,3 +502,49 @@ def test_the_file_route_serves_the_read_only_bases_of_a_director_job(
         ("raw/tiny_1/A.jpg", 404),  # a link out of the job folder is never served through it (the loop's rule)
     ):
         assert client.get(base + path)[0] == code, path
+
+
+# ---------------------------------------------------------------- the fix round of 2026-12-26 (c_review_studio.md)
+
+
+def test_an_unsupported_verb_answers_json(client: Client) -> None:
+    """Review N8: the standard library answered a 501 page in HTML and skipped the Host check. Mutation: do_PUT,
+    do_DELETE or do_PATCH removed turns this red."""
+    for verb in ("PUT", "DELETE", "PATCH"):
+        code, body, hdrs = client.request(verb, "/api/jobs", raw=b"{}", headers={"Content-Type": "application/json"})
+        assert (code, body, hdrs["allow"]) == (
+            405,
+            {"error": f"the studio takes GET and POST, not {verb}"},
+            "GET, HEAD, POST",
+        )
+        assert client.request(verb, "/api/jobs", headers={"Host": "evil.example"})[0] == 403
+    assert client.get("/api/jobs")[0] == 200
+
+
+def test_a_photo_is_served_reduced_and_upright(client: Client, settings: Settings) -> None:
+    """The photos of a job before its first run (backlog T147; the critique's finding 13): at most 1400 px long, made
+    once, and turned as the photo's EXIF says, since the size it names is the one a drawing is saved in. Mutation: the
+    size read from the file's header (a phone's portrait then comes out lying) turns this red."""
+    import cv2
+    import numpy as np
+
+    folder = settings.root / "photos"
+    folder.mkdir()
+    ok, buf = cv2.imencode(".jpg", np.full((1500, 3000, 3), 90, np.uint8))
+    assert ok
+    exif = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0"  # orientation 6: a quarter turn
+    jpg = buf.tobytes()
+    (folder / "phone.jpg").write_bytes(jpg[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + jpg[2:])
+    (folder / "raw.ARW").write_bytes(b"a format cv2 does not read")
+    code, made, _ = client.post("/api/jobs", {"flow": "align", "a": "photos/phone.jpg", "b": "photos/raw.ARW"})
+    assert code == 201, made
+    jid = made["id"]
+    photo = client.get(f"/api/jobs/{jid}/align")[1]["photos"]["A"]
+    assert (photo["w"], photo["h"], photo["size"]) == (700, 1400, [1500, 3000])
+    code, data, hdrs = client.get(photo["path"])
+    assert code == 200 and hdrs["content-type"] == "image/jpeg" and data[:2] == b"\xff\xd8"
+    im = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    assert im.shape[:2] == (1400, 700)
+    code, err, _ = client.get(f"/api/jobs/{jid}/photo/1.jpg")
+    assert code == 404 and "opens after the first run" in err["error"]
+    assert client.get(f"/api/jobs/{jid}/photo/7.jpg")[0] == 404

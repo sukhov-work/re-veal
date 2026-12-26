@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import struct
 import threading
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 from reveal_studio.errors import StudioError
@@ -47,18 +48,22 @@ def picture_size(p: Path) -> list[int] | None:
         return None
 
 
-def mask_overlay(folder: Path, name: str) -> Path:
+def mask_overlay(folder: Path, name: str, lock: AbstractContextManager[object] | None = None) -> Path:
     """align/<mode>/overlays/<name>: the folder's change mask as a transparent PNG, made once per run (a rerun
-    replaces the folder and its overlays with it). The caller holds the Runner's state lock, so no rerun replaces the
-    folder while the file is written."""
-    dest = folder / "overlays" / name
-    if dest.is_file():
-        return dest
+    replaces the folder and its overlays with it). `lock` is the Runner's state lock, under which a rerun replaces the
+    folder: it is held for the read and for the write, never for the encode, since every record write of every job waits
+    for it (review N5). A mask that is another one by the time of the write is dropped with a 409."""
+    lock = lock or nullcontext()
+    dest, src = folder / "overlays" / name, folder / "change_mask.png"
+    with lock:
+        if dest.is_file():
+            return dest
+        data = src.read_bytes() if src.is_file() else b""
+        size = picture_size(folder / "preview_before.jpg")
     import cv2
     import numpy as np
 
-    mask = cv2.imread(str(folder / "change_mask.png"), cv2.IMREAD_GRAYSCALE)
-    size = picture_size(folder / "preview_before.jpg")
+    mask = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_GRAYSCALE) if data else None
     if mask is None or size is None:
         raise StudioError("this alignment wrote no change mask: run it again", 404)
     small = cv2.resize(mask, (size[0], size[1]), interpolation=cv2.INTER_AREA)
@@ -68,10 +73,13 @@ def mask_overlay(folder: Path, name: str) -> Path:
     ok, buf = cv2.imencode(".png", out)
     if not ok:
         raise StudioError("cannot encode the change mask", 500)
-    dest.parent.mkdir(exist_ok=True)
-    tmp = dest.with_name(dest.name + f".{os.getpid()}.tmp")
-    tmp.write_bytes(buf.tobytes())
-    os.replace(tmp, dest)
+    with lock:
+        if not src.is_file() or src.read_bytes() != data:
+            raise StudioError("the alignment ran again while its mask was drawn: ask for it again", 409)
+        dest.parent.mkdir(exist_ok=True)
+        tmp = dest.with_name(f"{dest.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_bytes(buf.tobytes())
+        os.replace(tmp, dest)
     return dest
 
 

@@ -29,6 +29,9 @@ HINTS: dict[str, dict[str, Any]] = {
     "control.home": H("The start screen: a new job, or one you worked on before. The open job stays as it is."),
     "control.home_open": H("Opens the newest job of this scene on its next step."),
     "control.recent": H("Fills the form with the paths you used before. This browser keeps them; no file does."),
+    "control.forget": H(
+        'Clears the paths this browser kept for the forms and your "go on" answers. A warning you answered shows again. No job and no file is touched.'
+    ),
     "control.job_filter": H(
         "Shows the jobs whose name, kind, source folder or date holds this text. Escape clears it."
     ),
@@ -65,6 +68,10 @@ HINTS: dict[str, dict[str, Any]] = {
     "control.unmark_frame": H(
         "Takes your mark and its note off this frame. With a new note typed, the press saves that note instead."
     ),
+    "control.box_draw": H(
+        "Draws a box on the picture and writes its corners into the field, beside the ones it holds. The registration's boxes stand on still 0, the measure's on the frame you see. By keyboard the arrows and Enter set the corners."
+    ),
+    "control.box_save": H("Adds the box to the field in the script's own pixels. The next run of this stage reads it."),
     # the settings and the plan
     "control.more_settings": H("The settings that rarely change. The count says how many differ from the last run."),
     "control.starter_plan": H(

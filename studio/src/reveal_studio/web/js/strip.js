@@ -11,10 +11,10 @@ async function openJob(id,keep,stage){if(!keep){S.jid=id;S.stage=stage||null;S.c
  // the answer for a job the page has left since (a poll's, or a click's overtaken by another click) is dropped: it would
  // draw that job under the open one's id and re-arm the poll for it, stopping the open job's (the phase B drive's defect 1)
  if(S.jid!==id)return;
- S.view=got;const v=S.view;showHome(false);if(keep)followRun(v);
+ S.view=got;const v=S.view;showHome(false);if(keep)followRun(v);keepStands(S.jobs.find(j=>j.id===id),v);
  $('#title').textContent=v.job.seq;$('#subtitle').textContent=[flowWord(v.job.flow),stillCount(v)+' '+(flowUI().inputsWord||'inputs'),v.job.id].join(' · ')+(v.job.adopted?' · adopted from '+v.job.root:'');
  if(!v.stages.find(s=>s.name===S.stage))S.stage=landingStage(v);
- // the open job comes back after a reload of this tab; a new tab opens on the start screen, with this job's row marked
+ // the open job comes back after a reload of this tab, on this stage, and in a new tab on its next step (boot.js)
  try{localStorage.setItem('studio_job',id);sessionStorage.setItem('studio_open',JSON.stringify({id,stage:S.stage}));}catch(e){}
  markOpenJob();renderStrip();renderGraph();
  // a poll re-renders the panel and the inspector only when their data changed and nothing in them has the focus (typed text is never wiped);

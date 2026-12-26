@@ -27,7 +27,7 @@ function loopSources(){const v=S.view,out=[];if(!v)return out;const base='/api/j
  return out;}
 function srcOf(id){const all=sources();return all.find(s=>s.id===id)||all[0]||null;}
 function showInViewer(url,label){const st=vstate();const hit=sources().find(s=>s.url===url);if(hit)st.a=hit.id;else{S.shown={url,label};st.a='shown';}st.cmp='single';renderViewer();const w=$('#viewerWrap');if(w)w.scrollIntoView({block:'nearest'});}
-function panelMeasure(){return stageSay('measure')+panelRender();}
+function panelMeasure(){return panelRender();}
 // the render and its frames
 async function selectCand(kind,name){S.cand={kind,name};S.frame=0;stopPlay();document.querySelectorAll('.cand').forEach(b=>b.setAttribute('aria-selected',b.dataset.kind===kind&&b.dataset.name===name));await loadRender();}
 // An answer whose job or render changed while it was out is dropped (the phase B drive's defect 1: a director job's
@@ -74,7 +74,7 @@ function renderViewer(){const w=$('#viewerWrap');if(!w||!S.view||!viewerHosts().
  // the focus back on the same control (a zoom or compare button after Enter: critique A2, P2 2), or on the panel's
  // element that the panel's rebuild could not find before the render was fetched
  if(!restoreFocus(w,fk)&&S.focusLater){const fl=S.focusLater;S.focusLater=null;if(Date.now()<fl.until&&document.activeElement===document.body)restoreFocus($('#panel'),fl.k);}}
-function measureCtl(r){const runs=r.measures||[];let h='<div class="measurectl"><span class="label">measure this render '+hintBtn('control.measure')+'</span><input id="mWin" data-hint="control.measure" value="'+esc(S.measureWin)+'" placeholder="name:x0,y0,x1,y1;… in px of the mp4 ('+esc((r.canvas||[]).join('×'))+')" aria-label="windows in px of the mp4"><label class="label muted">ref <input id="mRef" data-hint="control.measure" value="'+esc(S.measureRef)+'" inputmode="decimal" aria-label="the frame the windows are read from"></label><button class="btn" id="mGo" data-hint="control.measure">measure</button><span class="muted" id="mNote"></span></div>';
+function measureCtl(r){const runs=r.measures||[];let h='<div class="measurectl"><span class="label">measure this render '+hintBtn('control.measure')+'</span><input id="mWin" data-hint="control.measure" value="'+esc(S.measureWin)+'" placeholder="name:x0,y0,x1,y1;… in px of the mp4 ('+esc((r.canvas||[]).join('×'))+')" aria-label="windows in px of the mp4"><label class="label muted">ref <input id="mRef" data-hint="control.measure" value="'+esc(S.measureRef)+'" inputmode="decimal" aria-label="the frame the windows are read from"></label><button class="btn ghost" id="mDraw" data-hint="control.box_draw">draw a box…</button><button class="btn" id="mGo" data-hint="control.measure">measure</button><span class="muted" id="mNote"></span></div>';
  if(runs.length)h+='<table class="runs"><tr><th>run '+hintBtn('measure.stability_max')+'</th><th>at</th><th>window</th><th>box (px)</th><th class="num">|dx| max</th><th class="num">|dy| max</th><th class="num">corr min</th><th>edge frames</th></tr>'+runs.slice().reverse().map(m=>{const ws=Object.entries(m.stability_max||{});if(!ws.length)return '<tr><td class="data">'+esc(m.record||m.folder.split('/').pop())+'</td><td class="data">'+esc(m.at)+'</td><td class="muted" colspan="6">no window measured</td></tr>';return ws.map(([nm,p],k)=>'<tr><td class="data">'+(k?'':esc(m.record||m.folder.split('/').pop()))+'</td><td class="data">'+(k?'':esc(m.at))+'</td><td>'+esc(nm)+'</td><td class="data">'+esc((p.box||[]).join(','))+'</td><td class="num">'+fmtPx(p.dx_max)+' <span class="unit">f '+p.dx_max_at+'</span></td><td class="num">'+fmtPx(p.dy_max)+' <span class="unit">f '+p.dy_max_at+'</span></td><td class="num">'+(p.corr_min!=null?(+p.corr_min).toFixed(3):'—')+'</td><td class="data">'+((p.edge_frames||[]).length?esc(p.edge_frames.join(', ')):'none')+'</td></tr>').join('');}).join('')+'</table>';
  return h;}
 function fmtPx(x){return x==null?'—':(+x).toFixed(2)+'<span class="unit">px</span>';}
@@ -92,7 +92,34 @@ function wireViewer(){const st=vstate();const w=$('#viewerWrap');
  stack.onpointerdown=e=>{if(st.cmp!=='wipe')return;stack.setPointerCapture(e.pointerId);const move=ev=>{const rc=stack.getBoundingClientRect();st.wipe=Math.max(0,Math.min(100,(ev.clientX-rc.left)/rc.width*100));applyCompare();};move(e);stack.onpointermove=move;stack.onpointerup=stack.onpointercancel=stack.onlostpointercapture=()=>{stack.onpointermove=null;};};
  hd.onkeydown=e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();e.stopPropagation();st.wipe=Math.max(0,Math.min(100,st.wipe+(e.shiftKey?10:1)*(e.key==='ArrowLeft'?-1:1)));applyCompare();};
  $('#frameImg').onload=()=>{sizeBase();if(st.cmp==='diff')applyCompare();};
- const mg=$('#mGo');if(mg){$('#mWin').oninput=e=>{S.measureWin=e.target.value;};$('#mRef').oninput=e=>{S.measureRef=e.target.value;};mg.onclick=runMeasure;}}
+ const mg=$('#mGo');if(mg){$('#mWin').oninput=e=>{S.measureWin=e.target.value;};$('#mRef').oninput=e=>{S.measureRef=e.target.value;};mg.onclick=runMeasure;$('#mDraw').onclick=()=>drawBox('measure','');}}
+// ---- the loop's boxes, drawn (backlog T148): the registration's lock_window and windows on still 0, the measure's on a frame of
+// the clip. The script reads the first two in the px of frame 0 before the crop. Still 0 stands for those only when it is the
+// frame the others were fitted to: the prep then wrote it as it is, less the common crop, whose corner is added back here.
+const BOX_KNOBS={registration:['lock_window','windows'],measure:['windows']};
+function boxOff(stage){const v=S.view,p=v.prep;if(stage==='measure')return S.render&&(S.render.canvas||[]).length===2?'':'open a render first';
+ if(!p)return 'line the stills up once: a box is drawn on still 0';if(p.reference!==0||!p.crop)return 'set ref to 0 and line up again: a box is read in the pixels of still 0';
+ return +knobsOf(stageOf('registration')).long!==p.long?'the size changed: line up again before you draw':'';}
+function boxSpace(stage){const p=S.view.prep;return stage==='measure'?[0,0].concat(S.render.canvas):[p.crop[0],p.crop[1]].concat(p.canvas);}
+function boxesOf(text){return String(text||'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.indexOf(':');return {name:i<0?'':s.slice(0,i).trim(),b:s.slice(i+1).split(',').map(Number)};}).filter(x=>x.b.length===4&&x.b.every(Number.isFinite));}
+// the field's text with one more box, as the script takes it: x0,y0,x1,y1, with a free name before it where names are asked for
+function addBox(text,pts,named){const xs=pts.map(p=>Math.round(p[0])).sort((a,b)=>a-b),ys=pts.map(p=>Math.round(p[1])).sort((a,b)=>a-b),have=boxesOf(text);let n=1;while(have.some(x=>x.name==='w'+n))n++;
+ const old=String(text||'').trim().replace(/;$/,'');return (old?old+';':'')+(named?'w'+n+':':'')+[xs[0],ys[0],xs[1],ys[1]].join(',');}
+// `key` is the knob a box goes to; empty is the field under the plots
+function drawBox(stage,key){const off=boxOff(stage);if(off){setMsg('No box can be drawn yet: '+off+'.','bad');return;}const clip=stage==='measure',st=vstate(),was={a:st.a,cmp:st.cmp},back=()=>{Object.assign(st,was);};stopPlay();st.a=clip?'frame':'k0';st.cmp='single';renderViewer();
+ drawStart({key:'box',kind:'box',space:boxSpace(stage),hint:'control.box_save',save:'use this box',back:key?'[data-box="'+key+'"]':'#mDraw',
+  say:clip?'Draw a box over what the measure follows.':key==='lock_window'?'Draw a box over what must stay put.':'Draw a box to measure under each fit.',why:clip?'It is read from this frame, f '+S.frame+'. A box needs texture in both directions.':'Drag over it, or press two opposite corners. The next line-up reads it.',
+  done:pts=>{const w=Math.abs(pts[0][0]-pts[1][0]),h=Math.abs(pts[0][1]-pts[1][1]);if(w<4||h<4)throw new Error('A box needs 4 px or more on each side.');
+   if(!key){S.measureWin=addBox(S.measureWin,pts,true);S.measureRef=String(S.frame);return;}const K=knobState(S.view,stageOf(stage));K[key]=addBox(knobsOf(stageOf(stage))[key],pts,key==='windows');if(clip)K.ref=S.frame;},
+  cancel:back,after:()=>{back();renderViewer();renderInspector();renderNext();const f=!key&&$('#mDraw');if(f)f.scrollIntoView({block:'nearest'});}});
+ // the measure's button stands under the plots: the picture comes back into view for the drawing
+ const fb=$('#frameBox');if(fb)fb.scrollIntoView({block:'center'});}
+// the boxes a field holds lie over the picture they are read in, so the next one is drawn beside them
+function loopOver(st,A){const stack=$('#cmpStack');if(!stack||!A)return;let bs=[],sp=null;
+ if(A.id==='k0'&&S.stage==='registration'&&!boxOff('registration')){const k=knobsOf(stageOf('registration'));sp=boxSpace('registration');bs=boxesOf(k.lock_window).map(x=>['line',x.b]).concat(boxesOf(k.windows).map(x=>['line keep',x.b]));}
+ if(A.id==='frame'&&renderHosts().includes(S.stage)&&!JUDGE.includes(S.stage)&&!boxOff('measure')){sp=boxSpace('measure');bs=boxesOf(S.measureWin).map(x=>['line',x.b]);}
+ const html=bs.length?'<svg class="alov alsvg" preserveAspectRatio="none" viewBox="'+sp.join(' ')+'" aria-hidden="true">'+bs.map(([c,b])=>{const d=linePath(boxPts([b[0],b[1]],[b[2],b[3]]),true);return '<path class="case" d="'+d+'"/><path class="'+c+'" d="'+d+'"/>';}).join('')+'</svg>':'';
+ if((stack.alOver||'')!==html){stack.alOver=html;stack.querySelectorAll('.alov').forEach(x=>x.remove());$('#cmpDiff').insertAdjacentHTML('afterend',html);}drawOver();}
 async function runMeasure(){const r=S.render;if(!r)return;await busy($('#mGo'),async()=>{try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+'/stages/measure/run',{knobs:{render:r.kind+':'+r.name,windows:S.measureWin.trim(),ref:parseInt(S.measureRef||'0',10)||0}});setMsg('Measuring '+r.name+'; the plot appears under the steps when it finishes.','ok');await openJob(S.view.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');}});}
 // The frame takes the height the window leaves between its top (the work area at its start; a sticky viewer at its
 // place in the flow) and the axis under it: the scrubber and the step plot when that leaves the frame FRAME_FULL px or
@@ -197,4 +224,4 @@ async function markFrame(){const b=$('#markBtn');if(!S.render||!b)return;await b
 document.addEventListener('keydown',e=>{if(e.key!=='a'||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,select'))return;if(!$('#cmpStack')||!viewerHosts().includes(S.stage))return;const st=vstate();if(st.cmp!=='ab')return;st.ab=st.ab==='A'?'B':'A';applyCompare();e.preventDefault();});
 window.addEventListener('resize',()=>{if($('#frameBox'))sizeFrame();if(S.render&&$('#plots'))plots();});
 flowEntry('loop').panels.measure=panelMeasure;
-Object.assign(flowEntry('loop'),{sources:loopSources,plots:drawPlots,hosts:['registration','readers','probe','render','measure']});
+Object.assign(flowEntry('loop'),{sources:loopSources,plots:drawPlots,over:loopOver,hosts:['registration','readers','probe','render','measure']});

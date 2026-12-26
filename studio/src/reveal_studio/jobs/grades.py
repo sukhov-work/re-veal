@@ -185,7 +185,7 @@ def save_grade(d: Path, body: Json) -> Json:
     else:
         text = str(body.get("text", "")).strip()
         if not text:
-            raise StudioError("the grade text is empty: his words, verbatim", 400)
+            raise StudioError("the grade text is empty: type your words first, or leave the round ungraded", 400)
         r["grade"] = {"text": text, "at": now_iso(), "page_md5": r["page_md5"]}
     write_json(d / "rounds" / str(n) / "round.json", r)
     log(f"{d.name}: round {n} {'graded' if r.get('grade') else 'marked ungraded by his word'}")

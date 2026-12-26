@@ -192,23 +192,28 @@ def create_loop_job(settings: Settings, folder: str | None, seq: str | None) -> 
     """A new loop job from a folder of developed JPGs: one symlink per still in capture order and a sha256 each."""
     flow = "loop"
     if not folder:
-        raise StudioError("a new job needs a folder of developed JPGs, or a run folder to adopt", 400)
+        raise StudioError(
+            "a new job needs a folder of developed JPGs, or a run folder to adopt", 400, {"field": "folder"}
+        )
     src = Path(folder).expanduser()
     if not src.is_absolute():
         src = settings.root / src
     src = src.resolve()
     if not src.is_dir():
-        raise StudioError(f"{src} is not a folder", 400)
+        raise StudioError(f"{src} is not a folder", 400, {"field": "folder"})
     stills = list_stills(src)
     if len(stills) < 2:
         raise StudioError(
             f"{src}: {len(stills)} developed JPGs, need 2 or more "
             "(prep reads .jpg and .jpeg only; convert HEIC or PNG stills first)",
             400,
+            {"field": "folder"},
         )
     seq = seq or re.sub(r"[^a-z0-9]+", "_", src.name.lower()).strip("_")[:40] or "seq"
     if not NAME_RE.match(seq):
-        raise StudioError("the sequence's name is letters, digits, dash and underscore", 400)
+        raise StudioError(
+            "the sequence's name is letters, digits, dash and underscore, 60 at most", 400, {"field": "seq"}
+        )
     jid, d = _job_dir(settings, flow, seq)
     raw = d / "raw" / seq
     raw.mkdir(parents=True)
@@ -262,11 +267,23 @@ def fixture_photos(settings: Settings, name: str) -> tuple[Path, Path]:
     return found[0][0], found[1][0]
 
 
-def _photo(settings: Settings, given: str, role: str) -> Path:
+PHOTO_EXTS = frozenset(
+    {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".heic", ".heif", ".hif", ".dng", ".arw"}
+)
+"""The formats both tools read (ACCEPT_EXTS of reveal.py and of transitions.py)."""
+PHOTO_WORDS = {"align": {"A": "the before photo", "B": "the after photo"}}
+"""A flow's own words for its two photos, as its form has them; the pair flow's form says photo A and photo B."""
+
+
+def _photo(settings: Settings, given: str, role: str, flow: str) -> Path:
+    """The photo a form named. A refusal carries `field`, so the page can mark the field it is about."""
+    word, field = PHOTO_WORDS.get(flow, {}).get(role, f"photo {role}"), {"field": role.lower()}
     p = Path(given).expanduser()
     p = (p if p.is_absolute() else settings.root / p).resolve()
     if not p.is_file():
-        raise StudioError(f"photo {role}: {p} is not a file", 400)
+        raise StudioError(f"{word}: {p} is not a file", 400, field)
+    if p.suffix.lower() not in PHOTO_EXTS:
+        raise StudioError(f"{word}: {p.name} is no photo the tool reads ({', '.join(sorted(PHOTO_EXTS))})", 400, field)
     return p
 
 
@@ -312,18 +329,19 @@ def create_pair_job(
         photos = fixture_photos(settings, fixture)
         seq = seq or fixture
     elif a and b:
-        photos = (_photo(settings, a, "A"), _photo(settings, b, "B"))
+        photos = (_photo(settings, a, "A", flow), _photo(settings, b, "B", flow))
         seq = seq or slug(f"{photos[0].stem}_{photos[1].stem}", "pair")
     else:
         who = "an align" if flow == "align" else f"a {flow}"
         raise StudioError(f"{who} job needs a fixture pair's name, or two photos a and b", 400)
     if not NAME_RE.match(seq):
-        raise StudioError("the pair's name is letters, digits, dash and underscore", 400)
+        raise StudioError("the pair's name is letters, digits, dash and underscore, 60 at most", 400, {"field": "seq"})
     if seq in RESERVED[flow]:
         raise StudioError(
             f"the pair's name {seq!r} is a folder of the job itself (its full renders would sit inside another stage's "
             "folder): choose another name",
             400,
+            {"field": "seq"},
         )
     jid, d, raw = _new_dir(settings, flow, seq)
     inputs = [_link(settings, raw, "A", photos[0]), _link(settings, raw, "B", photos[1])]

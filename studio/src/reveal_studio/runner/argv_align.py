@@ -16,6 +16,8 @@ An export repeats the alignment he reviewed: its fine-tune values and its subjec
 finished `align` run of the same mode, read from that run's record, and not what the page or annotations.json holds
 now. Without such a run an export starts from the automatic fit and the polygon drawn on the job.
 
+The surface mode waits for a completed export or a measure that reads its fit, since its end replaces the folder.
+
 A completed export reads the surface mode's fit from its files, so it is refused without them, while that mode runs, and
 when the fit carries fine-tune values: wall_pairs.py takes none, and the export would differ from what he reviewed. Its
 polygon is that run's, its keep boxes the ones on the job now. A measure reads one completed export's stills and is
@@ -41,6 +43,8 @@ from reveal_studio.jobs.store import job_root
 from reveal_studio.registry.align import (
     FINISH_PREFIX,
     FIT_FILES,
+    FIXTURE_NAME_RE,
+    MATCH_NAMES,
     MEASURED_FILES,
     MODES,
     RESERVED_NAMES,
@@ -111,11 +115,24 @@ def _drawn_subject(d: Path, job: Json) -> str:
     )
 
 
+def _live(d: Path, *stages: str) -> list[Json]:
+    return [r for r in records(d) if r["stage"] in stages and r["state"] in ("running", "cancelling")]
+
+
+def _fit_is_free(d: Path) -> None:
+    """Refuses a surface alignment while a script reads the fit it would replace (review N6)."""
+    busy = _live(d, "finish", "measure")
+    if busy:
+        raise StudioError(f"{busy[0]['id']} reads the surface fit: wait until it is done", 409)
+
+
 def argv_align(
     settings: Settings, flags: ScriptFlags, stage: Json, d: Path, job: Json, knobs: Json, rec_dir: Path
 ) -> Argv:
     a, b = photos(job)
     mode = _mode(knobs)
+    if mode == "surface":
+        _fit_is_free(d)
     out_final = job_root(settings, job) / "align" / mode
     out_part = out_final.with_name(mode + ".part")
     argv = [
@@ -136,9 +153,10 @@ def argv_align(
 
 
 def render_name(knobs: Json) -> str:
-    """The knob `name`, else <mode>_<style>_<aspect> with the aspect's colon as x (reshot_wipe_9x16)."""
+    """The knob `name`, else <match>_<style>_<aspect> with the aspect's colon as x (strict_wipe_9x16)."""
     name = str(knobs.get("name") or "").strip()
-    return name or f"{knobs.get('mode')}_{knobs.get('style')}_{knobs.get('aspect')}".replace(":", "x")
+    match = MATCH_NAMES.get(str(knobs.get("mode")), knobs.get("mode"))
+    return name or f"{match}_{knobs.get('style')}_{knobs.get('aspect')}".replace(":", "x")
 
 
 def _exports_dir(settings: Settings, job: Json) -> Path:
@@ -191,6 +209,14 @@ def argv_import_fixture(
     name = str(knobs.get("name") or "").strip()
     if not name:
         raise StudioError("name the pair as <group>_<n>, for example match_6", 400)
+    if not FIXTURE_NAME_RE.match(name):
+        raise StudioError(
+            f"the name {name!r} is not <group>_<n>: lowercase letters and digits, one underscore, a number, as match_6",
+            400,
+        )
+    copied = read_json(job_root(settings, job) / "fixture_import" / "import.json")
+    if isinstance(copied, dict):  # a second copy would replace this record of the first one (review F8)
+        raise StudioError(f"this pair is in fixtures/ already, as {copied.get('name')}", 409)
     out_final = job_root(settings, job) / "fixture_import"
     out_part = out_final.with_name("fixture_import.part")
     argv = [
@@ -211,12 +237,7 @@ def argv_import_fixture(
 def surface_fit(settings: Settings, d: Path, job: Json) -> Path:
     """align/surface/, once it holds a finished fit that wall_pairs.py can read (decision 45)."""
     folder = job_root(settings, job) / "align" / "surface"
-    if any(
-        r["stage"] == "align"
-        and (r.get("knobs") or {}).get("mode") == "surface"
-        and r["state"] in ("running", "cancelling")
-        for r in records(d)
-    ):
+    if any((r.get("knobs") or {}).get("mode") == "surface" for r in _live(d, "align")):
         raise StudioError("the surface alignment is running, and this step reads its fit: wait until it is done", 409)
     if not all((folder / n).is_file() for n in FIT_FILES):
         raise StudioError(

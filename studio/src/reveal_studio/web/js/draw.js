@@ -1,6 +1,6 @@
 // draw.js: the drawing tool on the viewer's picture (c_design.md, ruling 41): one shape at a time, a polygon or a box. It
 // knows no flow: whoever starts it names the pixels the picture stands for, and gets the corners back in those pixels.
-//   drawStart({key, kind: 'polygon' | 'box', space: [x, y, w, h], pts, say, why, save, back, done(pts), after(),
+//   drawStart({key, kind: 'polygon' | 'box', space: [x, y, w, h], pts, say, why, save, hint, back, done(pts), after(),
 //              cancel(), changed(pts)})
 // `back` is the selector of the control that gets the focus when the drawing ends. `space` is the rectangle, in the pixels the caller wants back, that the picture on screen covers: a photo reduced by a
 // scale, or a crop with its corner. The tool lies over #cmpStack, so it follows the picture at fit, 1:1 and 2×, and its
@@ -21,7 +21,7 @@ function drawReady(){const o=DRAW.on;if(!o||o.pts.length<drawNeed())return false
 // the bar's row while a shape is drawn; `draw` marks it, so only the tool's own row is taken away with it
 function drawAsk(){const o=DRAW.on,n=o.pts.length,ready=drawReady(),box=o.kind==='box';
  S.ask={draw:true,key:'draw:'+o.key+':'+n,say:o.say,tail:box?'':count(n,'corner'),why:o.why||(box?'Drag over it, or press two opposite corners.':ready?'Press the first corner to close it, drag a corner to move it.':'Press each corner in turn; three at least.'),
-  act:{id:'drawSave',label:o.save||'save the outline',hint:'control.align_draw_save',off:ready?'':(box?'draw the box first':'set three corners first'),run:drawSave},
+  act:{id:'drawSave',label:o.save||'save the outline',hint:o.hint||'control.align_draw_save',off:ready?'':(box?'draw the box first':'set three corners first'),run:drawSave},
   also:[{id:'drawUndo',label:'undo the last corner',hint:'control.align_draw_undo',off:n?'':'no corner yet',run:drawUndo},{id:'drawCancel',label:'cancel',hint:'control.align_draw_cancel',must:true,run:drawCancel}]};}
 function drawChanged(){drawAsk();drawOver();renderNext();if(DRAW.on&&DRAW.on.changed)DRAW.on.changed(DRAW.on.pts);}
 // a refused shape stays on the picture, so it can be put right; a saved one leaves it before the flow draws the job again
@@ -69,6 +69,8 @@ function drawWire(s){
   else if(e.key==='Enter'||e.key===' '){const f=DRAW.on.pts[0];if(DRAW.on.kind==='polygon'&&drawReady()&&f[0]===c[0]&&f[1]===c[1])pressDraw();else drawPut(DRAW.cur.slice());}
   else if(e.key==='Backspace'||(e.key==='z'&&(e.metaKey||e.ctrlKey)))drawUndo();
   else if(e.key==='Escape')drawCancel();
+  // the shape is saved in the bar, 26 stops back in the page's order: from a shape that is ready, Tab goes there (finding 31)
+  else if(e.key==='Tab'&&!e.shiftKey&&drawReady()&&$('#drawSave'))$('#drawSave').focus();
   else return;
   e.preventDefault();e.stopPropagation();};}
 // closing the shape on the picture is the same press as the bar's amber button, "working…" and errors included
@@ -76,4 +78,4 @@ function pressDraw(){const b=$('#drawSave');if(b&&!b.disabled)pressNext(b);}
 // at 1:1 and 2× the crosshair can leave the box: the box follows it
 function drawInView(){const fb=$('#frameBox'),s=$('#drawSvg');if(!fb||!s||S.mode==='fit')return;const [x,y,w,h]=DRAW.on.space,r=s.getBoundingClientRect(),b=fb.getBoundingClientRect();const px=r.left+(DRAW.cur[0]-x)/w*r.width,py=r.top+(DRAW.cur[1]-y)/h*r.height;
  if(px<b.left+40||px>b.right-40)fb.scrollLeft+=px-(b.left+b.width/2);if(py<b.top+40||py>b.bottom-40)fb.scrollTop+=py-(b.top+b.height/2);}
-$('#keys').insertAdjacentHTML('beforeend','<h3>Drawing on a photo</h3><table>'+[['← → ↑ ↓','moves the crosshair 1 %; with Shift 10 %, with Alt one pixel'],['Enter','sets a corner; on the first one, closes the outline'],['Backspace  ⌘Z','takes the last corner back'],['Esc','gives up; the shape saved before stays']].map(([k,d])=>'<tr><td class="data">'+esc(k)+'</td><td>'+esc(d)+'</td></tr>').join('')+'</table>');
+$('#keys').insertAdjacentHTML('beforeend','<h3>Drawing on a photo</h3><table>'+[['← → ↑ ↓','moves the crosshair 1 %; with Shift 10 %, with Alt one pixel'],['Enter','sets a corner; on the first one, closes the outline'],['Backspace  ⌘Z','takes the last corner back'],['Tab','from a shape that is ready, to its save button'],['Esc','gives up; the shape saved before stays']].map(([k,d])=>'<tr><td class="data">'+esc(k)+'</td><td>'+esc(d)+'</td></tr>').join('')+'</table>');

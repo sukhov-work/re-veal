@@ -36,6 +36,7 @@ from reveal_studio.registry.schema import (
     resolve,
     schema_view,
 )
+from reveal_studio.runner.argv import SCRIPTS
 
 from .conftest import REPO
 
@@ -87,7 +88,7 @@ LOOP_ORDER_2026_11_05 = [
 # round), the two still-count chips of phase B's slice (chip.above_6, chip.above_10) and the four keys of its repaint
 # leg (plan.timeline.repaint.through, front, overlap, zone_erode); on 2026-12-26 the three rife keys of 2026-12-24
 # (plan.timeline.rife_scale, rife_scales, leg_anchors; backlog T133).
-LOOP_HINT_COUNT = 299
+LOOP_HINT_COUNT = 297  # 299 until the fix round of 2026-12-26 dropped two rows without a reader (backlog T154)
 
 
 def test_the_loop_flow_has_its_stages_in_order() -> None:
@@ -218,7 +219,7 @@ def test_every_chip_text_of_the_page_resolves_to_a_hint_row() -> None:
         literals |= set(re.findall(r"chip\('([^'+]+)'(?:,'[^']*')?\)", p.read_text()))
     # the scans find something (2026-11-05: 6 words, 14 states, 14 literal texts; 2026-12-26: 11 literal texts, since
     # core.js's stateChip draws a state's display word with the state's own key), so an empty result cannot pass
-    assert len(words) >= 5 and len(states) >= 12 and len(literals) >= 10
+    assert len(words) >= 5 and len(states) >= 12 and len(literals) >= 10  # 12 before 2026-12-26
     keys = {f"chip.{w}" for w in words} | {f"chip.{x}" for x in states} | {_chip_key(x, words) for x in literals}
     missing = sorted(k for k in keys if k not in HINTS)
     assert not missing, f"chips whose hint key has no row: {missing}"
@@ -432,10 +433,14 @@ def _digest(obj: Any) -> str:
 # of plan.crop, plan.timeline.local, plan.effects.parallax.ref and plan.effects.glow.gain, T93, and two sentences of
 # plan.timeline.ease, T93 and T115; digest 9af43c6c9d8c8c39 before) and the schema (155 to 158 entries, the type json;
 # digest 28130182bcbb2232 before). The stages and the rulings held.
+# The fix round of the same day moved the hints once more (297 to 295; digest 3cbf68a5d3e4fb0f before): twelve sentences
+# that spoke of the page's reader as "he" say "you"; region.panel and region.inspector, which no control names since the
+# restructure (backlog T154), are gone; control.cancel says what stops, not the signal. The stages keep theirs:
+# tests/test_loop_snapshot.py pins them (T155).
 LOOP_REGISTRY_2026_11_05 = {
     "stages": "83b7f497d40f9380",
-    "hints": "3cbf68a5d3e4fb0f",
-    "hint_count": 297,
+    "hints": "25abd6159b4dcd95",
+    "hint_count": 295,
     "schema": "ee1a36d257a03964",
     "schema_rows": 158,
     "rulings": "b533b58ecedcb25e",
@@ -457,3 +462,11 @@ def test_the_loop_registry_rows_keep_their_digests() -> None:
         "rulings": _digest(RULINGS),
         "rulings_rows": len(RULINGS),
     } == LOOP_REGISTRY_2026_11_05
+
+
+def test_every_script_the_studio_runs_is_one_it_may_not_import() -> None:
+    """Review F6: the contract lacked the align flow's two scripts, so an import of either passed Gate 3. Mutation: a
+    script the Runner knows left out of `.importlinter` turns this red."""
+    text = (Path(__file__).resolve().parents[1] / ".importlinter").read_text()
+    contract = text.split("[importlinter:contract:cv2-only-in-media]")[0].split("forbidden_modules =")[1]
+    assert set(SCRIPTS) <= set(contract.split())

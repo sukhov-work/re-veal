@@ -21,12 +21,23 @@ in, and `range_by_mode`, the wider limits of a mode where the help states them (
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from reveal_studio.registry.entries import K
 
 MODES = ["reshot", "loose", "surface"]
 """reveal.py's MODES, in its order."""
+MATCH_NAMES = {"reshot": "strict", "loose": "loose", "surface": "surface"}
+"""The page's one name for each mode: "strict match", "loose match", "surface fit" (2026-12-26). An export's own name
+begins with it."""
+BARS = {
+    "reshot": {"inliers": 30, "rmse_px": 2.0},
+    "loose": {"inliers": 12, "rmse_px": 4.0},
+    "surface": {"held_share": 0.85},
+}
+"""What each mode asks of a fit (reveal.py CFG and MODES), printed beside the numbers it is asked of;
+tests/integration/test_reveal_help.py holds them against the source."""
 STYLES = ["wipe", "fade"]
 ASPECTS = ["4:5", "9:16", "16:9", "1:1", "original"]
 """reveal.py's ASPECTS, in its order."""
@@ -40,6 +51,7 @@ FINE_TUNE = "fine-tune by hand"
 
 REFUSALS = (
     "Could not find enough",
+    "The subject is too small for the surface mode",
     "The relief on the subject is too faint or too regular",
     "The relief on the subject gave no consistent fit",
     "The fit on the subject bends the AFTER photo out of shape",
@@ -53,6 +65,9 @@ FIT_FILES = ("H.npy", "matches.npz")
 """What the surface mode leaves in align/surface/ and wall_pairs.py reads through --fit."""
 MEASURED_FILES = ("after.png", "before_aligned.png", "before_coverage.png")
 """The stills verify-after reads from the folder it writes into."""
+
+FIXTURE_NAME_RE = re.compile(r"^[a-z][a-z0-9]*_[0-9]+\Z")
+"""A catalogue name, <group>_<n>: fixture_import.py's own pattern, checked before the script starts."""
 
 RESERVED_NAMES = frozenset(
     {"align", "fixture_import", "drafts", "raw", "stages", "plans", "requests", "answers", "rounds", "picks", "cache"}
@@ -166,7 +181,7 @@ ALIGN_STAGES: list[dict[str, Any]] = [
                 "mode",
                 "str",
                 "reshot",
-                "how the photos are matched: reshot = a deliberate re-shot of one scene; loose = similar photos, with wider limits; surface = a repainted subject, fitted on its relief inside the outline you draw on BEFORE",
+                "how the photos are matched. Strict (reshot in the tool): one scene photographed again. Loose: similar photos, with wider limits. Surface: a repainted subject, fitted on its relief inside the outline you draw on BEFORE",
                 "--mode",
                 choices=MODES,
             ),
@@ -198,7 +213,7 @@ ALIGN_STAGES: list[dict[str, Any]] = [
                 "name",
                 "str",
                 "",
-                "the export's folder name under <pair>/; a name that exists is refused; an empty name becomes <mode>_<style>_<aspect>, for example reshot_wipe_9x16",
+                "the export's folder name under <pair>/; a name that exists is refused; an empty name is made from the match, the change and the shape, for example strict_wipe_9x16",
             ),
             K(
                 "mode",

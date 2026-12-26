@@ -64,7 +64,7 @@ PAIR_STAGES: list[dict[str, Any]] = [
         "terminal": "report.json",
         "identity": ["transition.mp4"],
         "stale_after": [],
-        "what": "The transition from A to B with the knobs below. Writes transition.mp4 (libx264, crf 18, yuv420p), strip.jpg (up to 8 tiles 160 px tall, the first and last frames included) and report.json (the class, the method, the correspondence and the quality basket). A finished render is never overwritten.",
+        "what": "The transition from A to B with the settings. Writes transition.mp4 (libx264, crf 18, yuv420p), strip.jpg (up to 8 tiles 160 px tall, the first and last frames included) and report.json (the class, the method, the correspondence and the quality basket). A finished render is never overwritten.",
         "knobs": [
             K(
                 "name",
@@ -160,7 +160,7 @@ PAIR_STAGES: list[dict[str, Any]] = [
         "kind": "request",
         "optional": False,
         "terminal": None,
-        "what": "A request file for the Claude Code session. An Opus 5.5 subagent crops every candidate at full size and answers with a verdict per candidate on the transition.mp4 md5 it judged. The page refuses an unjudged candidate unless he overrides.",
+        "what": "A request file for the Claude Code session. An Opus 5.5 subagent crops every candidate at full size and answers with a verdict per candidate on the transition.mp4 md5 it judged. The page refuses an unjudged candidate unless you override.",
         "knobs": [],
     },
     {
@@ -189,7 +189,7 @@ PAIR_STAGES: list[dict[str, Any]] = [
         "kind": "builtin",
         "optional": False,
         "terminal": None,
-        "what": "His grade for a round, saved with the page md5 it was given on: his words verbatim, the best render or none, and per render acceptable, a note and three boxes (one picture, content transforms, nothing invented).",
+        "what": "Your grade for a round, saved with the page md5 it was given on: your words as you typed them, the best render or none, and per render acceptable, a note and three boxes (one picture, content transforms, nothing invented).",
         "knobs": [],
     },
 ]

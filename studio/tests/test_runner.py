@@ -28,7 +28,7 @@ from reveal_studio.jobs.store import create_director_job, create_job, create_pai
 from reveal_studio.registry.common import VERDICT_STAGE
 from reveal_studio.registry.entries import K
 from reveal_studio.registry.flows import stage_def
-from reveal_studio.runner import argv_align, argv_common, argv_director, argv_loop, argv_pair
+from reveal_studio.runner import argv_align, argv_common, argv_director, argv_loop, argv_pair, process
 from reveal_studio.runner.argv import ScriptFlags, builder_of, coerce, flags_of, probe_script_flags
 from reveal_studio.runner.lock import LockHeld, take_lock
 from reveal_studio.runner.process import Runner, started_at
@@ -329,12 +329,12 @@ def test_reconcile_reattaches_a_live_child_and_finishes_it(settings: Settings, r
     write_json(d / "stages" / rid / "stage.json", rec)
     r = Runner(settings, FLAGS)
     assert r.reconcile(d, rec)["state"] == "running"
-    assert rid in r.watching
+    assert (d.name, rid) in r.watching
     assert r.reconcile_all() == 1  # counted again, not re-attached twice
     out = wait_record(d, rid, timeout=20)
     assert out["state"] == "done"
     assert "finished after a restart" in out["note"]
-    assert rid not in r.watching
+    assert (d.name, rid) not in r.watching
 
 
 def test_a_finished_render_is_never_overwritten(
@@ -524,7 +524,7 @@ def test_a_poll_beside_the_wait_thread_never_calls_a_failed_stage_lost(
     job_view(runner, d, j)  # the page's 1 s poll
     out = wait_record(d, rec["id"])
     assert (out["state"], out["exit_code"], out["reason"]) == ("failed", 1, "RuntimeError: the fake render failed")
-    wait_for(lambda: rec["id"] not in runner.procs)  # and the child is dropped once the record is written
+    wait_for(lambda: (d.name, rec["id"]) not in runner.procs)  # and the child is dropped once the record is written
 
 
 def test_the_round_gate_holds_the_first_full_render_until_the_grade(
@@ -767,7 +767,7 @@ def test_reconcile_reattaches_a_live_child_of_another_flows_script(
     rec["pid"] = child.pid
     write_json(d / "stages" / rid / "stage.json", rec)
     r = Runner(settings, FLAGS)
-    assert r.reconcile(d, rec)["state"] == "running" and rid in r.watching
+    assert r.reconcile(d, rec)["state"] == "running" and (d.name, rid) in r.watching
     out = wait_record(d, rid, timeout=20)
     assert out["state"] == "done" and "finished after a restart" in out["note"]
     assert (d / "tool" / "result.json").is_file() and not part.exists()
@@ -1034,7 +1034,7 @@ def test_a_gone_servers_live_child_is_claimed_by_one_server_only(
         write_json(d / "stages" / rec["id"] / "stage.json", rec)
         first, third = Runner(settings, FLAGS), Runner(settings, FLAGS)
         first.me = (other_server.pid, started_at(other_server.pid))
-        assert first.reconcile(d, rec)["state"] == "running" and rec["id"] in first.watching
+        assert first.reconcile(d, rec)["state"] == "running" and (d.name, rec["id"]) in first.watching
         now = read_json(d / "stages" / rec["id"] / "stage.json")
         assert (now["server_pid"], now["server_started"]) == first.me
         assert third.reconcile(d, rec)["state"] == "running" and third.watching == set()
@@ -1083,3 +1083,42 @@ def test_a_page_whose_server_stopped_gets_one_round(
     out = Runner(settings, FLAGS).reconcile(d, records(d)[-1])
     assert out["state"] == "done"
     assert [r["record"] for r in rounds(d)] == [rec["id"]]
+
+
+# ---------------------------------------------------------------- the fix round of 2026-12-26 (c_review_studio.md)
+
+
+def test_two_jobs_that_start_one_stage_in_one_second_keep_their_own_child(
+    settings: Settings, stills: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review F2: a record's id is <stamp>_<stage>, so two jobs share one. When the first one's run ended, the second
+    one's child left `procs`, and the next poll re-attached it as if the server had restarted: a crashed run could
+    then read "lost". Mutation: `procs` or `watching` keyed by the record's id alone turns this red."""
+    monkeypatch.setattr(process, "stamp", lambda: "20261226-120000")
+    r = Runner(settings, FLAGS)
+    made = []
+    for seq, slow in (("one", "0.2"), ("two", "2")):
+        j = create_job(settings, "loop", folder=str(stills), seq=seq)
+        d = settings.root / j["root"]
+        monkeypatch.setenv("FAKE_SLOW", f"prep={slow}")
+        monkeypatch.setenv("FAKE_FAIL", "prep" if seq == "two" else "")
+        made.append((d, r.start_stage(d, j, stage_def("loop", "registration"), {})))
+    (d1, rec1), (d2, rec2) = made
+    assert rec1["id"] == rec2["id"] and len(r.procs) == 2
+    assert wait_record(d1, rec1["id"])["state"] == "done"
+    wait_for(lambda: (d1.name, rec1["id"]) not in r.procs)
+    assert (d2.name, rec2["id"]) in r.procs and r.reconcile(d2, rec2)["state"] == "running" and not r.watching
+    out = wait_record(d2, rec2["id"])
+    assert (out["state"], out["exit_code"]) == ("failed", 1)
+
+
+@pytest.mark.parametrize(("flow", "stage", "key"), [("align", "render", "style"), ("pair", "render", "preset")])
+def test_a_value_outside_a_closed_set_is_refused(flow: str, stage: str, key: str) -> None:
+    """Review N3: it reached the tool and ended as a failed record with argparse's usage line. Mutation: the check
+    dropped from `coerce` turns this red."""
+    s = stage_def(flow, stage)
+    choices = next(k["choices"] for k in s["knobs"] if k["key"] == key)
+    assert coerce(s, {key: choices[-1]})[key] == choices[-1]
+    with pytest.raises(StudioError, match=f"{key} is one of") as e:
+        coerce(s, {key: "$(id)"})
+    assert e.value.code == 400

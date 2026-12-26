@@ -18,7 +18,7 @@ from reveal_studio.fs import Json, md5_file, read_json, sha256_file, write_json
 from reveal_studio.jobs import annotations
 from reveal_studio.jobs.candidates import candidates
 from reveal_studio.jobs.grades import write_request
-from reveal_studio.jobs.records import records
+from reveal_studio.jobs.records import record_detail, records
 from reveal_studio.registry.flows import stage_def
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.runner.argv import argv_for, coerce
@@ -450,7 +450,7 @@ def test_a_measure_finished_after_a_restart_keeps_its_result_alone(
     go(runner, d, j, "finish", {"name": "a"})
     monkeypatch.setattr(Runner, "_wait", lambda *_a: None)
     rec = runner.start_stage(d, j, stage_def("align", "measure"), {"name": "finish_a"})
-    runner.procs[rec["id"]].wait()
+    runner.procs[d.name, rec["id"]].wait()
     out = Runner(settings, FLAGS).reconcile(d, rec)
     assert out["state"] == "done" and "finished after a restart" in out["note"]
     assert [p.name for p in (settings.root / out["out_final"]).iterdir()] == ["verify.json"]
@@ -653,3 +653,50 @@ def test_two_measures_in_one_second_get_their_own_folders(settings: Settings, wa
         for rid in ("20261226-150000_measure", "20261226-150000_measure_2")
     ]
     assert outs == ["20261226-150000", "20261226-150000_2"]
+
+
+# ---------------------------------------------------------------- the fix round of 2026-12-26 (c_review_studio.md)
+
+
+def test_the_measures_command_runs_from_the_shell(settings: Settings, runner: Runner, wall: tuple[Path, Json]) -> None:
+    """Review F4: the script reads the stills from the folder it writes into, where the Runner links them for its own
+    run and takes them out after it. The command the inspector shows makes the links first. Mutation: the links left
+    out of the command, or the outline's semicolons left bare (the shell cuts the line there), turns this red."""
+    d, j = wall
+    go(runner, d, j, "finish", {"name": "a"})
+    rec = go(runner, d, j, "measure", {"name": "finish_a"})
+    assert rec["state"] == "done", rec.get("reason")
+    shown = record_detail(d, rec)["command"]
+    part = settings.root / rec["out_part"]
+    assert not part.exists() and shown.startswith("mkdir -p ") and "after.png" in shown
+    p = subprocess.run(["/bin/sh", "-c", shown], cwd=settings.root, capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0, p.stderr
+    got, made = (read_json(f / "verify.json") for f in (part, settings.root / rec["out_final"]))
+    assert got["measure"] == made["measure"]
+    for r in records(d):  # every other command of this flow runs as it is shown, too
+        if r["stage"] == "align":
+            line = record_detail(d, r)["command"]
+            again = subprocess.run(
+                ["/bin/sh", "-c", line], cwd=settings.root, capture_output=True, text=True, timeout=60
+            )
+            assert again.returncode == 0, again.stderr
+
+
+@pytest.mark.parametrize("stage", ["finish", "measure"])
+def test_a_surface_alignment_waits_for_what_reads_its_fit(
+    settings: Settings, runner: Runner, wall: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    """Review N6: its end replaces align/surface/ under the running script. Mutation: the check dropped, or a strict
+    alignment held back too, turns this red."""
+    d, j = wall
+    if stage == "measure":
+        go(runner, d, j, "finish", {"name": "a"})
+    monkeypatch.setenv("FAKE_SLOW", f"{stage}=30")
+    rec = runner.start_stage(d, j, stage_def("align", stage), {"name": "finish_a" if stage == "measure" else "b"})
+    try:
+        code, said = refusal(settings, d, j, "align", {"mode": "surface"})
+        assert code == 409 and "reads the surface fit" in said and rec["id"] in said
+        assert argv_of(settings, d, j, "align", {"mode": "reshot"})
+    finally:
+        runner.cancel(d, rec["id"])
+    assert argv_of(settings, d, j, "align", {"mode": "surface"})

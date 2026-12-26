@@ -206,3 +206,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         self._handle("POST")
+
+    def _refuse_verb(self) -> None:
+        """Every other verb: 405 as JSON after the Host check. Its body is not read, so the connection closes."""
+        self.close_connection = True
+        if not self._host_ok():
+            return self._err(403, "the studio answers 127.0.0.1 only")
+        msg = f"the studio takes GET and POST, not {self.command}"
+        return self._send(405, {"error": msg}, extra={"Allow": "GET, HEAD, POST", "Connection": "close"})
+
+    do_PUT = do_DELETE = do_PATCH = _refuse_verb
