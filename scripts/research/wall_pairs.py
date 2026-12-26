@@ -17,7 +17,15 @@ cap course (pair `b`). The block joints survive the paint, so this script fits t
 
 `render` keeps BEFORE as the reference frame, Reveal's rule. `render-after` reverses it for this
 one-off by the owner's word; the homography is the same one, inverted.
-Nothing here enters `reveal.py`; the script imports it for the decoder and the learned matcher only.
+Since 2026-12-26 `reveal.py align --mode surface` holds a port of `fit` and writes the same `H.npy` and
+`matches.npz`, so `render`, `render-after` and `verify-after` take its folder as `--fit`. The field, the
+completion, the crops, the joint measure and the wipes stay here. This script keeps its own `fit` as the
+reference the port is compared with; it imports `reveal` for the decoder, the learned matcher and helpers.
+
+A pair is a tag (`a`, `b`: the constants below) or the arguments `--before --after --wall [--win45 --strip]`,
+which are laid over the tag's constants when both are given. `--keep x,y,w,h` (repeatable, AFTER px) adds a
+row per box to `render.json` saying which crops hold it; it never moves a crop. `--progress` prints
+`PROGRESS i n phase` lines on stderr for fit, render and render-after. Without them nothing changes.
 """
 import argparse
 import json
@@ -60,6 +68,22 @@ GROOVE_ROUNDS = 2                          # learned matches on the groove maps 
 MIN_SCORE, MAX_RATIO = 0.22, 0.90
 HOLD_OUT = 0.25
 SEED = 20261117
+
+
+# `--progress` (2026-12-26, for the studio): the switch is off unless main sets it. `i` counts the steps and the
+# written video frames, `n` is their planned total.
+_PROG = {"on": False, "i": 0, "n": 0}
+
+
+def plan(n):
+    _PROG.update(i=0, n=n)
+
+
+def tick(phase, every=1):
+    """One step is done: a `PROGRESS i n phase` line on stderr every `every` steps and at the end; nothing when off."""
+    _PROG["i"] += 1
+    if _PROG["on"] and (_PROG["i"] % every == 0 or _PROG["i"] == _PROG["n"]):
+        print(f"PROGRESS {_PROG['i']} {_PROG['n']} {phase}", file=sys.stderr, flush=True)
 
 
 def load_pair(tag):
@@ -176,7 +200,9 @@ def window_matches(gA, gB, okA, okB, win, step, radius):
 def fit(tag, out):
     A, B, cfg = load_pair(tag)
     hA, wA = A.shape[:2]
+    plan(1 + GROOVE_ROUNDS + 2 * len(LEVELS) + 1)
     H, n_seed, rmse_seed = seed_h(A, B)
+    tick("seed")
     log = {"pair": tag, "seed": {"inliers": int(n_seed), "rmse_px_work": round(rmse_seed, 2)}, "levels": []}
     rng = np.random.default_rng(SEED)
     wall_full = poly_mask(A.shape, [cfg["wall"]])
@@ -197,6 +223,7 @@ def fit(tag, out):
         log["levels"].append(row)
         print(json.dumps(row), flush=True)
         H = Hn / Hn[2, 2]
+        tick("grooves")
     for li, (s, win, step, radius) in enumerate(LEVELS):
         for it in range(2):
             size = (round(wA * s), round(hA * s))
@@ -232,12 +259,14 @@ def fit(tag, out):
             print(json.dumps(row), flush=True)
             H = Hn / Hn[2, 2]
             final = dict(pA=pA, pB=pB, err=err, held=held, thr=thr, score=good[:, 4])
+            tick("windows")
     out.mkdir(parents=True, exist_ok=True)
     np.save(out / "H.npy", H)
     np.savez(out / "matches.npz", **final)
     log["H"] = H.tolist()
     (out / "fit.json").write_text(json.dumps(log, indent=1))
     residual_plot(A, final, H, out / "residuals.jpg")
+    tick("write")
     return H
 
 
@@ -338,13 +367,18 @@ def window_4x5(w, h):
     return (w - cw) // 2, (h - ch) // 2, cw, ch
 
 
+def wipe_counts(seconds=VIDEO_SECONDS):
+    """(frames of one hold, frames of the sweep)."""
+    hold = max(0.8, seconds * 0.22)
+    return round(hold * VIDEO_FPS), round(max(0.8, seconds - 2 * hold) * VIDEO_FPS)
+
+
 def wipe_video(a, b, path, seconds=VIDEO_SECONDS):
     """Reveal's wipe (hold BEFORE, an eased seam left to right with AFTER behind it, hold AFTER),
     one keyframe per clip, sRGB tagged as bt709."""
     th, tw = a.shape[:2]
     A, Bf = a.astype(np.float32), b.astype(np.float32)
-    hold = max(0.8, seconds * 0.22)
-    n_hold, n_sweep = round(hold * VIDEO_FPS), round(max(0.8, seconds - 2 * hold) * VIDEO_FPS)
+    n_hold, n_sweep = wipe_counts(seconds)
     feather = max(2.0, FEATHER_AT_1080 * tw / 1080.0)
     xs = np.arange(tw, dtype=np.float32)[None, :, None]
     n = 2 * n_hold + n_sweep
@@ -359,13 +393,16 @@ def wipe_video(a, b, path, seconds=VIDEO_SECONDS):
     try:
         for _ in range(n_hold):
             proc.stdin.write(a.tobytes())
+            tick("frames", 10)
         for i in range(n_sweep):
             t = rv._ease((i + 1) / n_sweep)
             seam = t * (tw + 2 * feather) - feather
             alpha = np.clip((seam - xs) / feather + 0.5, 0.0, 1.0)
             proc.stdin.write(np.rint(A * (1.0 - alpha) + Bf * alpha).astype(np.uint8).tobytes())
+            tick("frames", 10)
         for _ in range(n_hold):
             proc.stdin.write(b.tobytes())
+            tick("frames", 10)
         proc.stdin.close()
         if proc.wait(timeout=1800) != 0:
             raise SystemExit("FAILED: ffmpeg: " + proc.stderr.read().decode("utf8", "replace")[:400])
@@ -375,11 +412,26 @@ def wipe_video(a, b, path, seconds=VIDEO_SECONDS):
     return n
 
 
+def keep_rows(keep, crops, M=None):
+    """Which crops hold each keep box? Boxes are (x, y, w, h) in AFTER px; M maps AFTER px into the crops' frame (the
+    homography alone: the field, at most FIELD_CAP px, is not added). A report: no crop moves for a box."""
+    rows = []
+    for x, y, w, h in keep:
+        c = np.float64([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])
+        if M is not None:
+            c = cv2.perspectiveTransform(c.reshape(-1, 1, 2), M).reshape(-1, 2)
+        rows.append({"box": [x, y, w, h], **{f"inside_{k}": bool((c >= (cx, cy)).all() and (c <= (cx + cw, cy + ch)).all())
+                                             for k, (cx, cy, cw, ch) in crops.items()}})
+    return rows
+
+
 def render(tag, fitdir, out, scale=1.0, sigma=0.0, video=True):
     A, B, cfg = load_pair(tag)
+    plan(2 + (2 * (2 * wipe_counts()[0] + wipe_counts()[1]) if video else 0))
     H = np.load(fitdir / "H.npy")
     field = smooth_field(fitdir, A.shape, sigma) if sigma > 0 else None
     warped, valid = warp_after(B, H, A.shape, scale, field)
+    tick("warp")
     x, y, w, h = rv.crop_rect(valid)
     if valid[y:y + h, x:x + w].min() == 0:
         raise SystemExit("FAILED: the crop rectangle holds a pixel the AFTER photo does not cover")
@@ -389,11 +441,14 @@ def render(tag, fitdir, out, scale=1.0, sigma=0.0, video=True):
     for name, img in (("before", before), ("after_aligned", after)):
         save_srgb(img, out / f"{name}.png")
         save_srgb(img, out / f"{name}.jpg")
+    tick("stills")
     cx, cy, cw, ch = window_4x5(w, h)
-    info = {"pair": tag, "before": cfg["before"], "after": cfg["after"], "canvas_scale": scale, "field_sigma_px": sigma,
+    info = {"pair": tag, "before": Path(cfg["before"]).name, "after": Path(cfg["after"]).name, "canvas_scale": scale, "field_sigma_px": sigma,
             "field_max_px": None if field is None else round(float(np.hypot(*field).max()), 2),
             "crop_in_before_px": [round(v / scale, 1) for v in (x, y, w, h)], "size": [w, h],
             "window_4x5": {"x": cx, "y": cy, "w": cw, "h": ch, "slack_x_px": w - cw, "slack_y_px": h - ch}}
+    if cfg.get("keep"):
+        info["keep"] = keep_rows(cfg["keep"], {"crop": (x, y, w, h), "window_4x5": (x + cx, y + cy, cw, ch)}, np.diag([scale, scale, 1.0]) @ H)
     if video:
         info["video_native"] = {"file": "reveal_native.mp4", "size": [w, h], "frames": wipe_video(before, after, out / "reveal_native.mp4")}
         tw, th = rv.ASPECTS["4:5"]
@@ -631,10 +686,13 @@ def real_window_4x5(real):
 
 def render_after(tag, fitdir, out, sigma=0.0, video=True):
     A, B, cfg = load_pair(tag)
+    plan(3 + (3 * (2 * wipe_counts()[0] + wipe_counts()[1]) if video else 0))
     H = np.load(fitdir / "H.npy")
     field = smooth_field(fitdir, A.shape, sigma) if sigma > 0 else None
     warped, real = warp_before(A, H, B.shape, field=field)
+    tick("warp")
     before, completed = complete_before(warped, real, B)
+    tick("complete")
     out.mkdir(parents=True, exist_ok=True)
     hB, wB = B.shape[:2]
     save_srgb(B, out / "after.png")
@@ -642,15 +700,18 @@ def render_after(tag, fitdir, out, sigma=0.0, video=True):
     save_srgb(before, out / "before_aligned.png")
     save_srgb(before, out / "before_aligned.jpg")
     Image.fromarray(255 - completed).save(out / "before_coverage.png")
+    tick("stills")
     rx, ry, rw, rh = rv.crop_rect(255 - completed)
     w45 = cfg["win45"] or real_window_4x5(255 - completed)
     cx, cy, cw, ch = w45
     share = lambda x, y, w, h: round(float((completed[y:y + h, x:x + w] == 0).mean()), 4)
-    info = {"pair": tag, "frame": "after", "before": cfg["before"], "after": cfg["after"], "size": [wB, hB],
+    info = {"pair": tag, "frame": "after", "before": Path(cfg["before"]).name, "after": Path(cfg["after"]).name, "size": [wB, hB],
             "field_sigma_before_px": sigma, "field_max_before_px": None if field is None else round(float(np.hypot(*field).max()), 2),
             "before_real_share_of_frame": share(0, 0, wB, hB),
             "real_rectangle": {"x": rx, "y": ry, "w": rw, "h": rh, "before_real_share": share(rx, ry, rw, rh)},
             "window_4x5": {"x": cx, "y": cy, "w": cw, "h": ch, "before_real_share": share(cx, cy, cw, ch)}}
+    if cfg.get("keep"):
+        info["keep"] = keep_rows(cfg["keep"], {"real_rectangle": (rx, ry, rw, rh), "window_4x5": (cx, cy, cw, ch)})
     np.save(out / "H_before_to_after.npy", np.linalg.inv(H))
     if video:
         def fit_level(a, b):
@@ -706,16 +767,55 @@ def verify_after(tag, fitdir, out):
         print("  ", json.dumps(z))
 
 
+def box(text):
+    """`x,y,w,h` in whole px."""
+    v = tuple(int(q) for q in text.split(","))
+    if len(v) != 4 or v[2] < 1 or v[3] < 1:
+        raise ValueError(text)
+    return v
+
+
+def given_pair(ap, a):
+    """Lay the arguments over the tag's constants, as PAIRS[a.pair]; a.pair is None when no tag was given. A path is
+    made absolute, so SRC does not apply to it."""
+    cfg = dict(PAIRS[a.pair]) if a.pair else {"before": None, "after": None, "wall": None, "skip": [], "strip": 96, "win45": None}
+    for k in ("before", "after"):
+        if getattr(a, k):
+            cfg[k] = str(Path(getattr(a, k)).expanduser().resolve())
+    if a.wall:
+        try:
+            cfg["wall"] = rv.parse_subject(a.wall)
+        except rv.AlignError as e:
+            ap.error(f"--wall: {e}")
+    for k in ("win45", "strip", "keep"):
+        if getattr(a, k) is not None:
+            cfg[k] = getattr(a, k)
+    need = {"verify": (), "render-after": ("before", "after")}.get(a.cmd, ("before", "after", "wall"))
+    missing = [f"--{k}" for k in need if not cfg[k]]
+    if missing:
+        ap.error(f"{a.cmd} without a pair tag needs {' '.join(missing)}")
+    PAIRS[a.pair] = cfg
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=["fit", "render", "verify", "render-after", "verify-after"])
-    ap.add_argument("pair", choices=sorted(PAIRS))
+    ap.add_argument("pair", nargs="?", choices=sorted(PAIRS), help="a pair of the script's constants; without it --before, --after and --wall are needed")
     ap.add_argument("--out", required=True)
     ap.add_argument("--fit", help="render: the fit folder (H.npy, matches.npz)")
     ap.add_argument("--scale", type=float, default=1.0, help="render: uniform canvas scale over BEFORE's frame")
     ap.add_argument("--field", type=float, default=0.0, help="render: width in px of the smooth residual field; 0 is the homography alone")
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--before", help="the BEFORE photo")
+    ap.add_argument("--after", help="the AFTER photo")
+    ap.add_argument("--wall", metavar="X,Y;X,Y;...", help="the painted face as a polygon in BEFORE's full-resolution px")
+    ap.add_argument("--win45", type=box, metavar="X,Y,W,H", help="render-after: the 4:5 window in AFTER px (default: the largest of real pixels)")
+    ap.add_argument("--keep", type=box, action="append", metavar="X,Y,W,H", help="a box in AFTER px no crop should cut; render.json says which crops hold it (repeatable)")
+    ap.add_argument("--strip", type=int, help="verify, verify-after: strip length in px of the joint measure (default 96)")
+    ap.add_argument("--progress", action="store_true", help="fit, render, render-after: print `PROGRESS i n phase` lines on stderr")
     a = ap.parse_args()
+    given_pair(ap, a)
+    _PROG["on"] = a.progress
     out = Path(a.out)
     if a.cmd == "fit":
         fit(a.pair, out)

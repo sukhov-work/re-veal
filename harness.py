@@ -6,8 +6,10 @@ monkeypatched optional layers, and a real HTTP round-trip against the
 stdlib server. Run: python3 harness.py
 """
 
+import contextlib
 import io
 import json
+import logging
 import shutil
 import socket
 import sys
@@ -914,6 +916,647 @@ else:
         rv._LEARNED = None
     check(82, "with model files missing it REFUSES to download mid-job and "
               "says to run setup", _guarded)
+
+# ===========================================================================
+print("== R. repainted surfaces and the AFTER-frame export ==")
+# A synthetic repaint: both photos share the joint map and the plane's
+# homography; the coat over it is replaced whole, fine grain included. A
+# pixel is coat x (1 - depth x joints), so the depth sets the difficulty.
+SW, SH, STW, STH = 2000, 1500, 2400, 1200         # photo; plane texture
+S_CAM = np.array([[1.05, .03, -70], [-.02, 1.06, -30], [1.2e-5, -8e-6, 1.]])
+S_PARALLAX = np.array([[1., 0, 62], [0, 1., -24], [0, 0, 1.]])
+S_TRUE = np.linalg.inv(S_CAM) / np.linalg.inv(S_CAM)[2, 2]     # B -> A
+S_TEX = np.float32([[0, 0], [STW, 0], [STW, STH], [0, STH]])
+S_FULL = [(0, 0), (SW, 0), (SW, SH), (0, SH)]
+S_FRONT = [(0, 480), (SW, 510), (SW, SH), (0, SH)]
+S_HARD = dict(da=.40, db=.30, small=500, coat=5.)
+S_FAINT = dict(da=.35, db=.25, small=700, coat=6.)
+
+
+def s_relief(seed=5, cracks=26):
+    r = np.random.default_rng(seed)
+    g = np.zeros((STH, STW), np.uint8)
+    y, k = 0, 0
+    while y < STH:
+        ch_, x = int(110 + r.integers(-14, 15)), -100 * (k % 2)
+        while x < STW:
+            bw = int(220 + r.integers(-22, 23))
+            cv2.line(g, (x, y), (x, min(STH, y + ch_)), 255, 7)
+            x += bw
+        cv2.line(g, (0, y), (STW, y), 255, 7)
+        y, k = y + ch_, k + 1
+    for _ in range(cracks):
+        q_ = np.cumsum(np.vstack([[r.integers(0, STW), r.integers(0, STH)],
+                                  r.integers(-28, 29, (9, 2))]), 0)
+        cv2.polylines(g, [q_.astype(np.int32)], False, 255,
+                      int(r.integers(3, 6)), cv2.LINE_AA)
+    return cv2.GaussianBlur(g, (0, 0), 1.2).astype(np.float32) / 255
+
+
+def s_grain(seed, sd):
+    n_ = cv2.GaussianBlur(np.random.default_rng(seed).normal(
+        0, 1, (STH, STW)).astype(np.float32), (0, 0), 1.6)
+    return (sd * n_ / n_.std())[..., None]
+
+
+def s_concrete(seed):
+    n_ = cv2.GaussianBlur(np.random.default_rng(seed).normal(
+        0, 1, (STH, STW)).astype(np.float32), (0, 0), 40)
+    b_ = 150 + 14 * n_ / n_.std()
+    return np.dstack([b_, b_ * .98, b_ * .94]).astype(np.float32)
+
+
+def s_mural(seed, small, shapes=150):
+    r = np.random.default_rng(seed)
+    m_ = np.zeros((STH, STW, 3), np.uint8)
+    m_[:] = (70, 110, 150)
+    for i in range(shapes + small):
+        c = tuple(int(v) for v in r.integers(70, 245, 3))
+        x, y = int(r.integers(0, STW)), int(r.integers(0, STH))
+        s_ = int(r.integers(30, 190) if i < shapes else r.integers(6, 40))
+        if r.random() < .5:
+            cv2.circle(m_, (x, y), s_, c, -1, cv2.LINE_AA)
+        else:
+            cv2.fillPoly(m_, [(np.array([x, y]) + r.integers(
+                -s_, s_ + 1, (5, 2))).astype(np.int32)], c, cv2.LINE_AA)
+    return m_.astype(np.float32)
+
+
+def s_shot(coat, rel, depth, H_, back, noise, gain=1.0):
+    """One photo: the plane (its texture under H_) in front of `back`."""
+    p_ = cv2.warpPerspective((coat * (1 - depth * rel[..., None]))
+                             .astype(np.float32), H_, (SW, SH))
+    a_ = cv2.warpPerspective(np.ones(rel.shape, np.float32), H_,
+                             (SW, SH))[..., None]
+    n_ = np.random.default_rng(noise).normal(0, 3, p_.shape)
+    return np.clip((back * (1 - a_) + p_ * a_) * gain + n_, 0,
+                   255).astype(np.uint8)
+
+
+def s_pair(da, db, small, coat, full=False, repaint=True, parallax=True,
+           rel_b=None):
+    """(BEFORE, AFTER, subject polygon); the truth is S_TRUE."""
+    rel = s_relief()
+    y0 = ((-60, -40) if full else (430, 470))
+    HA = cv2.getPerspectiveTransform(S_TEX, np.float32(
+        [[-150, y0[0]], [2150, y0[1]], [2150, 1580], [-150, 1600]]))
+    HA = HA.astype(np.float64)
+    backA = backB = np.full((SH, SW, 3), 128, np.float32)
+    if not full:
+        r = np.random.default_rng(3)
+        bg = np.zeros((SH + 400, SW + 400, 3), np.uint8)
+        bg[:] = (120, 140, 120)
+        for _ in range(900):
+            cv2.circle(bg, (int(r.integers(0, SW + 400)),
+                            int(r.integers(0, SH + 400))),
+                       int(r.integers(4, 34)),
+                       tuple(int(v) for v in r.integers(20, 235, 3)), -1,
+                       cv2.LINE_AA)
+        G = np.array([[1, 0, -200], [0, 1, -200], [0, 0, 1.]])
+        backA = cv2.warpPerspective(bg.astype(np.float32), G, (SW, SH))
+        backB = cv2.warpPerspective(
+            bg.astype(np.float32),
+            (S_PARALLAX if parallax else np.eye(3)) @ S_CAM @ G, (SW, SH))
+    old = s_concrete(1) + s_grain(31, coat)
+    new = s_mural(9, small) + s_grain(32, coat) if repaint else old
+    return (s_shot(old, rel, da, HA, backA, 21),
+            s_shot(new, rel if rel_b is None else rel_b, db, S_CAM @ HA,
+                   backB, 22, 1.08), S_FULL if full else S_FRONT)
+
+
+def s_two_walls():
+    """The subject covers a quarter of the frame; behind it stands another
+    block wall that nobody painted, 62 px of parallax away."""
+    rel, rel2 = s_relief(), s_relief(seed=77)
+    quad = np.float32([[620, 420], [1480, 440], [1470, 1180], [630, 1160]])
+    HA = cv2.getPerspectiveTransform(np.float32(
+        [[0, 0], [1100, 0], [1100, 900], [0, 900]]), quad).astype(np.float64)
+    big = cv2.getPerspectiveTransform(S_TEX, np.float32(
+        [[-150, -60], [2150, -40], [2150, 1580], [-150, 1600]]))
+    wall2 = ((s_concrete(4) + s_grain(33, 5.))
+             * (1 - .4 * rel2[..., None])).astype(np.float32)
+    back = [cv2.warpPerspective(wall2, M_, (SW, SH)) for M_ in
+            (big.astype(np.float64), S_PARALLAX @ S_CAM @ big)]
+    cut = (slice(0, 900), slice(0, 1100))
+    return (s_shot((s_concrete(1) + s_grain(31, 5.))[cut], rel[cut], .4, HA,
+                   back[0], 21),
+            s_shot((s_mural(9, 500) + s_grain(32, 5.))[cut], rel[cut], .3,
+                   S_CAM @ HA, back[1], 22, 1.08),
+            [tuple(int(v) for v in q_) for q_ in quad])
+
+
+def s_err(H_, subject):
+    """Plane error: the largest miss at the subject's corners, BEFORE px."""
+    a_ = np.float64(subject).reshape(-1, 1, 2)
+    b_ = cv2.perspectiveTransform(a_, np.linalg.inv(S_TRUE))
+    return float(np.linalg.norm(cv2.perspectiveTransform(b_, H_) - a_,
+                                axis=2).max())
+
+
+def s_fit(A_, B_, subject):
+    """surface_fit and its plane error; a refusal is (None, 1e9)."""
+    try:
+        f_ = rv.surface_fit(A_, B_, subject, rv.profile("surface"))
+    except rv.AlignError as e:
+        print(f"  [--]  the surface fit refused: {e}")
+        return None, 1e9
+    return f_, s_err(f_["H"], subject)
+
+
+def s_stock(A_, B_):
+    """Stock strict on a synthetic pair: (passed, plane error, inliers)."""
+    p_ = rv.profile("reshot")
+    wa, sa = rv.scaled_copy(A_, 1600)
+    wb, sb = rv.scaled_copy(B_, 1600)
+    try:
+        e_ = rv.estimate_alignment(rv.gray_of(wa), rv.gray_of(wb), p_, wa, wb)
+    except rv.AlignError:
+        return False, 1e9, 0
+    ok_ = e_["inliers"] >= p_["min_inliers"] and e_["rmse"] <= p_["good_rmse"]
+    return (ok_,
+            rv.scale_h(e_["H"], 1 / sa, 1 / sb), e_["inliers"])
+
+
+def s_text(subject):
+    return ";".join(f"{x},{y}" for x, y in subject)
+
+
+def s_cli(*argv):
+    """reveal.py align in this process: (exit code, stderr). A crash is
+    exit code 1, as it is on the command line, so its check turns red."""
+    err_ = io.StringIO()
+    with contextlib.redirect_stderr(err_), \
+            contextlib.redirect_stdout(io.StringIO()):
+        try:
+            rc_ = rv.main(["align", *[str(v) for v in argv]])
+        except Exception as e:
+            rc_ = 1
+            err_.write(repr(e))
+    return rc_, err_.getvalue()
+
+
+class s_logs(logging.Handler):
+    """The INFO lines the tool writes while the block runs."""
+    def __enter__(self):
+        self.lines = []
+        rv.log.addHandler(self)
+        return self
+
+    def __exit__(self, *a):
+        rv.log.removeHandler(self)
+
+    def emit(self, record):
+        self.lines.append(record.getMessage())
+
+
+# -- always: no learned matcher needed --------------------------------------
+PIN_CFG = {
+    "work_long": 1600, "render_long": 2000, "preview_long": 1400,
+    "sift_features": 8000, "orb_features": 8000, "ratio": 0.75,
+    "min_matches": 12, "magsac_thresh": 2.0, "min_inliers": 30,
+    "good_rmse": 2.0, "max_corner_shift": 0.40, "area_ratio": (0.45, 2.2),
+    "ecc_iters": 120, "ecc_eps": 1e-6, "ecc_trust_px": 12.0,
+    "residual_mode": "auto", "residual_cap": 6.0, "residual_min": 0.4,
+    "residual_gain": 0.01, "residual_min_samples": 2000,
+    "residual_gate_erode": 25, "changed_dilate": 21, "edge_dilate": 3,
+    "sharpness_probe_px": 3.0, "not_max_penalty": 0.6,
+    "expo_auto_bhatta": 0.05, "expo_auto_strength": 70, "tune_shift": 0.05,
+    "tune_rot": 3.0, "tune_scale": 0.06, "tune_keystone": 3e-5,
+    "video_fps": 30, "video_crf": 18, "video_feather": 12,
+    "upload_cap": 2 << 30, "similarity_fallback": False,
+    "learned_always": False}
+PIN_LOOSE = {
+    "ratio": 0.82, "min_matches": 8, "magsac_thresh": 5.0, "min_inliers": 12,
+    "good_rmse": 4.0, "max_corner_shift": 0.80, "area_ratio": (0.2, 5.0),
+    "ecc_trust_px": 24.0, "residual_mode": "off", "tune_shift": 0.15,
+    "tune_rot": 15.0, "tune_scale": 0.30, "tune_keystone": 6e-5,
+    "similarity_fallback": True, "learned_always": True}
+PIN_STATUS = {"id", "state", "note", "error", "metrics", "params", "mode",
+              "limits", "auto_exposure", "exports"}
+PIN_METRICS = {"method", "inliers", "rmse_px", "ecc_rho", "peripheral_ssim",
+               "sharpness", "local_max", "edge_overlap", "luma_distance",
+               "residual", "changed_pct", "passed", "confidence"}
+check(83, "the old modes did not move: CFG, reshot and loose equal their "
+          "pinned values, and so do the keys of their status and metrics",
+      rv.CFG == PIN_CFG and rv.MODES["reshot"] == {}
+      and rv.MODES["loose"] == PIN_LOOSE and set(st) == PIN_STATUS
+      and set(st["metrics"]) == PIN_METRICS
+      and set(lst["metrics"]) == PIN_METRICS)
+
+p1, p2_ = TMP / "A.png", TMP / "B.png"             # section I's pair
+box = s_text([(100, 100), (1100, 100), (1100, 800), (100, 800)])
+gone = []
+for name_, fake in (("learned_available", lambda: False),
+                    ("learned_weights_cached", lambda deep=False: False)):
+    _keep = getattr(rv, name_)
+    setattr(rv, name_, fake)
+    try:
+        rc_, msg = s_cli(p1, p2_, "--out", TMP / f"r84{name_}",
+                         "--mode", "surface", "--subject", box)
+    finally:
+        setattr(rv, name_, _keep)
+    gone.append(rc_ == 2 and "FAILED:" in msg
+                and "./setup.sh --learned" in msg
+                and not (TMP / f"r84{name_}" / "metrics.json").exists())
+check(84, "surface mode without torch, or without the weights: refused, "
+          "names ./setup.sh --learned, no stock fit in its place",
+      gone == [True, True])
+
+rc_, msg = s_cli(p1, p2_, "--out", TMP / "r85", "--mode", "surface")
+rc2_, msg2 = s_cli(p1, p2_, "--out", TMP / "r85", "--mode", "surface",
+                   "--subject", "10,10;20,20")
+httpd3 = ThreadingHTTPServer(("127.0.0.1", 0), rv.Handler)
+threading.Thread(target=httpd3.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{httpd3.server_address[1]}"
+jobs0 = (len(rv.JOBS), len(list((rv.WORKDIR / "jobs").iterdir())))
+up = io.BytesIO()
+for name_, path in (("before", p1), ("after", p2_)):
+    up.write(f"--{bnd}\r\nContent-Disposition: form-data; "
+             f'name="{name_}"; filename="{path.name}"\r\n\r\n'.encode())
+    up.write(path.read_bytes())
+    up.write(b"\r\n")
+up.write(f"--{bnd}\r\nContent-Disposition: form-data; "
+         f'name="mode"\r\n\r\nsurface\r\n--{bnd}--\r\n'.encode())
+st_, body_, _ = req("POST", "/api/job", up.getvalue(),
+                    {"Content-Type": f"multipart/form-data; boundary={bnd}"})
+httpd3.shutdown()
+check(85, "surface mode without a polygon: refused by the CLI, on two "
+          "points, and over HTTP (400, no job left behind)",
+      rc_ == 2 and "--subject" in msg and rc2_ == 2 and "polygon" in msg2
+      and st_ == 400 and b"--subject" in body_
+      and jobs0 == (len(rv.JOBS),
+                    len(list((rv.WORKDIR / "jobs").iterdir()))))
+
+# the AFTER-frame export, on section C's pair (its truth is H_true)
+with s_logs() as lg_:
+    rc_, _m = s_cli(p1, p2_, "--out", TMP / "r91", "--frame", "after",
+                    "--video", "--aspect", "1:1", "--seconds", "3.0",
+                    "--exposure", "50")
+r91 = json.loads((TMP / "r91" / "metrics.json").read_text())
+a91, b91, c91 = (np.asarray(Image.open(TMP / "r91" / f"{k}.png"))
+                 for k in ("after", "before_aligned", "before_coverage"))
+yy_, xx_ = np.mgrid[0:h, 0:w].astype(np.float64)
+back_ = cv2.perspectiveTransform(
+    np.stack([xx_, yy_], -1).reshape(-1, 1, 2), H_true).reshape(h, w, 2)
+foot = ((back_[..., 0] >= 0) & (back_[..., 0] <= w - 1)
+        & (back_[..., 1] >= 0) & (back_[..., 1] <= h - 1))
+stray = float(((c91 > 0) != foot).mean()) * h * w / (2 * (w + h))
+trip = cv2.warpPerspective(b91, H_true, (w, h))    # back onto BEFORE
+slip = []
+for ty_ in range(150, h - 250, 150):
+    for tx_ in range(150, w - 250, 150):
+        cut = (slice(ty_, ty_ + 128), slice(tx_, tx_ + 128))
+        (dx_, dy_), _r = cv2.phaseCorrelate(
+            np.float32(rv.gray_of(A)[cut]), np.float32(rv.gray_of(trip)[cut]),
+            cv2.createHanningWindow((128, 128), cv2.CV_32F))
+        slip.append(float(np.hypot(dx_, dy_)))
+check(91, f"--frame after: after.png is the photo, the mask is BEFORE's true "
+          f"footprint (stray band {stray:.2f} px), the round trip slips "
+          f"{max(slip):.2f} px, exposure matching off and said so",
+      rc_ == 0 and np.array_equal(a91, B) and stray < 1.0
+      and 0.02 < 1 - (c91 > 0).mean() < 0.5
+      and (b91[c91 == 0] == 0).all() and max(slip) < 1.0
+      and r91["auto_exposure"] == 0 and st["auto_exposure"] > 0
+      and r91["params"]["exposure"] == 0
+      and any("--exposure" in v and "ignored" in v for v in lg_.lines)
+      and set(r91["exports"]) == {"after", "before_aligned",
+                                  "before_coverage", "video"})
+
+keep91 = [p_.read_bytes() for p_ in (outdir / "before.jpg",
+                                     outdir / "after_aligned.jpg")]
+rc_, _m = s_cli(p1, p2_, "--out", TMP / "r93", "--frame", "before")
+rv.export_after_frame(job)                         # section I's job
+rv.export_images(job)
+check(93, "the default stills keep their bytes: --frame before equals no "
+          "option, and an AFTER-frame export before them changes nothing",
+      rc_ == 0 and all(
+          keep91 == [(d_ / f"{k}.jpg").read_bytes()
+                     for k in ("before", "after_aligned")]
+          for d_ in (TMP / "r93", job.dir)))
+
+cap = cv2.VideoCapture(str(TMP / "r91" / "transition.mp4"))
+fr = []
+while True:
+    ok_, f_ = cap.read()
+    if not ok_:
+        break
+    fr.append(cv2.cvtColor(f_, cv2.COLOR_BGR2RGB))
+cap.release()
+ends = [rv._cover(v, 1080, 1080) for v in rv.covered_pair(b91, a91, c91)]
+gap = [float(np.abs(f_.astype(np.float32) - e_).mean())
+       for f_, e_ in zip((fr[0], fr[-1]), ends)]
+gap_x = float(np.abs(fr[0].astype(np.float32) - ends[1]).mean())
+whole = rv._cover(b91, 1080, 1080)
+check(94, f"its video runs from BEFORE to AFTER inside the covered rectangle "
+          f"(ends off by {gap[0]:.1f} and {gap[1]:.1f} levels, swapped "
+          f"{gap_x:.1f})",
+      len(fr) == round(nf) and max(gap) < 6.0 and gap_x > 3 * max(gap)
+      and float(np.abs(fr[0].astype(np.float32) - whole).mean())
+      > 2 * max(gap))
+try:
+    rv.covered_pair(b91, a91, np.zeros_like(c91))
+    bare = False
+except rv.AlignError:
+    bare = True
+
+# a kept residual field moves the default export; the AFTER frame must read
+# BEFORE through the same field. B here is A seen through H and the field.
+fj = rv.Job(uuid.uuid4().hex[:16], TMP / "wd3")
+fj.fullA, fj.H_full = A, H_true
+gy_, gx_ = np.mgrid[0:h // 2, 0:w // 2].astype(np.float32)
+fj.flow_work = np.dstack([2.2 * np.sin(gy_ / 130), 1.8 * np.cos(gx_ / 150)]) \
+    .astype(np.float32)
+fj.fullB = np.zeros_like(A)
+full = [cv2.resize(fj.flow_work[..., k], (w, h)) * 2.0 for k in (0, 1)]
+xt, yt = back_[..., 0].astype(np.float32), back_[..., 1].astype(np.float32)
+x0_, y0_ = xt.copy(), yt.copy()
+for _ in range(8):                                 # solve x + f(x) = H(y)
+    x1_ = xt - cv2.remap(full[0], x0_, y0_, cv2.INTER_LINEAR)
+    y1_ = yt - cv2.remap(full[1], x0_, y0_, cv2.INTER_LINEAR)
+    x0_, y0_ = x1_, y1_
+want = cv2.remap(A, x0_, y0_, cv2.INTER_LINEAR)
+got, real_ = rv._before_on_after(fj)
+fj.flow_work = None
+flat, _c = rv._before_on_after(fj)
+in_ = cv2.erode(real_, np.ones((25, 25), np.uint8)) > 0
+off_with = float(np.abs(got.astype(np.float32) - want)[in_].mean())
+off_flat = float(np.abs(flat.astype(np.float32) - want)[in_].mean())
+check(95, f"a kept residual field is carried onto AFTER's frame (off by "
+          f"{off_with:.2f} levels with it, {off_flat:.2f} without); a video "
+          f"BEFORE does not cover is refused",
+      off_with < 2.0 and off_flat > 5 * off_with and bare)
+
+# --emit, on a pair larger than the working copies, so a missing scale shows
+Ae, Be, He_, recte = make_pair(2000, 1500)
+pe = [TMP / "EA.png", TMP / "EB.png"]
+for p_, v in zip(pe, (Ae, Be)):
+    Image.fromarray(v).save(p_)
+EMITS = {"geometry.json", "change_mask.png", "before_full.jpg"}
+rc0_, _m = s_cli(*pe, "--out", TMP / "r98d")
+_keep, rv.EMIT_LONG = rv.EMIT_LONG, 1000
+try:
+    rc_, _m = s_cli(*pe, "--out", TMP / "r98", "--emit")
+finally:
+    rv.EMIT_LONG = _keep
+g98 = json.loads((TMP / "r98" / "geometry.json").read_text())
+r98 = json.loads((TMP / "r98" / "metrics.json").read_text())
+m98 = r98["metrics"]
+qa, qb = np.array(g98["points_a"]), np.array(g98["points_b"])
+
+
+def p_err(H_):
+    return np.linalg.norm(cv2.perspectiveTransform(
+        qb.reshape(-1, 1, 2), H_).reshape(-1, 2) - qa, axis=1)
+
+
+rms_h = float(np.sqrt((p_err(np.array(g98["H"])) ** 2).mean()))
+rep98 = m98["rmse_px"] * 2000 / 1600               # work px to full px
+kinds = [(e_["method"], len(e_["points"][0]), e_["inliers"])
+         for e_ in (est, est_p, est_q, est_rep, est_str)]
+kp_ = {}
+sim2 = rv._estimate_similarity(ptsA_s, ptsB_s, lp, kp_)
+check(98, f"--emit: {len(qa)} inlier pairs = metrics.inliers, {rms_h:.2f} px "
+          f"rmse under H (reported {rep98:.2f}), {p_err(He_).max():.1f} px at "
+          f"most off the truth; the stills keep their bytes and a default "
+          f"run writes none of the three files",
+      rc0_ == 0 and rc_ == 0
+      and len(qa) == len(qb) == g98["inliers"] == m98["inliers"] >= 30
+      and rms_h <= rep98 + 0.05 and p_err(He_).max() < 5.0
+      and corner_err(np.array(g98["H"]), He_, 2000, 1500) < 1.5
+      and all(n_ == i_ for _t, n_, i_ in kinds)
+      and int(kp_["mask"].sum()) == sim2[1]
+      and all((TMP / "r98d" / f"{k}.jpg").read_bytes()
+              == (TMP / "r98" / f"{k}.jpg").read_bytes()
+              for k in ("before", "after_aligned"))
+      and EMITS <= {p_.name for p_ in (TMP / "r98").iterdir()}
+      and not EMITS & {p_.name for d_ in ("r98d", "cli", "r91")
+                       for p_ in (TMP / d_).iterdir()})
+
+ex, ey, ew, eh = g98["crop"]
+s98 = rv.gray_of(np.asarray(Image.open(TMP / "r98" / "before.jpg")))
+k98 = np.asarray(Image.open(TMP / "r98" / "change_mask.png"))
+u98 = np.asarray(Image.open(TMP / "r98" / "before_full.jpg"))
+pat = np.zeros((1500, 2000), bool)                 # the patch, seen from A
+pat[recte[1]:recte[3], recte[0]:recte[2]] = True
+pat = cv2.warpPerspective(pat.astype(np.uint8), He_, (2000, 1500))[
+    ey:ey + eh, ex:ex + ew] > 0
+near = cv2.dilate(pat.astype(np.uint8), np.ones((61, 61), np.uint8)) > 0
+check(99, f"its crop is before.jpg's, its mask lies on before.jpg "
+          f"({(k98[pat] > 0).mean():.2f} of the patch, "
+          f"{(k98[~near] > 0).mean():.3f} far from it), before_full.jpg is "
+          f"the whole photo at the scale it states",
+      s98.shape[:2] == (eh, ew) == k98.shape and k98.dtype == np.uint8
+      and float(cv2.absdiff(s98, rv.gray_of(Ae)[ey:ey + eh, ex:ex + ew])
+                .mean()) < 3.0                     # 1.5; one px off: 8.0
+      and (k98[pat] > 0).mean() >= 0.6 and (k98[~near] > 0).mean() < 0.05
+      and u98.shape == (750, 1000, 3) and g98["full_scale"] == 0.5
+      and g98["size_a"] == [2000, 1500] and g98["held_out"] is None
+      and g98["frame"] == "before" and g98["mode"] == "reshot")
+
+# the fine-tune inputs: the page's own path is the reference
+rc_, _m = s_cli(*pe, "--out", TMP / "r100", "--emit", "--dx", "0.02")
+g100 = json.loads((TMP / "r100" / "geometry.json").read_text())
+r100 = json.loads((TMP / "r100" / "metrics.json").read_text())
+tiles = []
+for d_, g_, move in (("r98", g98, 0), ("r100", g100, 40)):
+    x, y = g_["crop"][:2]
+    v = rv.gray_of(np.asarray(Image.open(TMP / d_ / "after_aligned.jpg")))
+    tiles.append(np.float32(v[400 - y:1100 - y,
+                              500 + move - x:1500 + move - x]))
+(dx_, dy_), _r = cv2.phaseCorrelate(
+    *tiles, cv2.createHanningWindow((1000, 700), cv2.CV_32F))
+seven = {"dx": 0.02, "dy": -0.015, "rot": 1.0, "scale": 1.03, "kh": 0.3,
+         "kv": -0.2, "exposure": 40}
+rc2_, _m = s_cli(p1, p2_, "--out", TMP / "r100b",
+                 *[v for k, n_ in seven.items() for v in (f"--{k}", n_)])
+r100b = json.loads((TMP / "r100b" / "metrics.json").read_text())
+keep_p, job.params = job.params, rv._clamp_params(seven, job.prof)
+rv.export_images(job)                              # what the page exports
+paged = [(job.dir / f"{k}.jpg").read_bytes()
+         for k in ("before", "after_aligned")]
+shifted, _c = rv._before_on_after(job)
+job.params = keep_p
+M7 = rv.manual_matrix(seven, w, h, job.prof) @ job.H_full
+lit = cv2.warpPerspective(A, np.linalg.inv(M7), (w, h))
+off7 = float(np.abs(shifted.astype(np.float32) - lit)[cv2.erode(
+    _c, np.ones((9, 9), np.uint8)) > 0].mean())
+check(100, f"--dx 0.02 moves AFTER right by 40 px (off by "
+           f"{float(np.hypot(dx_, dy_)):.2f} px) and leaves the rest alone; "
+           f"all seven give the page's bytes, and reach the AFTER frame",
+      rc_ == 0 and rc2_ == 0 and np.hypot(dx_, dy_) < 0.5
+      and r100["params"] == {**r98["params"], "dx": 0.02}
+      and r98["params"]["exposure"] == r98["auto_exposure"] > 0
+      and r100b["params"] == seven and off7 < 1.0
+      and paged == [(TMP / "r100b" / f"{k}.jpg").read_bytes()
+                    for k in ("before", "after_aligned")])
+
+over = {"dx": 0.051, "dy": -0.051, "rot": 3.1, "scale": 1.07, "kh": 1.1,
+        "kv": -1.1, "exposure": 101}
+said = []
+for k, v in over.items():
+    rc_, msg = s_cli(p1, p2_, "--out", TMP / "r101", f"--{k}", v)
+    said.append(rc_ == 2 and f"--{k} " in msg and "limits" in msg)
+usage = io.StringIO()
+with contextlib.redirect_stdout(usage):
+    try:
+        rv.main(["align", "--help"])
+    except SystemExit:
+        pass
+usage = " ".join(usage.getvalue().split())
+try:
+    rv.tune_given({"rot": float("nan")}, rv.profile("reshot"))
+    nan_in = True
+except rv.AlignError:
+    nan_in = False
+check(101, "a fine-tune value outside the page's limits is refused, per "
+           "mode, and the help states the limits",
+      all(said) and not nan_in
+      and not (TMP / "r101" / "metrics.json").exists()
+      and rv.tune_given({"dx": 0.051}, rv.profile("loose")) == {"dx": 0.051}
+      and "-0.05 to 0.05 (loose: -0.15 to 0.15)" in usage
+      and "-3 to 3 (loose: -15 to 15)" in usage
+      and "0.94 to 1.06 (loose: 0.7 to 1.3)" in usage
+      and "0 to 100" in usage)
+
+# a fit without points: phase correlation, when no matcher finds any
+roll = np.roll(Ae, (6, 10), (0, 1))
+Image.fromarray(roll).save(TMP / "ER.png")
+_keep = (rv._detect_and_match, rv.learned_available)
+rv._detect_and_match = lambda *a: None
+rv.learned_available = lambda: False
+try:
+    rc_, _m = s_cli(pe[0], TMP / "ER.png", "--out", TMP / "r102", "--emit")
+finally:
+    rv._detect_and_match, rv.learned_available = _keep
+g102 = json.loads((TMP / "r102" / "geometry.json").read_text()) \
+    if rc_ == 0 else {}
+check(102, "a fit without points (phase correlation) emits empty lists",
+      g102.get("method") == "phase+ecc" and g102["points_a"] == []
+      and g102["points_b"] == [] and g102["inliers"] == 0
+      and g102["rmse_px"] is None)
+
+# -- with the learned matcher -----------------------------------------------
+if not (rv.learned_available() and rv.learned_weights_cached()):
+    print("  [--]  86-90, 92, 96-97 SKIPPED: the surface mode was NOT "
+          "exercised (needs ./setup.sh --learned)")
+else:
+    sp = rv.profile("surface")
+    A_, B_, sub_ = s_pair(full=True, **S_FAINT)
+    ok_s, H_s, n_s = s_stock(A_, B_)
+    with s_logs() as lg_:
+        f_, e86 = s_fit(A_, B_, sub_)
+    check(86, f"a repainted wall that fills both frames: strict does not pass "
+              f"({n_s} inliers), the surface fit lands {e86:.2f} px off, and "
+              f"says it took the second start",
+          not ok_s and f_ and e86 < 1.5 and f_["start"] == "centred"
+          and any("SECOND START" in v for v in lg_.lines))
+
+    A_, B_, sub_ = s_pair(**S_HARD)
+    ok_s, H_s, n_s = s_stock(A_, B_)
+    e_s = s_err(H_s, sub_)
+    ra, rb = TMP / "SA.png", TMP / "SB.png"
+    Image.fromarray(A_).save(ra)
+    Image.fromarray(B_).save(rb)
+    with s_logs() as lg_:
+        rc_, _m = s_cli(ra, rb, "--out", TMP / "r87", "--mode", "surface",
+                        "--subject", s_text(sub_), "--frame", "after",
+                        "--emit")
+    H_ = np.load(TMP / "r87" / "H.npy") if rc_ == 0 else np.eye(3)
+    e87 = s_err(H_, sub_)
+    check(87, f"a background behind the wall: strict passes {e_s:.0f} px off "
+              f"({n_s} inliers), the surface mode lands {e87:.2f} px off",
+          ok_s and e_s > 20 and rc_ == 0 and e87 < 1.5)
+    r87 = json.loads((TMP / "r87" / "metrics.json").read_text())
+    m87, s87 = r87["metrics"], r87["metrics"]["surface"]
+    z87 = np.load(TMP / "r87" / "matches.npz")
+    held_ = z87["held"]
+    ho = np.linalg.norm(cv2.perspectiveTransform(
+        z87["pB"].reshape(-1, 1, 2), H_).reshape(-1, 2) - z87["pA"], axis=1)
+    in87 = held_ & (ho < z87["thr"])
+    r_full = float(np.sqrt((ho[in87] ** 2).mean()))
+    g87 = json.loads((TMP / "r87" / "geometry.json").read_text())
+    check(96, f"its report is recomputed from its files: {in87.sum()} of "
+              f"{held_.sum()} held-out windows, {r_full:.2f} full px = "
+              f"{m87['rmse_px']} work px, confidence {m87['confidence']}; the "
+              f"first start is silent about a second",
+          r87["mode"] == "surface" and m87["method"] == "surface"
+          and set(m87) == PIN_METRICS | {"surface"}
+          and set(r87) == PIN_STATUS and m87["ecc_rho"] is None
+          and m87["residual"] is False
+          and s87["held_inliers"] == m87["inliers"] == int(in87.sum())
+          and s87["held_windows"] == int(held_.sum())
+          and abs(s87["held_rmse_full_px"] - r_full) < 0.006
+          and abs(m87["rmse_px"] - r_full * 1600 / SW) < 0.006
+          and m87["passed"] is True and s87["start"] == "photos"
+          and not any("SECOND START" in v for v in lg_.lines)
+          and set(z87.files) == {"pA", "pB", "err", "held", "thr", "score"}
+          and np.abs(np.array(g87["points_a"]) - z87["pA"][in87]).max() < .001
+          and np.abs(np.array(g87["points_b"]) - z87["pB"][in87]).max() < .001
+          and g87["H"] == H_.tolist() and g87["frame"] == "after"
+          and g87["held_out"] == {"n": s87["held_windows"],
+                                  "within_3px": s87["held_inliers"],
+                                  "rmse_px": s87["held_rmse_full_px"]})
+
+    A_, B_, sub_ = s_two_walls()
+    Image.fromarray(A_).save(ra)
+    Image.fromarray(B_).save(rb)
+    wj = rv.Job(uuid.uuid4().hex[:16], TMP / "wd4", mode="surface")
+    wj.subject = sub_
+    rv.run_alignment(wj, ra, rb)
+    e88 = s_err(wj.H_full, sub_) if wj.state == "ready" else 1e9
+    check(88, f"another wall behind the subject: the polygon decides the "
+              f"plane ({e88:.2f} px off; the other wall is 65)",
+          e88 < 1.5)
+    m88 = wj.metrics
+    names_ = " ".join(n_ for f_ in (rv.surface_confidence, rv.surface_metrics)
+                      for n_ in f_.__code__.co_names
+                      + f_.__code__.co_varnames)
+    check(92, f"its confidence falls with the held-out share, reads no pixel "
+              f"similarity, and does not punish that fit "
+              f"({m88.get('confidence')}, local_max {m88.get('local_max')})",
+          rv.surface_confidence(80, 80, .4) > rv.surface_confidence(80, 90, .4)
+          > rv.surface_confidence(80, 120, .4) > 0
+          and rv.surface_confidence(0, 0, float("nan")) == 0
+          and m88.get("local_max") is False
+          and m88["confidence"] == rv.confidence_score(
+              m88["inliers"], wj.surface["held_rmse"] * 1600 / SW)
+          and not any(v in names_ for v in ("ssim", "peri", "local_max",
+                                            "sharp")))
+
+    A_, B_, sub_ = s_pair(repaint=False, parallax=False, **S_HARD)
+    ok_s, H_s, n_s = s_stock(A_, B_)
+    e_s, (f_, e89) = s_err(H_s, sub_), s_fit(A_, B_, sub_)
+    check(89, f"same scene, nothing repainted: strict still passes "
+              f"({e_s:.2f} px) and the surface fit agrees ({e89:.2f} px)",
+          ok_s and e_s < 1.5 and e89 < 1.5)
+
+    told = []
+    for kw in (dict(da=.55, db=.45, small=0, coat=0.,
+                    rel_b=s_relief(seed=77)), {**S_HARD, "db": 0.}):
+        A_, B_, sub_ = s_pair(**kw)
+        try:
+            rv.surface_fit(A_, B_, sub_, sp)
+            told.append("a fit")
+        except rv.AlignError as e:
+            told.append(str(e))
+    check(90, "another wall's joints, and a coat that hides the joints: both "
+              "refused for want of common relief",
+          all("enough common relief" in v for v in told))
+
+    A_, B_, sub_ = s_pair(**S_HARD)
+    yy_, xx_ = np.mgrid[0:SH, 0:SW].astype(np.float32)
+    bent = cv2.remap(B_, xx_ + 4 * np.sin(3 * np.pi * yy_ / SH),
+                     yy_ + 4 * np.sin(3 * np.pi * xx_ / SW),
+                     cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    f_ = rv.surface_fit(A_, bent, sub_, sp)
+    e_ = rv.surface_estimate(f_, 1600 / SW, 1600 / SW)
+    m97 = rv.surface_metrics(f_, e_, sp)
+    check(97, f"a surface that is not a plane: the fit completes "
+              f"({s_err(f_['H'], sub_):.1f} px off), only the held-out share "
+              f"({m97['surface']['held_share']}) fails it",
+          m97["passed"] is False and e_["inliers"] >= sp["min_inliers"]
+          and e_["rmse"] <= sp["good_rmse"]
+          and s87["held_share"] >= sp["surface_min_held_share"])
 
 # ===========================================================================
 print(f"\n{PASS} passed, {FAIL} failed")

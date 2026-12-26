@@ -33,6 +33,8 @@ Usage:
   python reveal.py                       # serve on 127.0.0.1:8378, open browser
   python reveal.py serve --port 8400 --no-browser
   python reveal.py align BEFORE AFTER --out DIR [--video] [--aspect 4:5]
+  python reveal.py align BEFORE AFTER --out DIR --mode surface --subject PTS
+  python reveal.py align BEFORE AFTER --out DIR --frame after
   python reveal.py check                 # environment self-test
 """
 
@@ -172,6 +174,34 @@ MODES = {
         "tune_keystone": 6e-5,
         "similarity_fallback": True,
         "learned_always": True,
+    },
+    # "surface": the subject was repainted whole, so the photos share no
+    # appearance on it, only its relief (joints, cracks). The homography is
+    # fitted on that relief, inside a polygon drawn on BEFORE. The surface_*
+    # values are the ones scripts/research/wall_pairs.py was accepted with
+    # (2026-11-18); lengths are full-resolution px unless the name says
+    # otherwise. The three gate values are loose's: the start is matched
+    # under that profile.
+    "surface": {
+        "min_inliers": 12,           # held-out windows that agree
+        "max_corner_shift": 0.80,
+        "area_ratio": (0.2, 5.0),
+        "residual_mode": "off",
+        "surface_seed_long": 2400,   # long edge of the copies for the start
+        "surface_groove_scale": 0.5,
+        "surface_groove_px": (8.0, 4.0),     # MAGSAC px, one per round
+        "surface_groove_inliers": 30,
+        # level scale, window, grid step, search radius (level px), MAGSAC px
+        "surface_levels": ((0.5, 160, 64, 20, 8.0), (0.5, 112, 48, 8, 4.0),
+                           (1.0, 160, 80, 8, 3.0)),
+        "surface_min_score": 0.22,   # correlation of a window's best peak
+        "surface_max_ratio": 0.90,   # second peak over best peak
+        "surface_min_windows": 12,
+        "surface_hold_out": 0.25,    # share of the windows kept from the fit
+        # floor for `passed`, between the shares of good fits (0.925 to 1.0)
+        # and of the same fits moved by 3 px or more (0 to 0.786); 2026-12-26
+        "surface_min_held_share": 0.85,
+        "surface_rng": 20261117,
     },
 }
 
@@ -474,19 +504,22 @@ def _reproj_stats(ptsA, ptsB, H, mask):
     return n, float(np.sqrt(np.mean(err ** 2)))
 
 
-def _estimate_h(ptsA, ptsB, p):
+def _estimate_h(ptsA, ptsB, p, keep=None):
     """MAGSAC++ homography mapping B -> A. Returns (H, inliers, rmse_px)
-    or None. RANSAC fallback covers builds without USAC."""
+    or None. RANSAC fallback covers builds without USAC. A dict given as
+    keep receives the inlier mask."""
     flag = getattr(cv2, "USAC_MAGSAC", cv2.RANSAC)
     H, mask = cv2.findHomography(ptsB, ptsA, flag, p["magsac_thresh"],
                                  maxIters=10000, confidence=0.999)
     if H is None or mask is None:
         return None
+    if keep is not None:
+        keep["mask"] = mask.ravel().astype(bool)
     st = _reproj_stats(ptsA, ptsB, H, mask)
     return None if st is None else (H, st[0], st[1])
 
 
-def _estimate_similarity(ptsA, ptsB, p):
+def _estimate_similarity(ptsA, ptsB, p, keep=None):
     """4-DOF similarity (translation, rotation, uniform scale) mapping
     B -> A, lifted to a 3x3. The right model for 'two similar objects':
     with few, sketchy cross-content matches an 8-DOF homography overfits
@@ -498,6 +531,8 @@ def _estimate_similarity(ptsA, ptsB, p):
     if M is None or mask is None:
         return None
     H = np.vstack([M, [0.0, 0.0, 1.0]]).astype(np.float64)
+    if keep is not None:
+        keep["mask"] = mask.ravel().astype(bool)
     st = _reproj_stats(ptsA, ptsB, H, mask)
     return None if st is None else (H, st[0], st[1])
 
@@ -623,7 +658,8 @@ def _arbitrate(cands, grayA, grayB, colorA, colorB, ref_H):
 
 def estimate_alignment(grayA, grayB, p=None, colorA=None, colorB=None):
     """Full estimation chain at working resolution. Returns dict with
-    H (B->A, working coords), method, inliers, rmse, ecc_rho.
+    H (B->A, working coords), method, inliers, rmse, ecc_rho, points (the
+    winner's inlier pairs, None for phase+ecc).
     Raises AlignError when nothing usable comes out. When colorA/colorB
     are provided, a preliminary changed-region estimate masks ECC to the
     static scene (photometric stages must never see the changed subject).
@@ -634,15 +670,19 @@ def estimate_alignment(grayA, grayB, p=None, colorA=None, colorB=None):
     outrank ones that don't; homography outranks similarity on ties so the
     richer model wins only when it is actually supported."""
     p = p or CFG
+    pairs = {}                            # candidate tag -> its inliers
 
     def add_candidates(tag, pts, out):
-        est = _estimate_h(*pts, p)
+        keep = {}
+        est = _estimate_h(*pts, p, keep)
         if est and _h_sane(est[0], grayB.shape, grayA.shape, p):
             out.append((tag,) + est)
+            pairs[tag] = [v[keep["mask"]] for v in pts]
         if p.get("similarity_fallback"):
-            est = _estimate_similarity(*pts, p)
+            est = _estimate_similarity(*pts, p, keep)
             if est and _h_sane(est[0], grayB.shape, grayA.shape, p):
                 out.append((tag + "+sim",) + est)
+                pairs[tag + "+sim"] = [v[keep["mask"]] for v in pts]
 
     def rank(c):
         tag, H, inliers, rmse = c
@@ -693,7 +733,8 @@ def estimate_alignment(grayA, grayB, p=None, colorA=None, colorB=None):
             if rho is not None and rho > 0.35 and _h_sane(
                     H_ref, grayB.shape, grayA.shape, p):
                 return {"H": H_ref, "method": "phase+ecc",
-                        "inliers": 0, "rmse": float("nan"), "ecc_rho": rho}
+                        "inliers": 0, "rmse": float("nan"), "ecc_rho": rho,
+                        "points": None}
         raise AlignError(
             "Could not find enough common detail between the two photos. "
             "They need to show the same scene from roughly the same spot."
@@ -722,7 +763,7 @@ def estimate_alignment(grayA, grayB, p=None, colorA=None, colorB=None):
                              "affine" if method.endswith("+sim")
                              else "homography", mask_in)
     return {"H": H_ref, "method": method, "inliers": inliers,
-            "rmse": rmse, "ecc_rho": rho}
+            "rmse": rmse, "ecc_rho": rho, "points": pairs[method]}
 
 
 # ---------------------------------------------------------------------------
@@ -1170,6 +1211,294 @@ def apply_residual(img, flow_work, work_scale):
 
 
 # ---------------------------------------------------------------------------
+# Surface fit (mode "surface"): a homography on a subject's relief
+# ---------------------------------------------------------------------------
+
+def parse_subject(text):
+    """The subject polygon from "x,y;x,y;..." in BEFORE's full-resolution
+    pixels (after EXIF orientation). Returns [(x, y), ...]; raises
+    AlignError on anything that is not a polygon."""
+    try:
+        pts = [tuple(float(v) for v in q.split(","))
+               for q in text.split(";") if q.strip()]
+        ok = len(pts) >= 3 and all(
+            len(q) == 2 and all(math.isfinite(v) for v in q) for q in pts)
+    except ValueError:
+        ok = False
+    if not ok:
+        raise AlignError(f"The subject polygon is not readable: '{text}'. "
+                         "It needs three or more points: x,y;x,y;x,y")
+    return pts
+
+
+def surface_ready(subject):
+    """Raise AlignError unless the surface fit can run at all. There is no
+    fall back to the stock ladder: its fit would sit on whatever was not
+    repainted, and pass. The polygon is required because the fit's own
+    numbers cannot tell the subject from another plane behind it (measured:
+    65 px off with 63 of 63 held-out windows agreeing)."""
+    if not subject:
+        raise AlignError(
+            "The surface mode needs the subject's outline on the BEFORE "
+            "photo: --subject \"x,y;x,y;x,y\" in full-resolution pixels.")
+    if not learned_available() or not learned_weights_cached():
+        raise AlignError(
+            "The surface mode needs the learned matcher and its model "
+            "files. Run  ./setup.sh --learned  once.")
+
+
+def _subject_mask(shape, subject):
+    """uint8 mask of the subject polygon on BEFORE's full frame."""
+    m = np.zeros(shape[:2], np.uint8)
+    cv2.fillPoly(m, [np.round(np.array(subject, np.float64))
+                     .astype(np.int32)], 255)
+    if not m.any():
+        raise AlignError("The subject polygon lies outside the BEFORE photo.")
+    return m
+
+
+def _groove_map(gray, k=15):
+    """Dark thin structures (block joints, cracks): a black-hat over a
+    contrast-normalised luminance. Paint does not show in it, so a surface
+    and its repaint give the same drawing."""
+    g = gray.astype(np.float32)
+    mu = cv2.GaussianBlur(g, (0, 0), 25)
+    sd = np.sqrt(np.maximum(cv2.GaussianBlur((g - mu) ** 2, (0, 0), 25), 1.0))
+    n8 = ((np.clip((g - mu) / (sd + 4.0), -3, 3) + 3) / 6 * 255) \
+        .astype(np.uint8)
+    bh = cv2.morphologyEx(
+        n8, cv2.MORPH_BLACKHAT,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    return cv2.GaussianBlur(bh.astype(np.float32), (0, 0), 1.2)
+
+
+def _groove_u8(g, ok):
+    """A groove map as the 8-bit picture the learned matcher reads."""
+    g = cv2.GaussianBlur(g, (0, 0), 1.5)
+    g = np.clip(g / max(float(np.percentile(g[ok > 0], 99.5)), 1e-6), 0, 1)
+    g[ok == 0] = 0
+    return (g * 255).astype(np.uint8)
+
+
+def _warp_level(B, H, s, size):
+    """B warped by H (full-resolution B->A) onto A's frame at scale s."""
+    Bs = cv2.resize(B, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) \
+        if s < 1 else B
+    D, Di = np.diag([s, s, 1.0]), np.diag([1 / s, 1 / s, 1.0])
+    return cv2.warpPerspective(Bs, D @ H @ Di, size, flags=cv2.INTER_LINEAR)
+
+
+def _surface_seed(A, B, p):
+    """Where the fit starts, full-resolution B->A: the learned matcher on
+    the photos under the loose profile, which lands on whatever was not
+    repainted. When it finds nothing, B centred and scaled into A.
+    Returns (H, "photos" | "centred", inliers)."""
+    pl = profile("loose")
+    wa, sa = scaled_copy(A, p["surface_seed_long"])
+    wb, sb = scaled_copy(B, p["surface_seed_long"])
+    pts = _match_learned(gray_of(wa), gray_of(wb), pl)
+    est = _estimate_h(pts[0], pts[1], pl) if pts is not None else None
+    if est is not None:
+        log.info("surface fit: start from the photos (%d inliers)", est[1])
+        return scale_h(est[0], 1.0 / sa, 1.0 / sb), "photos", est[1]
+    log.info("surface fit: the photos share too little to start from; "
+             "SECOND START from AFTER centred in BEFORE")
+    (hA, wA), (hB, wB) = A.shape[:2], B.shape[:2]
+    s = min(wA / wB, hA / hB)
+    return np.array([[s, 0, (wA - s * wB) / 2], [0, s, (hA - s * hB) / 2],
+                     [0, 0, 1.0]]), "centred", 0
+
+
+def _groove_matches(A, B, H, mask, s):
+    """The learned matcher on the two groove maps inside the subject, B
+    warped by H first. Returns full-resolution (ptsA, ptsB) or None."""
+    size = (round(A.shape[1] * s), round(A.shape[0] * s))
+    As = cv2.resize(A, size, interpolation=cv2.INTER_AREA)
+    Bw = _warp_level(B, H, s, size)
+    ok = cv2.resize(mask, size, interpolation=cv2.INTER_NEAREST) \
+        & _warp_level(np.full(B.shape[:2], 255, np.uint8), H, s, size)
+    if not ok.any():
+        return None
+    pts = _match_learned(_groove_u8(_groove_map(gray_of(As)), ok),
+                         _groove_u8(_groove_map(gray_of(Bw)), ok),
+                         profile("loose"))
+    if pts is None:
+        return None
+    pB = cv2.perspectiveTransform(
+        (pts[1].astype(np.float64) / s).reshape(-1, 1, 2), np.linalg.inv(H))
+    return pts[0].astype(np.float64) / s, pB.reshape(-1, 2)
+
+
+def _window_matches(gA, gB, okA, okB, win, step, radius):
+    """Per grid window of A's groove map inside the subject, the offset at
+    which B's map correlates best. Rows (cx, cy, dx, dy, score, ratio). A
+    window whose grooves run one way only is dropped (a single course line
+    slides along itself), and so is a peak on the search border."""
+    h, w = gA.shape
+    half = win // 2
+    gx = cv2.Sobel(gA, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gA, cv2.CV_32F, 0, 1, ksize=3)
+
+    def sub(v0, v1, v2):                     # the peak of a parabola
+        d = v0 - 2 * v1 + v2
+        return 0.0 if abs(d) < 1e-9 else \
+            float(np.clip(0.5 * (v0 - v2) / d, -0.5, 0.5))
+
+    rows = []
+    for cy in range(half + radius, h - half - radius, step):
+        for cx in range(half + radius, w - half - radius, step):
+            sl = (slice(cy - half, cy + half), slice(cx - half, cx + half))
+            if okA[sl].mean() < 0.85 * 255:
+                continue
+            big = (slice(cy - half - radius, cy + half + radius),
+                   slice(cx - half - radius, cx + half + radius))
+            if okB[big].mean() < 0.97 * 255:
+                continue
+            t = gA[sl]
+            if t.std() < 2.0:
+                continue
+            ix, iy = gx[sl], gy[sl]
+            a, b, c = (float((ix * ix).mean()), float((ix * iy).mean()),
+                       float((iy * iy).mean()))
+            root = np.sqrt((a - c) ** 2 + 4 * b * b)
+            if 0.5 * (a + c - root) < 0.08 * (0.5 * (a + c + root)):
+                continue
+            r = cv2.matchTemplate(gB[big], t, cv2.TM_CCOEFF_NORMED)
+            _, s1, _, (px, py) = cv2.minMaxLoc(r)
+            if px in (0, r.shape[1] - 1) or py in (0, r.shape[0] - 1):
+                continue
+            rr = r.copy()
+            ex = max(3, win // 10)
+            rr[max(0, py - ex):py + ex + 1, max(0, px - ex):px + ex + 1] = -1
+            fx = sub(r[py, px - 1], r[py, px], r[py, px + 1])
+            fy = sub(r[py - 1, px], r[py, px], r[py + 1, px])
+            rows.append((cx, cy, px + fx - radius, py + fy - radius, s1,
+                         float(rr.max()) / max(s1, 1e-6)))
+    return np.array(rows, np.float64).reshape(-1, 6)
+
+
+def surface_fit(A, B, subject, p):
+    """The homography B->A of a repainted subject, from its relief: a start,
+    the learned matcher on the two groove maps (one round per value of
+    surface_groove_px), then windows of the maps matched coarse to fine. A
+    quarter of the windows is held out of every fit and only judges it. No
+    ECC and no residual field follow: ECC looks at the periphery, which can
+    be another plane, and it moved both wall pairs off their held-out
+    windows. Returns a dict in full-resolution px; raises AlignError."""
+    surface_ready(subject)
+    magsac = getattr(cv2, "USAC_MAGSAC", cv2.RANSAC)
+
+    def fit_h(pB, pA, thr):
+        H, inl = cv2.findHomography(pB, pA, magsac, thr, maxIters=20000,
+                                    confidence=0.9999)
+        return H, 0 if inl is None else int(inl.sum())
+
+    def project(pts, H):
+        return cv2.perspectiveTransform(pts.reshape(-1, 1, 2), H) \
+            .reshape(-1, 2)
+
+    hA, wA = A.shape[:2]
+    mask = _subject_mask(A.shape, subject)
+    H, start, n_start = _surface_seed(A, B, p)
+    grooves = []
+    for r, thr in enumerate(p["surface_groove_px"]):
+        pts = _groove_matches(A, B, H, mask, p["surface_groove_scale"])
+        Hn, n = fit_h(pts[1], pts[0], thr) if pts is not None else (None, 0)
+        log.info("surface fit: groove round %d, %d inliers of %d matches",
+                 r, n, 0 if pts is None else len(pts[0]))
+        if Hn is None or n < p["surface_groove_inliers"]:
+            raise AlignError(
+                "Could not find enough common relief (joints, cracks, seams) "
+                "on the subject in the two photos. Check that the outline "
+                "holds the same surface in both.")
+        H = Hn / Hn[2, 2]
+        grooves.append(n)
+
+    rng = np.random.default_rng(p["surface_rng"])
+    for s, win, step, radius, thr in p["surface_levels"]:
+        size = (round(wA * s), round(hA * s))
+        As = cv2.resize(A, size, interpolation=cv2.INTER_AREA) if s < 1 else A
+        okA = cv2.resize(mask, size, interpolation=cv2.INTER_NEAREST)
+        gA = _groove_map(gray_of(As))
+        for _ in range(2):
+            gB = _groove_map(gray_of(_warp_level(B, H, s, size)))
+            okB = _warp_level(np.full(B.shape[:2], 255, np.uint8), H, s, size)
+            m = _window_matches(gA, gB, okA, okB, win, step, radius)
+            good = m[(m[:, 4] >= p["surface_min_score"])
+                     & (m[:, 5] <= p["surface_max_ratio"])]
+            if len(good) < p["surface_min_windows"]:
+                raise AlignError(
+                    "The relief on the subject is too faint or too regular "
+                    f"to place the photo exactly ({len(good)} usable "
+                    "windows).")
+            pA = good[:, :2] / s
+            # where that content sits in the warped B, then in B itself
+            pB = project((good[:, :2] + good[:, 2:4]) / s, np.linalg.inv(H))
+            held = rng.random(len(good)) < p["surface_hold_out"]
+            Hn, _n = fit_h(pB[~held], pA[~held], thr)
+            if Hn is None:
+                raise AlignError("The relief on the subject gave no "
+                                 "consistent fit.")
+            err = np.linalg.norm(project(pB, Hn) - pA, axis=1)
+            H = Hn / Hn[2, 2]
+        inl = (err < thr) & held
+        rmse = float(np.sqrt((err[inl] ** 2).mean())) if inl.any() \
+            else float("nan")
+        log.info("surface fit: scale %.1f, window %d: %d of %d held-out "
+                 "windows within %.0f px, rmse %.2f px", s, win,
+                 int(inl.sum()), int(held.sum()), thr, rmse)
+    return {"H": H, "start": start, "start_inliers": n_start,
+            "groove_inliers": grooves, "windows": len(good),
+            "held_inliers": int(inl.sum()), "held_windows": int(held.sum()),
+            "held_rmse": rmse,
+            "matches": {"pA": pA, "pB": pB, "err": err, "held": held,
+                        "thr": thr, "score": good[:, 4]}}
+
+
+def surface_estimate(fit, sA, sB):
+    """A surface fit in the shape estimate_alignment returns: working
+    coordinates, with the held-out windows as its inliers and their error
+    as its rmse."""
+    m = fit["matches"]
+    inl = m["held"] & (m["err"] < m["thr"])
+    return {"H": scale_h(fit["H"], sA, sB), "method": "surface",
+            "inliers": fit["held_inliers"], "rmse": fit["held_rmse"] * sA,
+            "ecc_rho": None, "points": [m["pA"][inl] * sA, m["pB"][inl] * sB]}
+
+
+def surface_confidence(held_inliers, held_windows, rmse):
+    """The score of a surface fit: confidence_score on the held-out windows,
+    times the share of them that agree. That share carries the information,
+    since the rmse is taken over agreeing windows only and cannot exceed
+    their 3 px threshold. The local-maximum penalty is not applied: it reads
+    the periphery, which can be another plane (it scored a correct fit 45
+    and one 65 px off 95)."""
+    return int(round(confidence_score(held_inliers, rmse)
+                     * held_inliers / max(1, held_windows)))
+
+
+def surface_metrics(fit, est, p):
+    """The metrics the surface mode replaces or adds."""
+    share = fit["held_inliers"] / max(1, fit["held_windows"])
+    return {
+        "passed": bool(est["inliers"] >= p["min_inliers"]
+                       and est["rmse"] <= p["good_rmse"]
+                       and share >= p["surface_min_held_share"]),
+        "confidence": surface_confidence(
+            fit["held_inliers"], fit["held_windows"], est["rmse"]),
+        "surface": {
+            "start": fit["start"],           # "centred" = second start
+            "start_inliers": fit["start_inliers"],
+            "groove_inliers": fit["groove_inliers"],
+            "windows": fit["windows"],
+            "held_windows": fit["held_windows"],
+            "held_inliers": fit["held_inliers"],
+            "held_share": round(share, 3),
+            "held_rmse_full_px": None if math.isnan(fit["held_rmse"])
+            else round(fit["held_rmse"], 2)}}
+
+
+# ---------------------------------------------------------------------------
 # Job: one before/after pair through the whole pipeline
 # ---------------------------------------------------------------------------
 
@@ -1200,6 +1529,12 @@ class Job:
         self.expo_stats = None
         self.flow_work = None                # residual, working res of midA
         self.flow_scale = 1.0                # midA -> flow grid scale
+        self.subject = None                  # surface mode: polygon on A
+        self.surface = None                  # surface mode: its fit
+        self.frame = "before"                # the exports' frame of record
+        self.points = None                   # inlier pairs, full-res px
+        self.changed = None                  # changed region, working res
+        self.crop = None                     # the stills' crop in A, full px
         self.preview_key = None
         self.exports = {}                    # name -> Path
 
@@ -1243,7 +1578,15 @@ def run_alignment(job, path_before, path_after):
         workB, sB_w = scaled_copy(B, CFG["work_long"])
         gA, gB = gray_of(workA), gray_of(workB)
         p = job.prof
-        est = estimate_alignment(gA, gB, p, workA, workB)
+        if job.mode == "surface":
+            job.surface = surface_fit(A, B, job.subject, p)
+            est = surface_estimate(job.surface, sA_w, sB_w)
+            if not _h_sane(est["H"], gB.shape, gA.shape, p):
+                raise AlignError(
+                    "The fit on the subject bends the AFTER photo out of "
+                    "shape. Check that the outline holds one flat surface.")
+        else:
+            est = estimate_alignment(gA, gB, p, workA, workB)
         H_work = est["H"]
 
         job.set("refining", "Polishing the fit")
@@ -1251,6 +1594,10 @@ def run_alignment(job, path_before, path_after):
         # from scaled_copy and always > 0)
         job.H_mid = scale_h(H_work, sA_mid / sA_w, sB_mid / sB_w)
         job.H_full = scale_h(H_work, 1.0 / sA_w, 1.0 / sB_w)
+        if job.surface:
+            job.H_full = job.surface["H"]    # as fitted, not transported
+        if est["points"] is not None:
+            job.points = [v / s for v, s in zip(est["points"], (sA_w, sB_w))]
 
         # measurements at working resolution
         sizeA = (gA.shape[1], gA.shape[0])
@@ -1259,6 +1606,7 @@ def run_alignment(job, path_before, path_after):
         valid = warp_valid_mask(workB.shape, H_work, sizeA)
         gW = gray_of(warpedB)
         changed = changed_region_mask(workA, warpedB, valid)
+        job.changed = changed
         peri = peripheral_mask(valid, changed)
 
         # peak sharpness: probed on the pure homography, before any
@@ -1304,7 +1652,10 @@ def run_alignment(job, path_before, path_after):
         edges = edge_overlap(gA, gW, peri)
         bh = bhattacharyya(gA, gW, peri)
         job.expo_stats = exposure_params(workA, warpedB, peri)
-        if bh > CFG["expo_auto_bhatta"] and job.expo_stats:
+        # exposure matching recolours AFTER, so it stays off when AFTER is
+        # the frame of record
+        if (bh > CFG["expo_auto_bhatta"] and job.expo_stats
+                and job.frame != "after"):
             job.auto_exposure = CFG["expo_auto_strength"]
             job.params["exposure"] = job.auto_exposure
 
@@ -1336,6 +1687,8 @@ def run_alignment(job, path_before, path_after):
         job.metrics["confidence"] = confidence_score(
             est["inliers"], est["rmse"],
             True if sharp is None else sharp[2])
+        if job.surface:
+            job.metrics.update(surface_metrics(job.surface, est, p))
 
         job.set("rendering", "Preparing the preview")
         render_previews(job)
@@ -1372,6 +1725,8 @@ def _render_pair(job, longe, params):
         matched[valid == 0] = warped[valid == 0]
         warped = matched
     x, y, w, h = crop_rect(valid)
+    if use_full:
+        job.crop = (x, y, w, h)
     outA = srcA[y:y + h, x:x + w]
     outB = warped[y:y + h, x:x + w]
     if max(outA.shape[:2]) > longe:
@@ -1415,6 +1770,121 @@ def export_images(job):
     return a, b
 
 
+def export_fit(job):
+    """The surface fit as files, in the format of wall_pairs.py: H.npy is
+    B->A in full-resolution px, matches.npz the last windows it was fitted
+    on and judged by."""
+    np.save(job.dir / "H.npy", job.surface["H"])
+    np.savez(job.dir / "matches.npz", **job.surface["matches"])
+    job.exports["fit"] = job.dir / "H.npy"
+    job.exports["matches"] = job.dir / "matches.npz"
+
+
+EMIT_LONG = 2400          # long edge of before_full.jpg, px
+
+
+def export_geometry(job):
+    """What the alignment knows, as files for a page or a script (--emit):
+    geometry.json, change_mask.png (the changed region of the metrics on the
+    frame of before.jpg) and before_full.jpg (BEFORE uncropped). H is the
+    automatic fit as the stills use it, before the fine-tune values of
+    metrics.json; coordinates are full-resolution px of each photo."""
+    if job.crop is None:                     # --frame after wrote no stills
+        _render_pair(job, 10 ** 6, job.params)
+    hA, wA = job.fullA.shape[:2]
+    hB, wB = job.fullB.shape[:2]
+    x, y, w, h = job.crop
+    small, scale = scaled_copy(job.fullA, EMIT_LONG)
+    mask = cv2.resize(job.changed, (wA, hA), interpolation=cv2.INTER_NEAREST)
+    ptsA, ptsB = job.points or ([], [])
+    fit = job.surface
+    geo = {
+        **{k: job.metrics[k] for k in ("method", "inliers", "rmse_px",
+                                       "passed")},
+        "mode": job.mode, "frame": job.frame,
+        "size_a": [wA, hA], "size_b": [wB, hB], "crop": [x, y, w, h],
+        "H": job.H_full.tolist(),
+        "points_a": [[round(float(v), 3) for v in q] for q in ptsA],
+        "points_b": [[round(float(v), 3) for v in q] for q in ptsB],
+        "full_scale": scale,
+        "held_out": None if fit is None else {
+            "n": fit["held_windows"], "within_3px": fit["held_inliers"],
+            "rmse_px": job.metrics["surface"]["held_rmse_full_px"]}}
+    for name, ext, img, opt in (
+            ("change_mask", ".png", mask[y:y + h, x:x + w], []),
+            ("before_full", ".jpg", cv2.cvtColor(small, cv2.COLOR_RGB2BGR),
+             [cv2.IMWRITE_JPEG_QUALITY, 88])):
+        ok, buf = cv2.imencode(ext, img, opt)
+        if not ok:
+            raise AlignError("Could not encode the export image.")
+        job.exports[name] = job.dir / (name + ext)
+        job.exports[name].write_bytes(buf.tobytes())
+    job.exports["geometry"] = job.dir / "geometry.json"
+    job.exports["geometry"].write_text(json.dumps(geo))
+
+
+def _before_on_after(job):
+    """BEFORE on AFTER's full frame, resampled once. An AFTER pixel y shows
+    what BEFORE has at x = H(y), or at x = H(y) - flow(H(y)) when a residual
+    field was kept: the default export shows B there. The step is not
+    iterated, since the field is smooth and at most 6 work px. Returns
+    (image, coverage); coverage is 255 where BEFORE has real pixels."""
+    A = job.fullA
+    hA, wA = A.shape[:2]
+    hB, wB = job.fullB.shape[:2]
+    H = manual_matrix(job.params, wA, hA, job.prof) @ job.H_full
+    xs = np.arange(wB, dtype=np.float64)[None, :]
+    ys = np.arange(hB, dtype=np.float64)[:, None]
+    den = H[2, 0] * xs + (H[2, 1] * ys + H[2, 2])
+    mx = ((H[0, 0] * xs + (H[0, 1] * ys + H[0, 2])) / den).astype(np.float32)
+    my = ((H[1, 0] * xs + (H[1, 1] * ys + H[1, 2])) / den).astype(np.float32)
+    del den
+    if job.flow_work is not None:
+        fh, fw = job.flow_work.shape[:2]
+        gx = (mx + 0.5) * (fw / wA) - 0.5
+        gy = (my + 0.5) * (fh / hA) - 0.5
+        f = cv2.remap(job.flow_work, gx, gy, cv2.INTER_LINEAR,
+                      borderMode=cv2.BORDER_REPLICATE) * (wA / fw)
+        mx, my = mx - f[..., 0], my - f[..., 1]
+    out = cv2.remap(A, mx, my, cv2.INTER_LINEAR,
+                    borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    real = (mx >= 0) & (mx <= wA - 1) & (my >= 0) & (my <= hA - 1)
+    out[~real] = 0
+    return out, real.astype(np.uint8) * 255
+
+
+def export_after_frame(job):
+    """The export with AFTER as the frame of record (--frame after): AFTER
+    as decoded, BEFORE warped onto its full frame, and the mask of where
+    BEFORE has real pixels. PNG, so after.png holds the source's pixels.
+    Nothing is invented outside BEFORE's footprint: it stays black.
+    Returns (before, after, coverage)."""
+    before, cover = _before_on_after(job)
+    for name, img in (("after", job.fullB), ("before_aligned", before),
+                      ("before_coverage", cover)):
+        ok, buf = cv2.imencode(".png", img if img.ndim == 2 else
+                               cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+        if not ok:
+            raise AlignError("Could not encode the export image.")
+        p = job.dir / f"{name}.png"
+        p.write_bytes(buf.tobytes())
+        job.exports[name] = p
+    log.info("AFTER frame: BEFORE has real pixels on %.2f %% of it",
+             100.0 * float((cover > 0).mean()))
+    return before, job.fullB, cover
+
+
+def covered_pair(before, after, cover):
+    """The AFTER-frame pair cut to the largest rectangle BEFORE covers, for
+    the video: no empty area enters a frame."""
+    x, y, w, h = crop_rect(cover)
+    if cover[y:y + h, x:x + w].min() == 0:
+        raise AlignError("BEFORE covers too little of the AFTER photo's "
+                         "frame for a video.")
+    return (np.ascontiguousarray(before[y:y + h, x:x + w]),
+            np.ascontiguousarray(after[y:y + h, x:x + w]))
+
+
 def _cover(img, tw, th):
     """Scale-to-fill + center-crop to exactly (tw, th)."""
     h, w = img.shape[:2]
@@ -1430,14 +1900,15 @@ def _ease(t):
     return 0.5 - 0.5 * math.cos(math.pi * min(1.0, max(0.0, t)))
 
 
-def export_video(job, aspect="4:5", style="wipe", seconds=4.6):
+def export_video(job, aspect="4:5", style="wipe", seconds=4.6, pair=None):
     """Render the reveal as H.264 yuv420p via the bundled ffmpeg binary,
     frames piped as rawvideo. Timeline: hold before, eased sweep, hold
     after. The seam sweeps left to right; left of the seam shows AFTER,
-    matching the web slider."""
+    matching the web slider. pair is (before, after) from another frame;
+    without it the video shows the default stills."""
     if imageio_ffmpeg is None:
         raise AlignError(f"Video export needs imageio-ffmpeg: {_FFMPEG_ERR}")
-    a, b = export_images(job)
+    a, b = export_images(job) if pair is None else pair
     tgt = ASPECTS.get(aspect)
     if tgt is None:
         h, w = a.shape[:2]
@@ -1574,6 +2045,23 @@ def _clamp_params(raw, prof=None):
     return p
 
 
+def tune_limits(name, prof):
+    """The page's limits of one fine-tune value under a mode."""
+    return tuple(_clamp_params({name: v}, prof)[name] for v in (-1e9, 1e9))
+
+
+def tune_given(given, prof):
+    """Fine-tune values from the command line, checked against the page's
+    limits. The page's sliders cannot leave them, so a value outside is
+    refused here instead of being clamped in silence."""
+    for k, v in given.items():
+        if _clamp_params({k: v}, prof)[k] != v:
+            lo, hi = tune_limits(k, prof)
+            raise AlignError(f"--{k} {v:g} is outside its limits in the "
+                             f"{prof['mode']} mode: {lo:g} to {hi:g}.")
+    return dict(given)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = f"Reveal/{VERSION}"
     protocol_version = "HTTP/1.1"
@@ -1686,6 +2174,13 @@ class Handler(BaseHTTPRequestHandler):
         jid = uuid.uuid4().hex[:16]
         mode = (fields.get("mode", {}).get("data") or b"reshot") \
             .decode("utf8", "replace").strip()
+        if mode == "surface":
+            # an upload carries no subject polygon (the page cannot draw
+            # one), so this mode is refused before a job exists
+            try:
+                surface_ready(None)
+            except AlignError as e:
+                return self._err(400, str(e))
         job = Job(jid, WORKDIR, mode)
         paths = []
         for k in ("before", "after"):
@@ -2514,19 +3009,70 @@ def cmd_warmup():
     return 0
 
 
+# the page's seven sliders as options of `align`; main() adds each range
+TUNE_HELP = {
+    "dx": "fine-tune: move AFTER right (negative: left), as a share of "
+          "BEFORE's width",
+    "dy": "fine-tune: move AFTER down (negative: up), as a share of BEFORE's "
+          "height",
+    "rot": "fine-tune: turn AFTER clockwise (negative: the other way), in "
+           "degrees",
+    "scale": "fine-tune: resize AFTER about the centre, as a factor (1 "
+             "leaves it)",
+    "kh": "fine-tune: lean AFTER sideways, as a share of the slider "
+          "(positive: the right side gets smaller)",
+    "kv": "fine-tune: lean AFTER back or forward, as a share of the slider "
+          "(positive: the bottom gets smaller)",
+    "exposure": "match AFTER's light to BEFORE's, strength in percent; "
+                "unset: the alignment decides",
+}
+
+
 def cmd_align(args):
     out = Path(args.out).expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)
     job = Job(uuid.uuid4().hex[:16], out, getattr(args, "mode", "reshot"))
     job.dir = out                       # headless: write straight to --out
+    job.frame = args.frame
+    pair = None
+    given = {k: getattr(args, k) for k in default_params()
+             if getattr(args, k) is not None}
+    if job.frame == "after" and given.pop("exposure", None) is not None:
+        log.info("--exposure recolours the AFTER photo; ignored under "
+                 "--frame after, which keeps the photo as it is")
+    try:
+        given = tune_given(given, job.prof)
+        if args.subject and job.mode == "surface":
+            job.subject = parse_subject(args.subject)
+        elif args.subject:
+            log.info("--subject is read by --mode surface only; ignored in "
+                     "%s", job.mode)
+    except AlignError as e:
+        print(f"FAILED: {e}", file=sys.stderr)
+        return 2
     run_alignment(job, args.before, args.after)
     if job.state == "failed":
         print(f"FAILED: {job.error}", file=sys.stderr)
         return 2
-    export_images(job)
+    if given:                           # as the page's sliders do
+        job.params.update(given)
+        render_previews(job)
+    if job.surface:
+        export_fit(job)
+    if job.frame == "after":
+        try:
+            shot = export_after_frame(job)
+            pair = covered_pair(*shot) if args.video else None
+        except AlignError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 2
+    else:
+        export_images(job)
+    if args.emit:
+        export_geometry(job)
     if args.video:
         export_video(job, aspect=args.aspect, style=args.style,
-                     seconds=args.seconds)
+                     seconds=args.seconds, pair=pair)
     (out / "metrics.json").write_text(json.dumps(job.status(), indent=2))
     print(json.dumps(job.metrics, indent=2))
     print(f"Wrote: {', '.join(p.name for p in job.exports.values())} "
@@ -2550,6 +3096,28 @@ def main(argv=None):
     pa.add_argument("--aspect", default="4:5", choices=list(ASPECTS))
     pa.add_argument("--style", default="wipe", choices=["wipe", "fade"])
     pa.add_argument("--seconds", type=float, default=4.6)
+    pg = pa.add_argument_group("surface fit, frame, outputs and fine-tune",
+                               "All off or unset by default.")
+    pg.add_argument("--subject", metavar="X,Y;X,Y;...",
+                    help="the subject's outline on the BEFORE photo, in its "
+                         "full-resolution pixels; --mode surface needs it")
+    pg.add_argument("--frame", default="before", choices=["before", "after"],
+                    help="the photo that keeps its frame. after: writes "
+                         "after.png (the photo as it is), before_aligned.png "
+                         "and before_coverage.png (white where BEFORE has "
+                         "real pixels), without exposure matching")
+    pg.add_argument("--emit", action="store_true",
+                    help="also write geometry.json (the inlier points, the "
+                         "homography, the crop), change_mask.png and "
+                         "before_full.jpg")
+    for name, text in TUNE_HELP.items():
+        (lo, hi), (lo2, hi2) = (tune_limits(name, profile(m))
+                                for m in ("reshot", "loose"))
+        wide = "" if (lo, hi) == (lo2, hi2) else \
+            f" (loose: {lo2:g} to {hi2:g})"
+        pg.add_argument(f"--{name}", metavar="N",
+                        type=int if name == "exposure" else float,
+                        help=f"{text}; {lo:g} to {hi:g}{wide}")
     sub.add_parser("check", help="environment self-test")
     sub.add_parser("warmup", help="download the optional learned-matcher "
                                   "weights (once; then fully offline)")
