@@ -1,4 +1,4 @@
-<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w1f_compaction.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w1f_compaction.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. Sentences the prose checker blocked were split on 2026-12-26; no fact changed. -->
 
 # Brief W1-F: DECISIONS compaction round 13 (a mechanical docs task; you own `.claude/claude-docs/DECISIONS.md` and `.claude/claude-docs/DECISIONS_ARCHIVE.md` until you report, and your report `../c_compaction.md`)
 
@@ -13,7 +13,7 @@
 
 Lines 184 and 185 (2026-12-26) stay where they are. Verify the line numbers yourself before moving anything (`awk 'NR==156' … | cut -c1-80`); the lines are several KB each, so never read the file naively.
 
-Method: the contract is in `.serena/memories/decisions/session_workflow.md` (the compaction section) and in the worked examples of rounds 11 and 12: the `## Compactions` table at the top of `DECISIONS.md`, the era digests under `### Era digest …` headings, the `## Moved <date> (compaction round …)` sections of the archive, and the two DECISIONS lines that recorded those rounds (find them with `/usr/bin/grep -n "Compaction round 1[12]"`; they are among the lines you move, so read them first).
+Method: the contract is in `.serena/memories/decisions/session_workflow.md` (the compaction section) and in the worked examples of rounds 11 and 12. Those examples: the `## Compactions` table at the top of `DECISIONS.md`, the era digests under `### Era digest …` headings, the `## Moved <date> (compaction round …)` sections of the archive, and the two DECISIONS lines that recorded those rounds. Find those two lines with `/usr/bin/grep -n "Compaction round 1[12]"`; they are among the lines you move, so read them first.
 1. For each sub-round: write the lines to a temporary file byte-verbatim, record its md5, line count and byte count; append them to the archive under a `## Moved 2026-12-26 (compaction round 13x; era …; lines … at b9ba734; md5 …; N lines / B bytes)` heading; replace them in `DECISIONS.md` by an `### Era digest …` heading and one digest entry per moved line.
 2. A digest entry keeps what a later session needs to act: the date and ordinal, the decision, every md5 in full, every count, every caveat and open item, the files and backlog rows it names, and the owner's words (verbatim when short; "verbatim in the archive" when long). It drops the narrative. It never changes a fact.
 3. Add one row per sub-round to the `## Compactions` table.

@@ -1,4 +1,4 @@
-<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w6b_studio_fix.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w6b_studio_fix.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. Sentences the prose checker blocked were split on 2026-12-26; no fact changed. -->
 
 # Brief F1: the fix round of the studio (a builder; you own the studio package, its page and its tests; report `../c_studio_fixes.md`)
 
@@ -6,7 +6,7 @@ Type Fix, tier Standard per item. The review round is in: `../c_review_studio.md
 
 ## What you fix
 1. Every functional defect the critique's drive lists, each first reproduced, then fixed, then driven again.
-2. Every MINOR of the review, with a test whose docstring names its red-making mutation (apply at least five mutations in all). Its items, in short: two imports of one new name sharing `.part` files; `Runner.procs` keyed by the record id alone (key it by job and record); a pair name of 59 characters or more making a job that cannot be opened; the measure's recorded command failing from a shell; `.importlinter` lacking `wall_pairs` and `fixture_import`; a cancel after the last link leaving a pair in `fixtures/` with no record; a second import on one job replacing the first `import.json`.
+2. Every MINOR of the review, with a test whose docstring names its red-making mutation (apply at least five mutations in all). Its items, in short: two imports of one new name sharing `.part` files; `Runner.procs` keyed by the record id alone (key it by job and record). Also a pair name of 59 characters or more making a job that cannot be opened; the measure's recorded command failing from a shell; `.importlinter` lacking `wall_pairs` and `fixture_import`. Also a cancel after the last link leaving a pair in `fixtures/` with no record; a second import on one job replacing the first `import.json`.
 3. Every P1 and P2 of the critique, and each P3 and NIT that is one line. A finding that needs a design choice the reports do not settle is listed with its options, not made.
 4. Six rulings of the main thread:
    - A new tab opens the last job again, as the owner ruled on 2026-11-04 ("studio reopens last job is ok"; backlog T77, T159). The start screen shows when no job was ever opened, and from "new…" and the wordmark.

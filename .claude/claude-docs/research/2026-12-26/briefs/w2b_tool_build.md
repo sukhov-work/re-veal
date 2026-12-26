@@ -1,4 +1,4 @@
-<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w2b_tool_build.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w2b_tool_build.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. Sentences the prose checker blocked were split on 2026-12-26; no fact changed. -->
 
 # Brief T1: the slice of `reveal.py` (a builder; you own `reveal.py`, `harness.py` and `scripts/research/wall_pairs.py`; report `../c_tool_build.md`)
 
@@ -22,4 +22,4 @@ Type Implement, tier Deep. The owner ruled the slice in on 2026-11-18 ("lets add
 - The owner has two questions open that may add to this slice later (the smooth field behind an option; output files and fine-tune inputs for the studio). Build neither now; keep the new options in one argument group so they can be extended.
 
 ## Report
-The gates' numbers on the final tree (the harness count is now 82 plus yours); the byte-identity table of step 1; each acceptance line of Part 4 as PASS or FAIL with the observed value and its verification tier (harness-tested, real-pair-VERIFIED, UNVERIFIED); the calibration of decision 21; the mutations applied; lines added per file; the first-fire watch; the documents the main thread must sync (`HANDOFF.md` sections 6, 7 and 11, `conventions/architecture.md` and `contracts.md`, `fixtures/MANIFEST.md`'s two wrong cells for the wall pairs, plan rows E1 and E4, backlog T122, T123, T125); the reversibility line; the gaps.
+The gates' numbers on the final tree (the harness count is now 82 plus yours); the byte-identity table of step 1. Each acceptance line of Part 4 as PASS or FAIL with the observed value and its verification tier (harness-tested, real-pair-VERIFIED, UNVERIFIED). The calibration of decision 21; the mutations applied; lines added per file; the first-fire watch. The documents the main thread must sync: `HANDOFF.md` sections 6, 7 and 11, `conventions/architecture.md` and `contracts.md`, `fixtures/MANIFEST.md`'s two wrong cells for the wall pairs, plan rows E1 and E4, backlog T122, T123, T125. The reversibility line; the gaps.

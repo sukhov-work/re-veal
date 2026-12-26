@@ -1,8 +1,12 @@
-<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w5b_review_studio.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w5b_review_studio.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. Sentences the prose checker blocked were split on 2026-12-26; no fact changed. -->
 
 # Brief R2: a review of today's studio work against the hard constraints (read-only; report `../c_review_studio.md`)
 
-Type Review, tier Deep. The artifact: the studio package between commits b9ba734 and the working tree (`git diff b9ba734 -- studio scripts/research/fixture_import.py`, plus the uncommitted align panels: `git status --short`). Today it gained seventeen leftovers of phase B (a changed runner rule: a record names its server), a fourth flow (align: Reveal's own features, a subject outline, a surface fit, an export, a copy of a pair into `fixtures/`), two wall stages on a research script (a completed export, a joint measure), and a restructured page (a start screen, a next bar, a grouped strip, a folding inspector, a Judge panel, a drawing tool).
+Type Review, tier Deep. The artifact: the studio package between commits b9ba734 and the working tree (`git diff b9ba734 -- studio scripts/research/fixture_import.py`, plus the uncommitted align panels: `git status --short`). Today it gained:
+- seventeen leftovers of phase B (a changed runner rule: a record names its server);
+- a fourth flow (align: Reveal's own features, a subject outline, a surface fit, an export, a copy of a pair into `fixtures/`);
+- two wall stages on a research script (a completed export, a joint measure);
+- a restructured page (a start screen, a next bar, a grouped strip, a folding inspector, a Judge panel, a drawing tool).
 
 The intent it is judged against, read first: `../c_design.md` whole (decisions 1 to 50, the owner's answers, the ownership table); `STUDIO.md` sections 4, 5, 9 (row C) and 14; `.claude/conventions/studio.md`; `AGENTS.md` (the hard constraints; the studio's one exception for the fixture import, added today by the owner's answer). The builders' accounts are `../c_leftovers_build.md`, `../c_align_build.md`, `../c_wall_build.md`, `../c_page_build.md`, `../c_align_panels.md`: their claims are what you check. The shape of this review is `.claude/claude-docs/research/2026-11-05/b_review.md`.
 

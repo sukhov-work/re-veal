@@ -1,4 +1,4 @@
-<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w3a_align_backend.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w3a_align_backend.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. Sentences the prose checker blocked were split on 2026-12-26; no fact changed. -->
 
 # Brief C1: the align flow's backend (a builder; report `../c_align_build.md`)
 
@@ -28,4 +28,4 @@ Where it says the mode `surface` and `--frame` "appear in the studio's choices o
 - You may run your acceptance test alone (`cd studio && caffeinate -i .venv/bin/python -m pytest tests/acceptance/test_c_align_flow.py -m acceptance -q`) once the tool offers what a step needs; never the whole `make acceptance`. No server on 8380. Never commit.
 
 ## Gates and report
-`make -C studio fix`, then `make -C studio qa` and `make -C studio test` green under `caffeinate -i` (state the counts against the leftovers builder's). The report: each decision as BUILT with `file:line` or NOT BUILT with the reason; the view's JSON for a match_4 job after `align` in both modes (pasted, trimmed); the routes; the mutations applied; what P2 needs to know to build the panels (every key it reads, every route, every hint key, the knob groups); what waits for the tool; the documents to sync; the gaps.
+`make -C studio fix`, then `make -C studio qa` and `make -C studio test` green under `caffeinate -i` (state the counts against the leftovers builder's). The report: each decision as BUILT with `file:line` or NOT BUILT with the reason; the view's JSON for a match_4 job after `align` in both modes (pasted, trimmed); the routes; the mutations applied. Also in the report: what P2 needs to know to build the panels (every key it reads, every route, every hint key, the knob groups); what waits for the tool; the documents to sync; the gaps.

@@ -33,6 +33,7 @@ The review round and the fix rounds of the same evening:
 | 20 | `c_tool_fixes.md` | the builder of the tool's fix round | the guard on the two photos, three refusals named right, 108 checks; the numbers behind the two floors; what it found and did not fix |
 | 21 | `c_studio_fixes.md` | the builder of the studio's fix round | 57 of 59 items fixed, 2 in part; the table of 20 measured spreads. The builder stopped early, so read the next report with it |
 | 22 | `c_studio_fixes_verify.md` | the verifier | what was seen on the final tree of the fix round: the keys, the parity, the detector |
+| 23 | `c_redrive.md` | a second verifier | the fix round's seven functional defects driven again at commit dd91d1d: all closed, one gap by the graph view (T177) |
 | 23 | `c_docsync_studio.md` | the docs subagent of the studio | the documents of phase C and their refresh after the fix rounds; DECISIONS round 15; the backlog's recount; five drafted lines |
 
-`briefs/` holds the main thread's briefs, `shared_context.md` first. The first letter pair of a name is its wave: `w1` research, `w2` and `w3` builds, `w4` the panels, `w5` the reviews and this folder's sync, `w6` the fix rounds.
+`briefs/` holds the main thread's briefs, `shared_context.md` first. The first letter pair of a name is its wave: `w1` research, `w2` and `w3` builds, `w4` the panels, `w5` the reviews and this folder's sync, `w6` the fix rounds. Sentences the prose checker blocked were split on 2026-12-26; no fact changed.
