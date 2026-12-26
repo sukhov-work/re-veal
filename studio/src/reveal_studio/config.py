@@ -35,9 +35,13 @@ LOOP_SEQ = Path("scripts/research/loop_seq.py")
 TRANSITIONS = Path("transitions.py")
 """The pair flow's relation and render."""
 REVEAL = Path("reveal.py")
-"""Reveal's verdict, the optional branch the pair and director flows share."""
+"""Reveal's verdict, the optional branch the pair and director flows share, and the align flow's two stages."""
 DIRECTOR_RENDER = Path("scripts/research/director_render.py")
 DIRECTOR_PAGE = Path("scripts/research/director_page.py")
+FIXTURE_IMPORT = Path("scripts/research/fixture_import.py")
+"""The align flow's copy of a photo pair into fixtures/ (2026-12-26)."""
+WALL_PAIRS = Path("scripts/research/wall_pairs.py")
+"""The align flow's completed export and its joint measure (2026-12-26)."""
 DIRECTOR_PLANS = Path("scripts/research/plans")
 """The frozen director plans (the loop's are FROZEN_PLANS, the loops/ folder inside it)."""
 FIXTURES = Path("fixtures")
@@ -68,6 +72,8 @@ class Settings:
     reveal: Path
     director_render: Path
     director_page: Path
+    fixture_import: Path
+    wall_pairs: Path
     director_plans: Path
     fixtures: Path
     layers_dir: Path
@@ -210,6 +216,8 @@ def resolve_settings(
         reveal=found / REVEAL,
         director_render=found / DIRECTOR_RENDER,
         director_page=found / DIRECTOR_PAGE,
+        fixture_import=found / FIXTURE_IMPORT,
+        wall_pairs=found / WALL_PAIRS,
         director_plans=found / DIRECTOR_PLANS,
         fixtures=found / FIXTURES,
         layers_dir=_folder(layers_dir, env.get(ENV_LAYERS), found / LAYERS_DIR, cwd),

@@ -1,6 +1,6 @@
 """Every flow of the studio, the enabled ones, and the lookups by flow: a stage, the stage order, identity patterns.
 
-ALL_FLOWS holds the loop, the pair and the director flows; FLOWS the enabled ones, which the page offers and
+ALL_FLOWS holds the loop, the pair, the director and the align flows; FLOWS the enabled ones, which the page offers and
 POST /api/jobs accepts. A job of a disabled flow still opens: every lookup here reads ALL_FLOWS. A flow entry is
 {title, what, enabled, stages} and, for a flow whose renders the spec reader lists, `candidates` (registry/pair.py).
 STAGE_NAMES is the union of the stage names in flow order, the loop's ten first: the registry view's `stage_order`,
@@ -12,10 +12,15 @@ from __future__ import annotations
 from typing import Any
 
 from reveal_studio.errors import StudioError
-from reveal_studio.registry import director, loop, pair
+from reveal_studio.registry import align, director, loop, pair
 from reveal_studio.registry.common import COMMON_STAGES
 
-ALL_FLOWS: dict[str, dict[str, Any]] = {"loop": loop.FLOW, "pair": pair.FLOW, "director": director.FLOW}
+ALL_FLOWS: dict[str, dict[str, Any]] = {
+    "loop": loop.FLOW,
+    "pair": pair.FLOW,
+    "director": director.FLOW,
+    "align": align.FLOW,
+}
 FLOWS: dict[str, dict[str, Any]] = {k: f for k, f in ALL_FLOWS.items() if f["enabled"]}
 STAGE_NAMES: list[str] = list(dict.fromkeys(s["name"] for f in ALL_FLOWS.values() for s in f["stages"]))
 

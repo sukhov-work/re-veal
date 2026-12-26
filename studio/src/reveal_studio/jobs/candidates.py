@@ -27,7 +27,7 @@ def candidates(settings: Settings, d: Path, job: Json) -> list[Json]:
     spec = (ALL_FLOWS.get(job.get("flow") or "") or {}).get("candidates")
     if spec is None:
         return loop_candidates(settings, d, job)
-    return spec_candidates(settings, d, job, spec)
+    return [c for s in (spec, *(spec.get("also") or [])) for c in spec_candidates(settings, d, job, s)]
 
 
 def loop_candidates(settings: Settings, d: Path, job: Json) -> list[Json]:
@@ -124,7 +124,10 @@ def spec_candidates(settings: Settings, d: Path, job: Json, spec: Json) -> list[
     """Every render of a flow read by its spec: the children of the `full` and `draft` folders ({root} the run
     folder, {job} the job folder, {seq} the job's seq) that hold the `terminal` file; a `.part` folder is skipped. The
     mp4's md5 is the done record's output (the record whose out_final is the folder), else hashed and cached; the
-    record's `record_knobs` and the terminal file's `fields` ride on the candidate."""
+    record's `record_knobs` and the terminal file's `fields` ride on the candidate. A spec whose `review` is False (the
+    align flow, which has no page and no round) marks no render unjudged. Two more keys are optional: `stage`, the stage
+    that writes this spec's renders, copied onto each, and `clip`, the terminal file's block that holds the mp4's own
+    frame count and size."""
     root, seq = job_root(settings, job), job["seq"]
     verd = verdicts(d)
     made = {r["out_final"]: r for r in records(d) if r.get("state") == "done" and r.get("out_final")}
@@ -162,9 +165,11 @@ def _spec_candidate(
 ) -> Json:
     knobs: Json = (rec or {}).get("knobs") or {}
     md5 = _mp4_md5(d, spec, v, rec)
-    canvas = t.get("canvas")
+    clip: Json = t.get(spec.get("clip") or "") or {}
+    canvas = t.get("canvas") or clip.get("size")
     draft = _draft_of(kind, knobs, canvas)
-    vd = verd.get(v.name) if kind == "full" else None
+    reviewed = kind == "full" and spec.get("review", True)
+    vd = verd.get(v.name) if reviewed else None
     c: Json = {
         "name": v.name,
         "kind": kind,
@@ -172,7 +177,7 @@ def _spec_candidate(
         "path": rel(v, settings.root),
         "mp4": spec["mp4"],
         "md5_mp4": md5,
-        "frames": _num(t, "frames", "n_frames"),
+        "frames": clip.get("frames") if clip else _num(t, "frames", "n_frames"),
         "seconds": _num(t, "seconds"),
         "fps": _num(t, "fps"),
         "canvas": canvas,
@@ -181,13 +186,15 @@ def _spec_candidate(
         "mtime": dt.datetime.fromtimestamp((v / spec["terminal"]).stat().st_mtime).isoformat(timespec="seconds"),
         "record": (rec or {}).get("id"),
         "verdict": vd,
-        "unjudged": kind == "full" and (not vd or vd.get("judged_md5") != md5),
+        "unjudged": reviewed and (not vd or vd.get("judged_md5") != md5),
     }
+    if spec.get("stage"):
+        c["stage"] = spec["stage"]
     c.update({k: t.get(k) for k in spec.get("fields") or []})
     c.update({k: knobs.get(k) for k in spec.get("record_knobs") or []})
     if vd and vd.get("judged_md5") != md5:
         c["unjudged_reason"] = "the render changed after the verdict (judged md5 differs)"
-    elif not vd and kind == "full":
+    elif not vd and reviewed:
         c["unjudged_reason"] = "no skeptic verdict for this candidate"
     return c
 

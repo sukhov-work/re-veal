@@ -1,5 +1,5 @@
 """What the owner and the session write into a job: request files, his grade per round (his text, or the picks of a
-two-photo flow with his text), the frames he marks."""
+two-photo flow with his text), the frames he marks, and the request that hands a copied fixture pair to a session."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from reveal_studio.jobs.candidates import candidate, candidates, rounds
 from reveal_studio.registry.schema import NAME_RE
 
 REQUEST_KINDS = ("skeptic", "plan", "reading", "director", "keyframe")
+"""The requests about a job's renders. The kind `import` has its own writer (`write_import_request`)."""
 # The picks shape of the director rounds (benchmarks/runs/2026-10-17/director_r11/director_picks_11.json), checked as
 # the workbench checked it (scripts/research/director_ui.py:688-707); the pair and director flows grade in it.
 PICK_TOP = frozenset({"date", "page", "best", "clips"})
@@ -28,15 +29,25 @@ def owner_frames(d: Path) -> list[Any]:
 
 def write_request(settings: Settings, d: Path, job: Json, kind: str, body: Json) -> Json:
     """requests/<kind>_<stamp>.json with the candidates' md5s, his brief and marks, and the answer's expected shape."""
+    if kind == "import":
+        return write_import_request(settings, d, job)
     if kind not in REQUEST_KINDS:
-        raise StudioError("a request kind is skeptic, plan, reading, director or keyframe", 400)
-    names = body.get("candidates") or [c["name"] for c in candidates(settings, d, job) if c["kind"] == "full"]
+        raise StudioError("a request kind is skeptic, plan, reading, director, keyframe or import", 400)
     cands = candidates(settings, d, job)
+    pool = [c["name"] for c in cands if c["kind"] == "full"]
+    wall = kind == "skeptic" and job.get("flow") == "align"
+    if wall:  # decision 50: this flow asks a skeptic about its completed exports only
+        pool = [c["name"] for c in cands if c.get("stage") == "finish"]
+        if not pool:
+            raise StudioError("a skeptic compares completed exports, and this job holds none: make one first", 409)
+    names = body.get("candidates") or pool
     chosen = []
     for n in names:
         c = next((c for c in cands if c["name"] == n and c["kind"] == "full"), None)
         if not c:
             raise StudioError(f"no full render {n}", 404)
+        if wall and n not in pool:
+            raise StudioError(f"{n} is a plain export: a skeptic is asked about completed ones", 400)
         chosen.append(
             {
                 "name": n,
@@ -45,6 +56,8 @@ def write_request(settings: Settings, d: Path, job: Json, kind: str, body: Json)
                 "frames": c["frames"],
                 "canvas": c["canvas"],
                 "plan_sha256": c.get("plan_sha256"),
+                # which clip the md5 is of (a completed export holds three), and the correction on trial
+                **({"mp4": c["mp4"], "field": c.get("field_sigma_before_px")} if wall else {}),
             }
         )
     (d / "requests").mkdir(exist_ok=True)
@@ -82,6 +95,41 @@ def write_request(settings: Settings, d: Path, job: Json, kind: str, body: Json)
     }
     write_json(d / "requests" / fname, req)
     log(f"{d.name}: request {fname} ({len(chosen)} candidates)")
+    return {"file": rel(d / "requests" / fname, settings.root), "name": fname}
+
+
+def write_import_request(settings: Settings, d: Path, job: Json, record: str | None = None) -> Json:
+    """requests/import_<stamp>.json for the pair the stage `import_fixture` copied into fixtures/: the two copies, the
+    draft row for fixtures/MANIFEST.md and the metrics of the job's alignments, for a session to fill the row and append
+    it. One request per copied pair: a second call answers the one that exists. The Runner calls it when the stage is
+    done (`record`); POST /api/jobs/<id>/requests/import calls it again when that write failed."""
+    copied = read_json(d / "fixture_import" / "import.json")
+    if not isinstance(copied, dict):
+        raise StudioError("no pair of this job was copied into fixtures/: run the stage `add to fixtures` first", 409)
+    for f in sorted((d / "requests").glob("import_*.json")):
+        if (read_json(f) or {}).get("name") == copied.get("name"):
+            return {"file": rel(f, settings.root), "name": f.name}
+    aligned = {p.parent.name: (read_json(p) or {}).get("metrics") for p in sorted((d / "align").glob("*/metrics.json"))}
+    fname = f"import_{stamp()}.json"
+    req = {
+        "kind": "import",
+        "at": now_iso(),
+        "job": job["id"],
+        "job_dir": rel(d, settings.root),
+        "root": job["root"],
+        "seq": job["seq"],
+        "brief": f"Fill the draft row of {copied.get('name')} and append it to the table in fixtures/MANIFEST.md.",
+        "name": copied.get("name"),
+        "record": record,
+        "row": copied.get("row"),
+        "columns": copied.get("columns"),
+        "photos": {"before": copied.get("before"), "after": copied.get("after")},
+        "alignments": {m: v for m, v in aligned.items() if not m.endswith(".part")},
+        "candidates": [],
+        "answer": {"file": f"answers/{fname}", "shape": {"at": "<iso>", "row": "<the row as appended>"}},
+    }
+    write_json(d / "requests" / fname, req)
+    log(f"{d.name}: request {fname} (the pair {copied.get('name')} in fixtures/)")
     return {"file": rel(d / "requests" / fname, settings.root), "name": fname}
 
 

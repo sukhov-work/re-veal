@@ -1,8 +1,8 @@
 """From a stage and its knobs to the argv of its script: knobs coerced, flags, the output and its .part twin.
 
 argv_for dispatches: a shared stage (registry/common.py) to runner/argv_common.py, any other stage to its job's flow
-module (argv_loop.py, argv_pair.py, argv_director.py), each holding one function per script stage. The loop's script
-flags are probed from `loop_seq.py --help` at start (ScriptFlags).
+module (argv_loop.py, argv_pair.py, argv_director.py, argv_align.py), each holding one function per script stage. The
+loop's script flags are probed from `loop_seq.py --help` at start (ScriptFlags).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from reveal_studio.fs import Json, log, rel
 
 Argv = tuple[list[str], Path, Path, list[Json]]
 """What a stage's argv builder returns: the argv, the final output path, its .part twin, the inputs."""
-SCRIPTS = ("loop_seq", "transitions", "reveal", "director_render", "director_page")
+SCRIPTS = ("loop_seq", "transitions", "reveal", "director_render", "director_page", "fixture_import", "wall_pairs")
 """The Settings keys a stage's `script` may name."""
 SET_KEY_RE = re.compile(r"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)?$")
 """A key of an object knob: one dotted segment at most (director_render.py routes `--set` on the first dot)."""
@@ -97,6 +97,9 @@ def coerce(stage: Json, knobs: Json | None) -> Json:
         if key not in known:
             raise StudioError(f"the {stage['name']} stage has no knob {key!r}; its knobs are {sorted(known)}", 400)
         k = known[key]
+        if k["default"] is None and v in (None, ""):  # unset: an align fine-tune knob then passes no flag
+            out[key] = None
+            continue
         try:
             if k["type"] == "int":
                 out[key] = int(v)
@@ -166,7 +169,7 @@ ArgvFn = Callable[[Settings, ScriptFlags, Json, Path, Json, Json, Path], Argv]
 def builder_of(flow: str, name: str) -> ArgvFn:
     """The argv function of a stage: the shared stage's of that name, else the job's flow module's."""
     # imported here: each flow module imports ScriptFlags, flags_of and the script names from this module
-    from reveal_studio.runner import argv_common, argv_director, argv_loop, argv_pair
+    from reveal_studio.runner import argv_align, argv_common, argv_director, argv_loop, argv_pair
 
     if name in argv_common.ARGV:
         return argv_common.ARGV[name]
@@ -174,6 +177,7 @@ def builder_of(flow: str, name: str) -> ArgvFn:
         "loop": argv_loop.argv_for,
         "pair": argv_pair.argv_for,
         "director": argv_director.argv_for,
+        "align": argv_align.argv_for,
     }
     if flow not in flows:
         raise StudioError(f"no argv for the {flow} flow", 501)

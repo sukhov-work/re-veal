@@ -1,28 +1,54 @@
-// rail.js: the rail: the jobs list, the running tasks, the requests, the models, the new-job and adopt forms.
+// rail.js: the rail, in the order of the work: "new…", the running tasks, the requests that wait for Claude, the jobs
+// grouped by scene with their filter, then the models and the keys at the foot; the loop's new-job form and the form
+// that opens an older run folder, which stand on the start screen (home.js).
 'use strict';
-// the rail
-async function loadJobs(){S.jobs=await api('/api/jobs');const ul=$('#jobs');const jsig=JSON.stringify(S.jobs)+'|'+S.jid;if(jsig!==S.jobsSig){S.jobsSig=jsig;const focusedJob=document.activeElement&&document.activeElement.closest('.job')?document.activeElement.dataset.id:null;ul.innerHTML=S.jobs.length?S.jobs.map(j=>'<li class="job" data-id="'+esc(j.id)+'" data-hint="region.rail" tabindex="0" aria-current="'+(j.id===S.jid)+'"><div class="name">'+esc(j.seq)+' <span class="muted">'+esc(j.source||j.flow)+'</span></div><div class="meta">'+esc(j.id)+'</div><div>'+chip(j.last_render,stateClass(j.last_render))+' '+(j.candidates?chip(j.candidates+(j.candidates===1?' candidate':' candidates')+(j.unjudged?', '+j.unjudged+' unjudged':''),j.unjudged?'info':'','chip.candidates'):'')+' '+(j.round?chip('round '+j.round+(j.graded?' graded':(j.ungraded_by_his_word?' ungraded by his word':' ungraded')),j.graded?'ok':'info'):'')+(j.adopted?' '+chip('adopted'):'')+'</div></li>').join(''):'<li class="muted" style="padding:4px 16px">no jobs yet</li>';
- ul.querySelectorAll('.job').forEach(li=>{li.onclick=()=>openJob(li.dataset.id);li.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')openJob(li.dataset.id);if(e.key==='ArrowDown'&&li.nextElementSibling)li.nextElementSibling.focus();if(e.key==='ArrowUp'&&li.previousElementSibling)li.previousElementSibling.focus();};});
- if(focusedJob){const li=ul.querySelector('.job[data-id="'+focusedJob+'"]');if(li)focusQuiet(li);}}
- // a running record as "render · a2 · 12/50 · 38 s" (critique A2, P2 8); the job and the record id in its title
- const running=[];S.jobs.forEach(j=>j.running.forEach(r=>running.push({job:j,rec:r})));
- $('#tasks').innerHTML=running.length?running.map(({job,rec})=>'<li class="kv"><span class="data" title="'+esc(job.seq+' · '+job.id+' · '+rec.id)+'">'+esc([rec.stage,rec.name,rec.progress?rec.progress.i+'/'+rec.progress.n:null,rec.elapsed_s!=null?fmtElapsed(rec.elapsed_s):null].filter(x=>x!=null&&x!=='').join(' · '))+'</span>'+chip('running','run')+'</li>').join(''):'<li class="kv muted">idle</li>';
- const reqs=await api('/api/requests');$('#reqs').innerHTML=reqs.length?reqs.map(r=>'<li class="kv"><span class="data" title="'+esc(r.file)+'">'+esc(r.name)+'</span>'+chip('waiting '+fmtAge(r.age_s),'run')+'</li>').join(''):'<li class="kv muted">none open</li>';}
+Object.assign(S,{openGroups:{},filter:'',jobTab:null});
+// One group per scene and flow, the newest job first and the group with the newest job on top (68 jobs were 6 scenes).
+// The rail and the start screen draw the same groups; GET /api/jobs holds every field.
+function jobStamp(j){return String(j.created||'');}
+function jobGroups(jobs){const by=new Map();jobs.slice().sort((a,b)=>jobStamp(a)<jobStamp(b)?1:-1).forEach(j=>{const k=j.flow+'/'+j.seq;if(!by.has(k))by.set(k,{key:k,flow:j.flow,seq:j.seq,jobs:[]});by.get(k).jobs.push(j);});return [...by.values()];}
+function jobDay(j){return jobStamp(j).slice(0,16).replace('T',' ');}
+// where a job stands, in a chip with a word: its round, else its renders, else its last render's state
+function jobStands(j){if(j.round)return chip('round '+j.round+(j.graded?' graded':(j.ungraded_by_his_word?' left ungraded':' waits for your grade')),j.graded?'ok':'info','chip.round');
+ if(j.candidates)return chip(count(j.candidates,'render')+(j.unjudged?(j.unjudged===j.candidates?', no second look yet':', '+j.unjudged+' without a second look'):''),j.unjudged?'info':'ok','chip.candidates');
+ return j.last_render==='none'?chip('no render yet','','chip.none'):(j.last_render==='done'?chip('drafts only','','chip.draft'):stateChip(j.last_render));}
+function jobRow(j){return '<li class="job" data-id="'+esc(j.id)+'" data-hint="region.rail" data-detail="'+esc(j.id+(j.source?' · from '+j.source:''))+'" tabindex="-1" aria-current="'+(j.id===S.jid)+'"><div class="name">'+esc(j.seq)+' <span class="muted">'+esc(flowWord(j.flow))+'</span></div><div class="meta">'+esc(jobDay(j))+(j.source&&j.source!==j.seq?' · '+esc(j.source):'')+'</div><div class="stands">'+jobStands(j)+(j.last_attempt?' '+chip('last run '+stateWord(j.last_attempt),stateClass(j.last_attempt),'chip.'+j.last_attempt):'')+(j.adopted?' '+chip('adopted'):'')+'</div></li>';}
+function matchJob(j,q){return !q||(j.seq+' '+flowWord(j.flow)+' '+(j.source||'')+' '+j.id).toLowerCase().includes(q);}
+async function loadJobs(){S.jobs=await api('/api/jobs');drawJobs();drawTasks();const reqs=await api('/api/requests');drawRequests(reqs);drawHomeJobs();}
+function drawJobs(){const ul=$('#jobs'),q=S.filter.trim().toLowerCase();const sig=JSON.stringify([S.jobs,S.jid,q,S.openGroups]);if(sig===S.jobsSig)return;S.jobsSig=sig;const fk=focusKey(ul);
+ const gs=jobGroups(S.jobs.filter(j=>matchJob(j,q)));
+ ul.innerHTML=gs.length?gs.map(g=>{const at=g.jobs.findIndex(j=>j.id===S.jid),open=S.openGroups[g.key]!==undefined?S.openGroups[g.key]:at>0||!!q;const more=g.jobs.length-1;
+  return jobRow(g.jobs[0])+(more?'<li class="jobmore" data-group="'+esc(g.key)+'" data-hint="control.job_group" tabindex="-1" role="button" aria-expanded="'+open+'">'+(open?'hide ':'')+count(more,'earlier job')+'</li>'+(open?g.jobs.slice(1).map(jobRow).join(''):''):'');}).join(''):'<li class="muted railnote">'+(S.jobs.length?'no job matches "'+esc(S.filter)+'"':'no jobs yet')+'</li>';
+ $('#jobCount').textContent=S.jobs.length?String(S.jobs.length):'';$('#jobFilter').hidden=S.jobs.length<8&&!q;
+ wireJobs(ul);if(fk)restoreFocus(ul,fk);}
+// the list is one Tab stop: the open job, else the last one opened, else the first; the arrows move, Enter opens
+function wireJobs(ul){const rows=[...ul.querySelectorAll('.job,.jobmore')];if(!rows.length)return;let last=null;try{last=localStorage.getItem('studio_job');}catch(e){}
+ const tab=rows.find(x=>x.dataset.id&&x.dataset.id===S.jobTab)||rows.find(x=>x.dataset.id===S.jid)||rows.find(x=>x.dataset.id===last)||rows[0];tab.tabIndex=0;
+ const to=x=>{if(!x)return;rows.forEach(r=>{r.tabIndex=-1;});x.tabIndex=0;S.jobTab=x.dataset.id||null;x.focus();x.scrollIntoView({block:'nearest'});};
+ const go=x=>x.dataset.id?goJob(x.dataset.id):toggleGroup(x.dataset.group,x.getAttribute('aria-expanded')!=='true');
+ rows.forEach((x,i)=>{x.onclick=()=>go(x);x.onkeydown=e=>{e.stopPropagation();const k=e.key;if(k==='Enter'||k===' '){e.preventDefault();go(x);}else if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();to(rows[i+(k==='ArrowDown'?1:-1)]);}else if(k==='Home'||k==='End'){e.preventDefault();to(rows[k==='Home'?0:rows.length-1]);}};});}
+// a job that cannot be read (its folder is gone, the server is down) leaves you on the start screen, not between two jobs
+async function goJob(id,stage){try{await openJob(id,false,stage);}catch(e){showHome(true);if(/does not answer/.test(e.message))serverGone();}}
+function toggleGroup(key,open){S.openGroups[key]=open;drawJobs();}
+// the open job's row, marked and in view; a poll does not scroll the rail under the pointer
+function markOpenJob(){const was=S.shownJob;S.shownJob=S.jid;S.jobsSig=null;drawJobs();if(was===S.jid)return;const li=document.querySelector('#jobs .job[aria-current="true"]');if(li)li.scrollIntoView({block:'nearest'});}
+// a running record as "render · a2 · 12/50 · 38 s" (critique A2, P2 8); a press opens its job. The two lists above the
+// jobs show only while they hold something, so the jobs never move down for "idle"
+function drawTasks(){const run=[];S.jobs.forEach(j=>j.running.forEach(r=>run.push({job:j,rec:r})));$('#runBox').hidden=!run.length;
+ $('#tasks').innerHTML=run.map(({job,rec})=>'<li class="kv"><button class="linkish data" data-open="'+esc(job.id)+'" data-stage="'+esc(rec.stage)+'" data-hint="control.rail_task" data-detail="'+esc(job.seq+' · '+job.id+' · '+rec.id)+'">'+esc([job.id===S.jid?null:job.seq,rec.stage,rec.name,rec.progress?rec.progress.i+'/'+rec.progress.n:null,rec.elapsed_s!=null?fmtElapsed(rec.elapsed_s):null].filter(x=>x!=null&&x!=='').join(' · '))+'</button>'+chip('running','run')+'</li>').join('');}
+function drawRequests(reqs){$('#reqBox').hidden=!reqs.length;$('#reqs').innerHTML=reqs.map(r=>{const job=r.job||String(r.file||'').split('/').slice(-3)[0];return '<li class="kv"><button class="linkish data" data-open="'+esc(job)+'" data-stage="'+esc(r.kind||'skeptic')+'" data-hint="control.rail_task" data-detail="'+esc(r.file)+'">'+esc(r.name)+'</button>'+chip('waiting '+fmtAge(r.age_s),'run')+'</li>';}).join('');}
+['#tasks','#reqs'].forEach(q=>$(q).addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)goJob(b.dataset.open,b.dataset.stage);}));
 function fmtElapsed(s){return s<60?Math.round(s)+' s':fmtS(s);}
-async function loadModels(){const ms=await api('/api/models');$('#models').innerHTML=ms.map(m=>'<li class="kv"><span>'+esc(m.name)+'</span>'+chip(m.ready?'ready, offline':'missing',m.ready?'ok':'bad',m.ready?'chip.model_ready':'chip.model_missing')+'</li>').join('');}
-// one "new <flow> job…" button per enabled flow that registers newJob, drawn once the registry is in (boot.js); the
-// loop's keeps its id, its text and its hint
-function drawNewJobs(){const box=$('#newJobs');if(!box||!S.reg)return;const flows=Object.keys(S.reg.flows||{}).filter(f=>FLOW_UI[f]&&FLOW_UI[f].newJob);
- box.innerHTML=flows.map(f=>f==='loop'?'<button class="btn" id="btnNew" data-flow="loop" data-hint="control.new_job">new loop job…</button>':'<button class="btn" id="btnNew_'+esc(f)+'" data-flow="'+esc(f)+'" data-hint="'+esc('control.'+f+'_new_job')+'">new '+esc(f)+' job…</button>').join(' ');
- box.querySelectorAll('button[data-flow]').forEach(b=>b.onclick=()=>FLOW_UI[b.dataset.flow].newJob());}
-// one new-job form at a time: every opener closes the others first, the flows' own forms under #flowForms included
-// (critique B, minor 1: the director's and the pair's forms showed together with two amber "create" buttons)
-function closeForms(){$('#newForm').style.display='none';$('#adoptForm').style.display='none';document.querySelectorAll('#flowForms > *').forEach(f=>{f.hidden=true;});}
-function openLoopForm(){closeForms();$('#newForm').style.display='';$('#newFolder').focus();}
-$('#newCancel').onclick=()=>{$('#newForm').style.display='none';};
-$('#btnAdopt').onclick=()=>{closeForms();$('#adoptForm').style.display='';$('#adoptRoot').focus();};
-$('#adoptCancel').onclick=()=>{$('#adoptForm').style.display='none';};
-$('#newGo').onclick=()=>busy($('#newGo'),async()=>{$('#newErr').textContent='';try{const r=await api('/api/jobs',{flow:'loop',folder:$('#newFolder').value,seq:$('#newSeq').value||undefined});$('#newForm').style.display='none';await loadJobs();openJob(r.id);}catch(e){$('#newErr').textContent=e.message;}});
-$('#adoptGo').onclick=()=>busy($('#adoptGo'),async()=>{$('#adoptErr').textContent='';try{const r=await api('/api/jobs',{flow:'loop',adopt:$('#adoptRoot').value,seq:$('#adoptSeq').value});$('#adoptForm').style.display='none';await loadJobs();openJob(r.id);}catch(e){$('#adoptErr').textContent=e.message;}});
-function alertMsg(t){setMsg(t,'bad');if(!$('#msg')){$('#panel').insertAdjacentHTML('afterbegin','<div class="msg bad" id="msg">'+esc(t)+'</div>');}}
-Object.assign(flowEntry('loop'),{newJob:openLoopForm,inputsWord:'stills'});
+async function loadModels(){const ms=await api('/api/models');const bad=ms.filter(m=>!m.ready);$('#modelsSay').innerHTML=bad.length?chip(bad.length+' of '+ms.length+' missing','bad','chip.model_missing'):'<span class="muted">'+ms.length+' of '+ms.length+' models ready</span>';$('#modelsBox').open=bad.length>0;
+ $('#models').innerHTML=ms.map(m=>'<li class="kv"><span>'+esc(m.name)+'</span>'+chip(m.ready?'ready, offline':'missing',m.ready?'ok':'bad',m.ready?'chip.model_ready':'chip.model_missing')+'</li>').join('');}
+$('#jobFilter').oninput=e=>{S.filter=e.target.value;drawJobs();};
+$('#jobFilter').onkeydown=e=>{e.stopPropagation();if(e.key==='ArrowDown'){e.preventDefault();const li=document.querySelector('#jobs [tabindex="0"]');if(li)li.focus();}if(e.key==='Escape'&&S.filter){e.target.value='';S.filter='';drawJobs();}};
+$('#railNew').onclick=()=>showHome(true);$('#homeLink').onclick=()=>showHome(true);
+// the loop's two forms; every opener closes the other forms first (critique B, minor 1)
+function openLoopForm(){openForm('loop',$('#newForm'),'#newFolder');}
+$('#newCancel').onclick=()=>closeForms(true);
+$('#btnAdopt').onclick=()=>openForm('loop',$('#adoptForm'),'#adoptRoot');
+$('#adoptCancel').onclick=()=>openLoopForm();
+$('#newGo').onclick=()=>busy($('#newGo'),()=>makeJob($('#newErr'),{flow:'loop',folder:$('#newFolder').value.trim(),seq:$('#newSeq').value.trim()||undefined},['loop',$('#newFolder').value]));
+$('#adoptGo').onclick=()=>busy($('#adoptGo'),()=>makeJob($('#adoptErr'),{flow:'loop',adopt:$('#adoptRoot').value.trim(),seq:$('#adoptSeq').value.trim()}));
+Object.assign(flowEntry('loop'),{newJob:openLoopForm,inputsWord:'stills',start:{order:1,title:'Make a loop',takes:'2 to 10 photos of one scene, from a folder',word:'loop'}});

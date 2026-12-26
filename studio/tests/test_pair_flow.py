@@ -101,7 +101,7 @@ def test_the_identity_files_leave_out_the_report_and_its_clock_keys() -> None:
     identity naming report.json (a rerun then never says unchanged) turns this red."""
     assert identity_of("pair", "relation") == ["transition.mp4", "strip.jpg"]
     assert identity_of("pair", "render") == ["transition.mp4"]
-    assert identity_of("pair", "verdict") == ["metrics.json"]
+    assert identity_of("pair", "verdict") == ["before.jpg", "after_aligned.jpg"]  # metrics.json holds a random id
 
 
 def test_the_render_knobs_carry_the_ranges_clamp_states_and_no_other() -> None:

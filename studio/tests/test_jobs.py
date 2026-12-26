@@ -99,7 +99,7 @@ def test_list_stills_reads_jpg_and_jpeg_only(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("kwargs", "code", "text"),
     [
-        ({"flow": "align"}, 400, "the flow is one of ["),
+        ({"flow": "warp"}, 400, "the flow is one of ["),
         ({}, 400, "a new job needs a folder"),
         ({"folder": "/no/such/folder"}, 400, "is not a folder"),
         ({"seq": "bad name!"}, 400, "the sequence's name is letters"),
@@ -388,7 +388,9 @@ def test_create_job_refuses_a_flow_that_is_not_enabled(
         with pytest.raises(StudioError) as e:
             create_job(settings, flow, **kw)
         assert e.value.code == 400
-        assert str(e.value) == "the flow is one of ['loop'] (pair and director are registered but not built yet)"
+        assert str(e.value) == (
+            "the flow is one of ['loop'] (pair and director and align are registered but not built yet)"
+        )
     assert not (settings.runs / "2026-11-05" / "studio").exists()
 
 

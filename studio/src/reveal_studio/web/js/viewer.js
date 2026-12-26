@@ -6,13 +6,16 @@
 // frame, so the frame takes the height the window leaves between the strip and the axis (critique A2, P1).
 'use strict';
 Object.assign(S,{vw:{},shown:null,measureWin:'',measureRef:'0'});
-// the stages whose panel holds the viewer: the flow's hosts
-function viewerHosts(){return flowUI().hosts||[];}
+// the stages whose panel holds the viewer: the flow's hosts and the judge panel's three; and those that show a render on
+// the frame axis, the render's own two with the side column, the judge's beside its forms
+const AXIS_STAGES=['render','measure'];
+function viewerHosts(){return (flowUI().hosts||[]).concat(JUDGE);}
+function renderHosts(){return AXIS_STAGES.concat(JUDGE);}
 const CMP_MODES=[['single','single','control.cmp_single'],['wipe','wipe','control.cmp_wipe'],['ab','A/B','control.cmp_ab'],['onion','onion','control.cmp_onion'],['diff','difference','control.cmp_diff']];
 const ZOOMS=[['fit','fit','control.zoom_fit'],['1:1','1:1','control.zoom_1to1'],['2x','2×','control.zoom_2x']];
 const DIFF_STRETCH=4;
 // the viewer's state per host: the compare mode, the sources, the split, the opacity, the side A/B shows
-function vhost(){return S.stage==='measure'?'render':S.stage;}
+function vhost(){return renderHosts().includes(S.stage)?'render':S.stage;}
 function vstate(){const h=vhost();return S.vw[h]||(S.vw[h]=h==='render'?{cmp:'single',a:'frame',b:'k0',wipe:50,onion:50,ab:'A'}:{cmp:'single',a:'k0',b:'k1',wipe:50,onion:50,ab:'A'});}
 function sources(){const f=flowUI().sources;return f?f():[];}
 function loopSources(){const v=S.view,out=[];if(!v)return out;const base='/api/jobs/'+encodeURIComponent(v.job.id)+'/file/in/'+encodeURIComponent(v.job.seq)+'/';
@@ -23,18 +26,21 @@ function loopSources(){const v=S.view,out=[];if(!v)return out;const base='/api/j
  return out;}
 function srcOf(id){const all=sources();return all.find(s=>s.id===id)||all[0]||null;}
 function showInViewer(url,label){const st=vstate();const hit=sources().find(s=>s.url===url);if(hit)st.a=hit.id;else{S.shown={url,label};st.a='shown';}st.cmp='single';renderViewer();const w=$('#viewerWrap');if(w)w.scrollIntoView({block:'nearest'});}
-function panelMeasure(){return '<p class="muted">'+esc(stageOf('measure').what)+' '+hintBtn('control.measure')+'</p><p class="muted">The stability plots sit under the step series of the render chosen here; the inspector runs a measure on the render its knob names.</p>'+panelRender();}
+function panelMeasure(){return stageSay('measure')+panelRender();}
 // the render and its frames
 async function selectCand(kind,name){S.cand={kind,name};S.frame=0;stopPlay();document.querySelectorAll('.cand').forEach(b=>b.setAttribute('aria-selected',b.dataset.kind===kind&&b.dataset.name===name));await loadRender();}
 // An answer whose job or render changed while it was out is dropped (the phase B drive's defect 1: a director job's
 // panel drew a pair render's 404 and the loop's md5 after a switch).
-async function loadRender(){if(!S.cand)return;const c=S.cand,jid=S.view.job.id;let r;try{r=await api('/api/jobs/'+encodeURIComponent(jid)+'/render/'+c.kind+'/'+encodeURIComponent(c.name));}catch(e){if(S.cand===c&&S.jid===jid)setMsg(e.message,'bad');return;}
- if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;renderViewer();syncInspector();}
+// A render on screen is fetched again only when the job view says it changed: its mp4, its verdict, its marked frames or
+// the measure runs (T107: every second of a running render fetched the one on screen).
+function renderKey(c){const v=S.view,row=v.candidates.find(x=>x.kind===c.kind&&x.name===c.name)||{},m=stageOf('measure');return JSON.stringify([v.job.id,c.kind,c.name,row.md5_mp4,row.unjudged,row.verdict,m?m.history.filter(h=>h.state==='done').length:0,(v.owner_frames||[]).filter(o=>o&&o.name===c.name&&o.kind===c.kind)]);}
+async function loadRender(){if(!S.cand)return;const c=S.cand,jid=S.view.job.id,key=renderKey(c);if(S.render&&S.renderKey===key){renderViewer();syncInspector();return;}let r;try{r=await api('/api/jobs/'+encodeURIComponent(jid)+'/render/'+c.kind+'/'+encodeURIComponent(c.name));}catch(e){if(S.cand===c&&S.jid===jid)setMsg(e.message,'bad');return;}
+ if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;S.renderKey=key;renderViewer();syncInspector();}
 // The inspector draws the render's measures, stability and plan from S.render, which loadRender fetches after the
 // panel and the inspector are drawn: a fetch that brings another render or other measures redraws the inspector,
 // unless a field there holds the focus (T97: the Stability section came only after a second click on the render).
 function inspectorSig(){const r=S.render;return JSON.stringify([S.stage,r?[r.kind,r.name,r.md5_mp4,(r.measures||[]).map(m=>m.record||m.folder),r.stability?(r.stability.record||r.stability.folder):null]:null]);}
-function syncInspector(){if((S.stage==='render'||S.stage==='measure')&&inspectorSig()!==S.insSig&&!typing($('#inspector')))renderInspector();}
+function syncInspector(){if(renderHosts().includes(S.stage)&&inspectorSig()!==S.insSig&&!typing($('#inspector')))renderInspector();}
 function seg(items,cur,attr,label){return '<div class="seg" role="group" aria-label="'+esc(label)+'">'+items.map(([k,t,hk])=>'<button '+attr+'="'+esc(k)+'" aria-pressed="'+(cur===k)+'" data-hint="'+esc(hk)+'">'+esc(t)+'</button>').join('')+'</div>';}
 function srcSelect(id,cur,hk,side){return '<label class="srcpick '+side+'"><span class="label">'+side.toUpperCase()+'</span><select id="'+id+'" data-hint="'+esc(hk)+'" aria-label="source '+side.toUpperCase()+'">'+sources().map(s=>'<option value="'+esc(s.id)+'"'+(s.id===cur?' selected':'')+'>'+esc(s.label)+'</option>').join('')+'</select></label>';}
 function renderViewer(){const w=$('#viewerWrap');if(!w||!S.view||!viewerHosts().includes(S.stage))return;const host=vhost(),st=vstate(),r=S.render,v=S.view;
@@ -50,16 +56,18 @@ function renderViewer(){const w=$('#viewerWrap');if(!w||!S.view||!viewerHosts().
  ctl+='</div>';
  // the tag sits over the box's corner outside the scrolling box, so 1:1 and 2× keep it on screen (critique A2, P2 6)
  const frame='<div class="framewrap"><div class="tag" id="frameTag"></div><div class="frame" id="frameBox"><div class="cmpstack" id="cmpStack"><img id="frameImg" class="base" alt="A"><img id="cmpOver" class="over" alt="B"><canvas id="cmpDiff" class="over"></canvas><span class="side a" id="sideA">A</span><span class="side b" id="sideB">B</span><div class="seam" id="wipeSeam"></div><div class="wipehandle" id="wipeHandle" role="slider" tabindex="0" aria-label="the split between A and B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(st.wipe)+'" data-hint="control.wipe_handle"></div></div></div></div>';
- let h;
- if(axis){const last=Math.max(0,(v.prep?v.prep.n:1)-1);
-  h='<div class="viewer">'+frame+'<div class="vside" id="vside"><div class="vtitle"><h3>'+esc(candLabel(r))+hintBtn('region.viewer')+'</h3>'+(r.kind==='draft'?chip('draft '+r.draft,'info'):(r.unjudged?chip('unjudged','info'):chip(r.verdict.verdict,r.verdict.verdict==='NOT READY'?'bad':'ok')))+'</div>'+(r.title?'<p class="muted vsub" title="'+esc(r.title)+'">'+esc(r.title)+'</p>':'')+modes+ctl+candList()+(flowUI().vside?flowUI().vside():'')
-   +'<div class="refs">'+(v.prep?'<figure class="a"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/0" alt="the first still"><figcaption>k0 · the first still</figcaption></figure><figure class="b"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/'+last+'" alt="the last still"><figcaption>k'+last+' · the last still</figcaption></figure>':'')+'<div class="keys muted"><span class="kbd">space</span> play · <span class="kbd">←</span><span class="kbd">→</span> one frame · <span class="kbd">shift</span> ten · <span class="kbd">m</span> mark a fault</div></div></div></div>';
-  h+='<div class="axis"><div class="ctl"><button class="btn" id="play" data-hint="control.play">'+(S.playing?'pause':'play')+'</button><span class="data" id="frameNo"></span><span class="muted label">of '+n+' · '+esc(r.fps||25)+' fps '+hintBtn('region.axis')+'</span><input id="markText" data-hint="control.mark_frame" placeholder="what you see at this frame" style="width:260px" aria-label="note for the marked frame"><button class="btn ghost" id="markBtn" data-hint="control.mark_frame">mark this frame as a fault</button>'+hintBtn('control.mark_frame')+'<span class="muted" id="markNote"></span></div><input type="range" id="scrub" data-hint="control.scrub" min="0" max="'+Math.max(0,n-1)+'" value="'+S.frame+'" step="1" aria-label="frame"><div id="plots"></div>'+(stageOf('measure')?measureCtl(r):'')+'</div>';}
+ let h;const judge=JUDGE.includes(S.stage);
+ // the judge panel's viewer: the full renders as a row of names over the frame, the sources only in a compare mode
+ if(judge)h='<div class="vhead jvhead"><div class="cands row">'+v.candidates.filter(c=>c.kind==='full'||(c.kind===r.kind&&c.name===r.name)).map(c=>'<button class="cand" data-kind="'+c.kind+'" data-name="'+esc(c.name)+'" data-hint="control.candidate" aria-selected="'+(c.kind===r.kind&&c.name===r.name)+'"><span class="label">'+esc(candLabel(c))+'</span></button>').join('')+'</div>'+modes+judgeSwitch()+(st.cmp==='single'?'':ctl)+'</div><div class="viewer solo">'+frame+'</div>';
+ else if(axis){const last=Math.max(0,(v.prep?v.prep.n:1)-1);
+  h='<div class="viewer">'+frame+'<div class="vside" id="vside">'+stageHead(stageOf(S.stage),true)+'<div class="vtitle"><h3>'+esc(candLabel(r))+hintBtn('region.viewer')+'</h3>'+(r.kind==='draft'?chip('draft '+r.draft,'info'):(r.unjudged?chip('no second look yet','info','chip.unjudged'):chip(r.verdict.verdict,r.verdict.verdict==='NOT READY'?'bad':'ok')))+'</div>'+(r.title?'<p class="muted vsub" title="'+esc(r.title)+'">'+esc(r.title)+'</p>':'')+modes+ctl+candList()+(flowUI().candActs?flowUI().candActs(r):'')
+   +'<div class="refs">'+(v.prep?'<figure class="a"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/0" alt="the first still"><figcaption>k0 · the first still</figcaption></figure><figure class="b"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/'+last+'" alt="the last still"><figcaption>k'+last+' · the last still</figcaption></figure>':'')+'<div class="keys muted"><span class="kbd">space</span> play · <span class="kbd">←</span><span class="kbd">→</span> one frame · <span class="kbd">shift</span> ten · <span class="kbd">m</span> mark a fault</div></div></div></div>';}
+ if(axis)h+='<div class="axis"><div class="ctl"><button class="btn" id="play" data-hint="control.play">'+(S.playing?'pause':'play')+'</button><span class="data" id="frameNo"></span><span class="muted label">of '+n+' · '+esc(r.fps||25)+' fps '+hintBtn('region.axis')+'</span><input id="markText" data-hint="control.mark_frame" placeholder="what you see at this frame" style="width:260px" aria-label="note for the marked frame"><button class="btn ghost" id="markBtn" data-hint="control.mark_frame">mark this frame as a fault</button><span class="muted" id="markNote"></span></div><input type="range" id="scrub" data-hint="control.scrub" min="0" max="'+Math.max(0,n-1)+'" value="'+S.frame+'" step="1" aria-label="frame"><div id="plots"></div>'+(stageOf('measure')&&!judge?measureCtl(r):'')+'</div>';
  else h='<div class="head vhead"><h3>Viewer'+hintBtn('region.viewer')+'</h3>'+modes+ctl+'</div><div class="viewer solo">'+frame+'</div>';
  w.innerHTML=h;if(axis)plots();
  if(axis&&flowUI().wireSide)flowUI().wireSide(w);
- sizeFrame();wireViewer();if(axis){$('#play').onclick=togglePlay;$('#scrub').oninput=e=>{S.frame=+e.target.value;showFrame();};$('#markBtn').onclick=markFrame;}
- showFrame();
+ wireViewer();if(axis){$('#play').onclick=togglePlay;$('#scrub').oninput=e=>{S.frame=+e.target.value;showFrame();};$('#markBtn').onclick=markFrame;}
+ showFrame();sizeFrame();  // the frame number and the mark's label are in place, so the row they stand in has its height
  // the focus back on the same control (a zoom or compare button after Enter: critique A2, P2 2), or on the panel's
  // element that the panel's rebuild could not find before the render was fetched
  if(!restoreFocus(w,fk)&&S.focusLater){const fl=S.focusLater;S.focusLater=null;if(Date.now()<fl.until&&document.activeElement===document.body)restoreFocus($('#panel'),fl.k);}}
@@ -72,7 +80,7 @@ function wireViewer(){const st=vstate();const w=$('#viewerWrap');
  w.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;S.centre=S.mode!=='fit';renderViewer();});
  w.querySelectorAll('[data-cmp]').forEach(b=>b.onclick=()=>{st.cmp=b.dataset.cmp;renderViewer();});
  wireCands(w);
- $('#srcA').onchange=e=>{st.a=e.target.value;renderViewer();};$('#srcB').onchange=e=>{st.b=e.target.value;renderViewer();};
+ const sa=$('#srcA'),sb=$('#srcB');if(sa)sa.onchange=e=>{st.a=e.target.value;renderViewer();};if(sb)sb.onchange=e=>{st.b=e.target.value;renderViewer();};
  const fl=$('#abFlip');if(fl)fl.onclick=()=>{st.ab=st.ab==='A'?'B':'A';applyCompare();};
  const oa=$('#onionAlpha');if(oa)oa.oninput=e=>{st.onion=+e.target.value;applyCompare();};
  const stack=$('#cmpStack'),hd=$('#wipeHandle');
@@ -82,7 +90,7 @@ function wireViewer(){const st=vstate();const w=$('#viewerWrap');
  hd.onkeydown=e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();e.stopPropagation();st.wipe=Math.max(0,Math.min(100,st.wipe+(e.shiftKey?10:1)*(e.key==='ArrowLeft'?-1:1)));applyCompare();};
  $('#frameImg').onload=()=>{sizeBase();if(st.cmp==='diff')applyCompare();};
  const mg=$('#mGo');if(mg){$('#mWin').oninput=e=>{S.measureWin=e.target.value;};$('#mRef').oninput=e=>{S.measureRef=e.target.value;};mg.onclick=runMeasure;}}
-async function runMeasure(){const r=S.render;if(!r)return;const b=$('#mGo');b.textContent='working…';b.disabled=true;try{const res=await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+'/stages/measure/run',{knobs:{render:r.kind+':'+r.name,windows:S.measureWin.trim(),ref:parseInt(S.measureRef||'0',10)||0}});setMsg('started '+res.record+': loop_seq.py measure on '+r.name+'; the plot appears when it finishes','ok');await openJob(S.view.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');b.textContent='measure';b.disabled=false;}}
+async function runMeasure(){const r=S.render;if(!r)return;await busy($('#mGo'),async()=>{try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+'/stages/measure/run',{knobs:{render:r.kind+':'+r.name,windows:S.measureWin.trim(),ref:parseInt(S.measureRef||'0',10)||0}});setMsg('Measuring '+r.name+'; the plot appears under the steps when it finishes.','ok');await openJob(S.view.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');}});}
 // The frame takes the height the window leaves between its top (the work area at its start; a sticky viewer at its
 // place in the flow) and the axis under it: the scrubber and the step plot when that leaves the frame FRAME_FULL px or
 // more, else the scrubber only, the plots then below the fold; never below FRAME_MIN, a floor for a tiny window, so at
@@ -130,7 +138,7 @@ function drawDiff(A,B){const cv=$('#cmpDiff');if(!cv||!A||!B)return;const job=++
 // the frame under the scrubber
 function showFrame(){if(!$('#cmpStack'))return;applyCompare();const r=S.render,st=vstate();const A=srcOf(st.a);const tg=$('#frameTag');
  if(r&&vhost()==='render'){const t=r.frames_tags[S.frame]||{};const tag=t.tag||'';tg.innerHTML=(A&&A.id==='frame'?chip('f '+S.frame,'','chip.frame')+(t.generated?chip('generated'+(t.t!=null?' t '+t.t:''),'gen'):chip(tag+(t.key!=null?' k'+t.key:'')+(t.t!=null?' t '+t.t:''),'','chip.tag'))+(t.method&&!t.generated&&t.tag!=='photo'?chip(t.method,'','chip.method'):'')+(t.dexp!=null?chip('dexp '+t.dexp,'','chip.dexp'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a'));
-  const marks=(r.owner_frames||[]).filter(o=>o.frame===S.frame);const mn=$('#markNote');if(mn)mn.textContent=marks.length?'marked: '+marks.map(o=>o.note||'(no note)').join('; '):'';
+  const marks=(r.owner_frames||[]).filter(o=>o.frame===S.frame);const mn=$('#markNote');if(mn)mn.textContent=marks.length?'marked: '+marks.map(o=>o.note||'(no note)').join('; '):'';const mb=$('#markBtn');if(mb&&!mb.dataset.busy){mb.textContent=marks.length?'take the mark off':'mark this frame as a fault';mb.dataset.hint=marks.length?'control.unmark_frame':'control.mark_frame';}
   const fno=$('#frameNo');if(fno)fno.textContent='f '+S.frame+(t.t!=null?' · t '+t.t:'');const sc=$('#scrub');if(sc&&+sc.value!==S.frame)sc.value=S.frame;
   const so=$('#srcA');if(so){const o=so.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}const sb=$('#srcB');if(sb){const o=sb.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}
   document.querySelectorAll('#plots .cursor').forEach(c=>{const x=xOf(S.frame);c.setAttribute('x1',x);c.setAttribute('x2',x);});}
@@ -179,7 +187,8 @@ function plots(){const p=flowUI().plots;if(p)p();}
 // playback at the clip's own rate: 1000/fps ms a frame (40 ms at the loop's 25 fps, 33.3 ms at 30)
 function togglePlay(){if(!S.render||!$('#scrub'))return;if(S.playing)stopPlay();else{const n=S.render.frames_available||S.render.frames;S.playing=setInterval(()=>{S.frame=(S.frame+1)%n;showFrame();},1000/(S.render.fps||25));const b=$('#play');if(b)b.textContent='pause';}}
 function stopPlay(){if(S.playing){clearInterval(S.playing);S.playing=null;}const b=$('#play');if(b)b.textContent='play';}
-async function markFrame(){const b=$('#markBtn');if(!S.render||!b)return;await busy(b,async()=>{const inp=$('#markText');const note=inp?inp.value:'';try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+'/frames/mark',{kind:S.cand.kind,name:S.cand.name,frame:S.frame,note});if(inp)inp.value='';const f=S.frame;await loadRender();S.frame=f;showFrame();}catch(e){setMsg(e.message,'bad');}});}
+// a mark on this frame with your note; on a marked frame with no new note, the same press takes the mark off (T106)
+async function markFrame(){const b=$('#markBtn');if(!S.render||!b)return;await busy(b,async()=>{const inp=$('#markText'),note=inp?inp.value:'',f=S.frame,c=S.cand;const off=!note&&(S.render.owner_frames||[]).some(o=>o.frame===f);try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+(off?'/frames/unmark':'/frames/mark'),Object.assign({kind:c.kind,name:c.name,frame:f},off?{}:{note}));if(inp)inp.value='';S.renderKey=null;await loadRender();S.frame=f;showFrame();}catch(e){setMsg(e.message,'bad');}});showFrame();}
 // the a key flips A and B in the A/B mode (the frame keys stay boot.js's)
 document.addEventListener('keydown',e=>{if(e.key!=='a'||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,select'))return;if(!$('#cmpStack')||!viewerHosts().includes(S.stage))return;const st=vstate();if(st.cmp!=='ab')return;st.ab=st.ab==='A'?'B':'A';applyCompare();e.preventDefault();});
 window.addEventListener('resize',()=>{if($('#frameBox'))sizeFrame();if(S.render&&$('#plots'))plots();});

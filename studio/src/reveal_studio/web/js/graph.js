@@ -16,7 +16,7 @@ function gCost(name){return ((flowUI().graph||{}).cost||{})[name];}
 // The node width that shows whole columns at rest: every column when they fit, else as many as fit, widened so the
 // next column starts past the scroller's edge and no node is cut there (the detector's edge-flush-cards at 1280).
 function graphWidth(avail,cols){if(!avail)return G_MIN;const fit=k=>(avail-2*G_PAD-(k-1)*G_COL)/k;let n=cols;while(n>1&&fit(n)<G_MIN)n--;return Math.floor(n<cols?fit(n):Math.min(G_MAX,fit(n)));}
-function gConfirmHTML(s){return '<div class="gconfirm"><span>Rerun '+esc(s.title)+' with the inspector\'s knobs? '+esc(gCost(s.name)||'The stages after it go stale')+'.</span><span class="gyn"><button class="btn primary" data-act="yes" data-hint="control.rerun">yes, rerun</button><button class="btn ghost" data-act="no" data-hint="control.rerun">no</button></span></div>';}
+function gConfirmHTML(s){return '<div class="gconfirm"><span>Rerun '+esc(s.title)+' with the inspector\'s knobs? '+esc(gCost(s.name)||'The stages after it go stale')+'.</span><span class="gyn"><button class="btn" data-act="yes" data-hint="control.rerun">yes, rerun</button><button class="btn ghost" data-act="no" data-hint="control.rerun">no</button></span></div>';}
 function graphStages(){const v=S.view;const added=S.graphAdded[v.job.id]||[];return v.stages.filter(s=>!s.optional||s.latest||s.state!=='none'||added.includes(s.name));}
 // the layout rule: the required stages in one row in the flow's order; an optional stage in its parent's column, in the
 // first free row under it
@@ -33,13 +33,13 @@ function renderGraph(){const v=S.view;const host=$('#graph');if(!v||!host||S.vie
  const fk=focusKey(host);const keepX=host.scrollLeft,keepY=host.scrollTop;
  const edges=graphEdges();const inL={},outL={};edges.forEach(e=>{(outL[e.from]=outL[e.from]||new Set()).add(e.file);(inL[e.to]=inL[e.to]||new Set()).add(e.file);});
  const add=addable(S.stage);const sel=stageOf(S.stage);
- $('#gbar').innerHTML='<span class="label muted">'+stages.length+' nodes · '+edges.length+' lines '+hintBtn('region.graph')+'</span><label class="label muted">add after '+esc(sel?sel.title:'—')+' <select id="gAdd" data-hint="control.graph_add"'+(add.length?'':' disabled')+'><option value="">'+(add.length?'— choose an optional stage —':'no optional stage follows this one')+'</option>'+add.map(s=>'<option value="'+esc(s.name)+'">'+esc(s.title)+'</option>').join('')+'</select></label>';
+ $('#gbar').innerHTML='<span class="label muted">'+stages.length+' nodes · '+edges.length+' lines '+hintBtn('region.graph')+'</span><label class="label muted">add after '+esc(sel?sel.title:'—')+' <select id="gAdd" data-hint="control.graph_add"'+(add.length?'':' disabled')+'><option value="">'+(add.length?'choose an optional stage':'no optional stage follows this one')+'</option>'+add.map(s=>'<option value="'+esc(s.name)+'">'+esc(s.title)+'</option>').join('')+'</select></label>';
  let h='';stages.forEach(s=>{const p=pos[s.name];const ports=graphPorts(s.name);const ins=portList(ports.in,inL[s.name]||new Set()),outs=portList(ports.out,outL[s.name]||new Set());const st=s.stale?'stale':s.state;const added=s.optional&&!s.latest&&s.state==='none';
   const portRow=(q,side,linked)=>'<div class="gport '+side+(linked.has(q.name)?' linked':'')+'" data-port="'+esc(q.name)+'" title="'+esc(q.path)+'"><i></i>'+esc(q.name)+'</div>';
   const more=(m,side)=>m.length?'<div class="gport '+side+' more" data-port="+more" title="'+esc(m.map(q=>q.name).join(', '))+'"><i></i>+'+m.length+' more</div>':'';
   const img=firstImage(s.name);const canRun=s.kind==='script'&&s.name!=='page';const canShow=!!img&&gHosts().includes(s.name);
   h+='<div class="gnode'+((s.state==='failed'||s.state==='refused'||s.state==='lost')?' failed':'')+(s.state==='running'?' running':'')+(added?' added':'')+'" data-stage="'+esc(s.name)+'" data-row="'+p.row+'" data-col="'+p.col+'" data-hint="stage.'+esc(s.name)+'" tabindex="0" role="group" aria-label="'+esc(s.title+', '+st)+'" aria-current="'+(s.name===S.stage)+'" style="left:'+(G_PAD+p.col*(gw+G_COL))+'px;width:'+gw+'px">'
-   +'<div class="ghead"><span class="label">'+esc(s.title)+'</span>'+hintBtn('stage.'+s.name)+(s.generated?'<span class="tick" title="generated content"></span>':'')+chip(added?'not run':st+(s.progress?' '+s.progress.i+'/'+s.progress.n:''),added?'':stateClass(st),added||s.stale?null:s.chip_key)+'</div>'
+   +'<div class="ghead"><span class="label">'+esc(s.title)+'</span>'+hintBtn('stage.'+s.name)+(s.generated?'<span class="tick" title="generated content"></span>':'')+(added?chip(stateWord('not run'),'','chip.not run'):wordChip(tileWord(s)))+'</div>'
    +'<div class="gthumb'+(s.thumb?'':' empty')+'">'+(s.thumb?'<img src="'+esc(s.thumb)+'" alt="">':esc(s.title))+'</div>'
    +'<div class="gports"><div class="gin">'+ins.shown.map(q=>portRow(q,'in',inL[s.name]||new Set())).join('')+more(ins.more,'in')+'</div><div class="gout">'+outs.shown.map(q=>portRow(q,'out',outL[s.name]||new Set())).join('')+more(outs.more,'out')+'</div></div>'
    +'<div class="gacts">'+(canRun?(S.gConfirm===s.name?gConfirmHTML(s):'<button class="btn ghost" data-act="rerun" data-hint="control.rerun">rerun from here</button>'):'')+'<button class="btn ghost" data-act="show" data-hint="control.show"'+(canShow?'':' disabled')+'>show</button></div></div>';});
@@ -83,10 +83,8 @@ function wireGraph(){const nodes=[...document.querySelectorAll('#gcanvas .gnode'
    if(t){e.preventDefault();e.stopPropagation();t.focus();}
    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(n.dataset.stage!==S.stage)selectStage(n.dataset.stage);}};});
  const ad=$('#gAdd');if(ad)ad.onchange=()=>{const name=ad.value;if(!name)return;const id=S.view.job.id;(S.graphAdded[id]=S.graphAdded[id]||[]).push(name);selectStage(name);};}
-// the knobs: the flow's own when it names them (the director's resolve and render send the plan panel's, which its
-// inspector shows: critique B, P1 (a)), else the inspector's fields over the last run's knobs
-async function graphRerun(name){const v=S.view,s=stageOf(name);const own=flowUI().runKnobs;let knobs=own?own(name):null;
- if(!knobs){const K=knobState(v,s);knobs={};s.knobs.forEach(k=>{knobs[k.key]=K[k.key]!==undefined?K[k.key]:knobBase(s,k);});}
- selectStage(name);try{const r=await api('/api/jobs/'+encodeURIComponent(v.job.id)+'/stages/'+encodeURIComponent(name)+'/run',{knobs});setMsg('started '+r.record+' from the graph with the inspector\'s knobs','ok');await openJob(v.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');}}
+// the knobs: the flow's own when it names them (the director's resolve and render send the plan panel's: critique B, P1
+// (a)), else the inspector's fields over the last run's; the run and its checks are the next bar's (startRun)
+async function graphRerun(name){const own=flowUI().runKnobs,knobs=own?own(name):null;selectStage(name);S.flight='graph';try{await (knobs?postRun(name,knobs):startRun(name));}finally{S.flight=null;renderNext();}}
 window.addEventListener('resize',()=>{if(S.viewMode==='graph'&&$('#gcanvas'))renderGraph();});
 flowEntry('loop').graph={hosts:['registration','readers','probe','render'],cost:{registration:'The prep moves aside and the stages after it go stale',readers:'The readers folder is replaced',probe:'The probe folder is replaced',render:'A new render under the name the inspector holds',measure:'A new measure folder under the render'}};

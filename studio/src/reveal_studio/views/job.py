@@ -1,6 +1,7 @@
 """The job as the page reads it: the strip's stage tiles (with the stale rule), the rail's row, the view, a record.
 
-The tiles come from each flow's table of tile functions (views/tiles_loop.py, views/pair.py, views/director.py) over
+The tiles come from each flow's table of tile functions (views/tiles_loop.py, views/pair.py, views/director.py,
+views/align.py) over
 the base tile of views/base.py; the job view is the keys every flow shares plus the flow's own (its `extras`).
 """
 
@@ -18,15 +19,25 @@ from reveal_studio.jobs.records import elapsed_of, progress_of, record_detail, r
 from reveal_studio.jobs.store import job_root
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.runner.process import Runner
-from reveal_studio.views import director, pair, tiles_loop
+from reveal_studio.views import align, director, pair, tiles_loop
 from reveal_studio.views.base import ExtrasFn, TileContext, TileFn, base_tile, mark_stale
 from reveal_studio.views.measures import probe_view
 from reveal_studio.views.tiles_loop import prep_summary, readers_summary
 
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
-TILES: dict[str, dict[str, TileFn]] = {"loop": tiles_loop.TILES, "pair": pair.TILES, "director": director.TILES}
+TILES: dict[str, dict[str, TileFn]] = {
+    "loop": tiles_loop.TILES,
+    "pair": pair.TILES,
+    "director": director.TILES,
+    "align": align.TILES,
+}
 """Each flow's tile functions by stage name; a stage without one shows its base tile."""
-EXTRAS: dict[str, ExtrasFn] = {"loop": tiles_loop.extras, "pair": pair.extras, "director": director.extras}
+EXTRAS: dict[str, ExtrasFn] = {
+    "loop": tiles_loop.extras,
+    "pair": pair.extras,
+    "director": director.extras,
+    "align": align.extras,
+}
 """Each flow's own keys on the job view."""
 CANDIDATE_KEYS: dict[str, Callable[[Json], Json]] = {"director": director.candidate_keys}
 """A flow's keys on each candidate of the job view that its terminal file does not hold as such."""

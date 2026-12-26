@@ -13,13 +13,13 @@ from reveal_studio.registry.flows import ALL_FLOWS, FLOWS, STAGE_NAMES, identity
 
 FLOW_KEYS = {"title", "what", "enabled", "stages"}
 SPEC_KEYS = {"full", "draft", "terminal", "mp4"}
-"""The keys the spec reader needs; `record_knobs` and `fields` are optional."""
+"""The keys the spec reader needs; `record_knobs`, `fields` and `review` are optional."""
 
 
 def test_every_flow_entry_has_the_shared_shape() -> None:
     """Mutation: a flow entry without `enabled` (the page then offers it) or a candidates spec missing its mp4 name
     (the frames decode then opens nothing) turns this red."""
-    assert list(ALL_FLOWS) == ["loop", "pair", "director"]
+    assert list(ALL_FLOWS) == ["loop", "pair", "director", "align"]
     for name, f in ALL_FLOWS.items():
         assert set(f) >= FLOW_KEYS, name
         assert isinstance(f["enabled"], bool) and isinstance(f["stages"], list), name
@@ -65,6 +65,7 @@ def test_identity_of_reads_the_flow_then_the_shared_stage() -> None:
     assert identity_of("loop", "render") == ["loop.mp4"]
     assert identity_of("loop", "registration") == ["*.png", "*.npy"]
     assert identity_of("loop", "page") == [] and identity_of("loop", "probe") == []
-    assert identity_of("pair", "verdict") == ["metrics.json"]  # in no stage list yet: the shared definition
-    assert identity_of("director", "verdict") == ["metrics.json"]
+    # the two stills and never metrics.json, whose random `id` differs on every run (2026-12-26)
+    assert identity_of("pair", "verdict") == ["before.jpg", "after_aligned.jpg"]
+    assert identity_of("director", "verdict") == ["before.jpg", "after_aligned.jpg"]
     assert identity_of("pair", "no-such-stage") == [] and identity_of(None, "render") == []

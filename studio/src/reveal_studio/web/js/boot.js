@@ -1,4 +1,4 @@
-// boot.js: the boot: the registry, the rail, the last job from localStorage; the keyboard.
+// boot.js: the boot: the registry, the rail, the job this tab had open or the start screen; the frame keys.
 'use strict';
 // The frame keys while a render's viewer is on screen: left and right (or , and .) step one frame, shift ten; m marks
 // the frame. Space plays only from the picture, the scrubber or no control: a focused button keeps Space as its own
@@ -9,5 +9,7 @@ document.addEventListener('keydown',e=>{if(!S.render||!$('#scrub')||e.metaKey||e
  else if(e.key==='ArrowLeft'||e.key===','){S.frame=Math.max(0,S.frame-d);showFrame();e.preventDefault();}
  else if(e.key===' '){if(t!==document.body&&t.id!=='scrub'&&!t.closest('#frameBox'))return;togglePlay();e.preventDefault();}
  else if(e.key==='m'){markFrame();}});
-// boot
-(async()=>{S.reg=await api('/api/registry');$('#ver').textContent=S.reg.ui_version+' · 127.0.0.1:'+S.reg.port;drawNewJobs();await loadJobs();await loadModels();let j=null;try{j=localStorage.getItem('studio_job')}catch(e){}if(j&&S.jobs.find(x=>x.id===j))openJob(j);else if(S.jobs.length)openJob(S.jobs[S.jobs.length-1].id);})();
+// boot: the registry and the jobs, then the job this tab had open, else the start screen; a new tab always starts there
+(async()=>{try{S.reg=await api('/api/registry');$('#ver').textContent='127.0.0.1:'+S.reg.port;$('#ver').title=S.reg.ui_version;applyViewMode();await loadJobs();}catch(e){showHome(true);serverGone();return;}
+ loadModels().catch(()=>{});let o=null;try{o=JSON.parse(sessionStorage.getItem('studio_open')||'null');}catch(e){}
+ if(o&&S.jobs.some(j=>j.id===o.id))goJob(o.id,o.stage);else showHome(true);})();

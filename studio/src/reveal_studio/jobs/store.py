@@ -1,17 +1,19 @@
 """Where jobs live and how one is found, read, or made: a loop job from a folder of stills or an adopted run folder,
-a pair job from a fixture pair or two photos, a director job from a pair that a director plan names.
+a pair or an align job from a fixture pair or two photos, a director job from a pair that a director plan names.
 
   benchmarks/runs/<date>/studio/<job_id>/
     job.json                 {id, flow, created, ui_version, root, seq, inputs: [{name, path, sha256, bytes}], adopted}
-                             (every flow writes `seq`: the sequence, or the pair's name; a pair's or a director's
-                             inputs carry `role` A or B and keep their extension in the link)
+                             (every flow writes `seq`: the sequence, or the pair's name; the inputs of a two-photo
+                             flow carry `role` A or B and keep their extension in the link)
     raw/<seq>/<nn>.jpg       symlinks to the originals in capture order (a new job; `prep` reads this folder)
-    raw/<pair>/A.<ext>, B.<ext>   a pair or director job's two photos (transitions.py picks its reader by suffix)
+    raw/<pair>/A.<ext>, B.<ext>   a two-photo job's photos (both tools pick their reader by suffix)
     stages/<stamp>_<name>/   stage.json and log.txt: one record per run; `done` marks a finished one
     plans/<name>.json        the plans this job rendered, each with a provenance block
     requests/, answers/      the session's inbox (skeptic_<stamp>.json) and what it wrote back
     rounds/<n>/round.json    a page over the candidates, its md5, his grade text verbatim
     owner_frames/            frames he marked
+    annotations.json         the shapes he drew on an align job's photos (jobs/annotations.py)
+    align/<mode>/            an align job's alignments, one folder per mode; its exports sit under <pair>/<name>/
     cache/                   thumbnails and decoded frames (derived; safe to delete)
 The run folder `root` (the job folder itself, or an adopted run folder) keeps `loop_seq.py page`'s layout:
 in/<seq>/ the prep, <seq>/<name>/ the full renders, drafts/<seq>/<name>/ the drafts, index.html and page.md5.
@@ -30,8 +32,9 @@ from typing import Any
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, inside, log, md5_file, now_iso, read_json, rel, sha256_file, stamp, write_json
+from reveal_studio.registry.align import RESERVED_NAMES as ALIGN_RESERVED
 from reveal_studio.registry.flows import ALL_FLOWS, FLOWS
-from reveal_studio.registry.pair import RESERVED_NAMES
+from reveal_studio.registry.pair import RESERVED_NAMES as PAIR_RESERVED
 from reveal_studio.registry.schema import ID_RE, NAME_RE
 
 
@@ -89,14 +92,15 @@ def create_job(
     pair: str | None = None,
 ) -> Json:
     """A new job of an enabled flow (POST /api/jobs): a loop job from a folder of developed JPGs or an adopted run
-    folder, a pair job from a fixture pair or two photos, a director job from a pair a director plan names. A flow that
-    is registered but not enabled is refused here; its creator below is what its builder and the tests call."""
+    folder, a pair or an align job from a fixture pair or two photos, a director job from a pair a director plan
+    names. A flow that is registered but not enabled is refused here; its creator below is what its builder and the
+    tests call."""
     if flow not in FLOWS:
         off = [f for f in ALL_FLOWS if f not in FLOWS]
         later = f" ({' and '.join(off)} {'is' if len(off) == 1 else 'are'} registered but not built yet)" if off else ""
         raise StudioError(f"the flow is one of {sorted(FLOWS)}{later}", 400)
-    if flow == "pair":
-        return create_pair_job(settings, fixture=fixture, a=a, b=b, seq=seq)
+    if flow in RESERVED:
+        return create_pair_job(settings, fixture=fixture, a=a, b=b, seq=seq, flow=flow)
     if flow == "director":
         return create_director_job(settings, pair or fixture)
     if adopt:
@@ -289,16 +293,21 @@ def _new_dir(settings: Settings, flow: str, seq: str) -> tuple[str, Path, Path]:
     return jid, d, raw
 
 
+RESERVED = {"pair": PAIR_RESERVED, "align": ALIGN_RESERVED}
+"""The flows `create_pair_job` makes, each with the names a pair of it may not take."""
+
+
 def create_pair_job(
     settings: Settings,
     fixture: str | None = None,
     a: str | None = None,
     b: str | None = None,
     seq: str | None = None,
+    flow: str = "pair",
 ) -> Json:
-    """A pair job from a fixture pair (`fixture`: its name, which is also `seq`) or from two photos `a` and `b` (each
-    a path, or one relative to the root; `seq` a slug of the two file stems unless given). Each photo is linked, never
-    copied."""
+    """A pair or an align job (`flow`) from a fixture pair (`fixture`: its name, which is also `seq`) or from two photos
+    `a` and `b` (each a path, or one relative to the root; `seq` a slug of the two file stems unless given). Each photo
+    is linked, never copied."""
     if fixture:
         photos = fixture_photos(settings, fixture)
         seq = seq or fixture
@@ -306,20 +315,21 @@ def create_pair_job(
         photos = (_photo(settings, a, "A"), _photo(settings, b, "B"))
         seq = seq or slug(f"{photos[0].stem}_{photos[1].stem}", "pair")
     else:
-        raise StudioError("a pair job needs a fixture pair's name, or two photos a and b", 400)
+        who = "an align" if flow == "align" else f"a {flow}"
+        raise StudioError(f"{who} job needs a fixture pair's name, or two photos a and b", 400)
     if not NAME_RE.match(seq):
         raise StudioError("the pair's name is letters, digits, dash and underscore", 400)
-    if seq in RESERVED_NAMES:
+    if seq in RESERVED[flow]:
         raise StudioError(
             f"the pair's name {seq!r} is a folder of the job itself (its full renders would sit inside another stage's "
             "folder): choose another name",
             400,
         )
-    jid, d, raw = _new_dir(settings, "pair", seq)
+    jid, d, raw = _new_dir(settings, flow, seq)
     inputs = [_link(settings, raw, "A", photos[0]), _link(settings, raw, "B", photos[1])]
     job: Json = {
         "id": jid,
-        "flow": "pair",
+        "flow": flow,
         "created": now_iso(),
         "ui_version": settings.ui_version,
         "root": rel(d, settings.root),

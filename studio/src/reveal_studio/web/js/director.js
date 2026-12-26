@@ -36,19 +36,23 @@ async function dLoadPlan(st,ref){const [kind,name]=ref.split(':');const url=kind
 function dEnsurePlan(st){if(st.pv||st.loading)return;const ref=st.ref||dDefaultRef();if(!ref)return;st.loading=dLoadPlan(st,ref).then(()=>{st.loading=null;dRedraw();}).catch(e=>{st.loading=null;st.err=e.message;dRedraw();});}
 // the panel's body, redrawn in place (the panel head and its message stay)
 function dBody(stage,fn){return ()=>'<div id="dBody" data-stage="'+esc(stage)+'">'+fn()+'</div>';}
-function dRedraw(){const b=$('#dBody');if(!b||!S.view||S.view.job.flow!=='director')return;const fn=DIR_BODIES[b.dataset.stage];if(!fn)return;const fk=focusKey(b);b.innerHTML=fn();dWire();restoreFocus(b,fk);dSyncIns();}
-// the inspector's read-only knobs follow the panel's state in place, so a keystroke fetches nothing
-function dSyncIns(){const n=$('#dNext'),s=S.view&&stageOf(S.stage);if(!n||!s)return;const h=dInspector(s);if(h!=null)n.outerHTML=h;}
-function dPlanPick(st){const v=S.view;const opts=dFrozen().map(p=>({ref:p.ref,label:p.ref})).concat((v.plans||[]).map(p=>({ref:p.ref,label:p.ref+' (saved here)'})));
+function dRedraw(){const b=$('#dBody');if(!b||!S.view||S.view.job.flow!=='director')return;const fn=DIR_BODIES[b.dataset.stage];if(!fn)return;const fk=focusKey(b);b.innerHTML=fn();dWire();restoreFocus(b,fk);if(D_SET.includes(S.stage)&&!typing($('#inspector')))renderInspector();renderNext();}
+// the settings' command follows a keystroke in place, so the field being typed in is never rebuilt
+const D_SET=['resolve','render'];
+function dSyncIns(){const n=$('#dNextCmd'),s=S.view&&stageOf(S.stage);if(n&&s)n.textContent=dSentCommand(s);}
+function dSentCommand(s){const st=dSt();return (s.name==='resolve'?dResolveCommand(st):dCommand(st,true))||'the plan is loading';}
+function dPlanPick(st){const v=S.view;const opts=dFrozen().map(p=>({ref:p.ref,label:p.name})).concat((v.plans||[]).map(p=>({ref:p.ref,label:p.name+', saved here'})));
  return '<label class="label muted" for="dPlan">plan</label><select id="dPlan" data-hint="control.director_plan">'+opts.map(o=>'<option value="'+esc(o.ref)+'"'+(o.ref===(st.ref||dDefaultRef())?' selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>'
-  +'<label class="label muted" for="dConcept">concept</label><select id="dConcept" data-hint="control.director_concept">'+(st.pv?st.pv.concepts.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===st.cid?' selected':'')+'>'+esc(c.id)+(c.rank!=null?' · rank '+esc(c.rank):'')+'</option>').join(''):'<option>…</option>')+'</select>';}
+  +'<label class="label muted" for="dConcept">concept</label><select id="dConcept" data-hint="control.director_concept" title="'+esc(((dConcept(st)||{}).id)||'')+'">'+(st.pv?st.pv.concepts.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===st.cid?' selected':'')+'>'+esc(c.id+(c.rank!=null?', the planner\'s '+(['first','second','third'][c.rank-1]||'no. '+c.rank)+' choice':''))+'</option>').join(''):'<option>…</option>')+'</select>';}
 // ---------------------------------------------------------------- import: the photos, the overlays, the element tables
-function dImport(){const v=S.view,dv=v.director,st=dSt();let h='<p class="muted">'+esc(stageOf('import').what)+'</p>';
- h+='<table><tr><th>photo '+hintBtn('director.photos')+'</th><th>file</th><th>sha256</th><th class="num">bytes</th><th class="num">elements</th><th class="num">mattes</th><th>elements without a matte</th></tr>'+['A','B'].map(s=>{const p=dv.photos[s],t=dv.tables[s]||{},m=dv.mattes[s]||{};return '<tr><td><span class="label d-side '+s.toLowerCase()+'">'+s+'</span></td><td>'+esc(p.name)+'</td><td class="data">'+esc(p.sha256.slice(0,16))+'…</td><td class="num">'+esc(p.bytes)+'</td><td class="num">'+esc(t.elements!=null?t.elements:'—')+'</td><td class="num">'+esc(m.count||0)+'</td><td class="data">'+(m.missing==null?'no layer table':(m.missing.length?esc(m.missing.join(', ')):'none'))+'</td></tr>';}).join('')+'</table>';
+function dImport(){const v=S.view,dv=v.director,st=dSt();let h=stageSay('import');
+ h+='<table><tr><th>photo '+hintBtn('director.photos')+'</th><th>file</th><th>sha256</th><th class="num">bytes</th><th class="num">elements</th><th class="num">mattes</th><th>elements without a matte</th></tr>'+['A','B'].map(s=>{const p=dv.photos[s],t=dv.tables[s]||{},m=dv.mattes[s]||{};return '<tr><td><span class="label d-side '+s.toLowerCase()+'">'+s+'</span></td><td>'+esc(p.name)+'</td><td class="data">'+esc(p.sha256.slice(0,16))+'…</td><td class="num">'+esc(p.bytes)+'</td><td class="num">'+esc(t.elements!=null?t.elements:'—')+'</td><td class="num">'+esc(m.count||0)+'</td><td class="data">'+(m.missing==null?'no layer table':(m.missing.length?dIds(m.missing):'none'))+'</td></tr>';}).join('')+'</table>';
  h+='<h3 style="margin-top:16px">Overlays '+hintBtn('control.director_overlay')+'</h3><div class="d-ovctl">'+['A','B'].map(s=>'<span class="label">'+s+'</span>'+['elements','disparity'].map(k=>'<label><input type="checkbox" class="dOv" data-side="'+s+'" data-kind="'+k+'"'+(st.ov[s][k]?' checked':'')+' data-hint="control.director_overlay"> '+k+'</label>').join('')).join('')+'<label><input type="checkbox" id="dBoth"'+(st.both?' checked':'')+' data-hint="control.director_both"> both photos together</label><label class="label muted">opacity <input type="range" id="dOp" min="0" max="100" value="'+esc(st.op)+'" data-hint="control.director_opacity" aria-label="overlay opacity"></label></div>';
  h+='<div class="d-stacks">'+['A','B'].map(s=>dStack(s)).join('')+'</div>';
  h+='<div class="d-tables">'+['A','B'].map(s=>dElements(s)).join('')+dOverlap()+'</div>';
  return h;}
+// a list of element ids: the first eight, the rest folded, the whole list in the title (T121)
+function dIds(ids){return '<span title="'+esc(ids.join(', '))+'">'+esc(ids.slice(0,8).join(', '))+'</span>'+(ids.length>8?' <details class="ids"><summary data-hint="director.photos">'+(ids.length-8)+' more</summary>'+esc(ids.slice(8).join(', '))+'</details>':'');}
 function dOvUrl(side,kind){const dv=S.view.director;return dv.overlay_url+side+'/'+kind+'.png?v='+dEnc(dv.overlay_v[side]||'');}
 function dStack(side){const v=S.view,dv=v.director,st=dSt(),p=dv.photos[side];const op=st.op/100;
  const base=p.readable?dOvUrl(side,'base'):(v.resolve?v.resolve.urls['canvas_'+side]:'');
@@ -66,20 +70,18 @@ function dOverlap(){const o=S.view.director.overlap||[];return '<div class="d-el
 // ---------------------------------------------------------------- Reveal's verdict (the shared branch)
 // the shared stage's run button and wording, as the pair's panel draws them (critique B, minor 6); a refusal shows
 // once, in its box (minor 5)
-function dVerdict(){const vd=S.view.verdict;let h='<p class="muted">'+esc(stageOf('verdict').what)+' '+hintBtn('director.verdict')+'</p>';
- h+='<div class="pair-acts"><button class="btn" id="dVerdictRun" data-hint="control.pair_verdict_run">'+(vd?'run the verdict again':'run Reveal\'s verdict')+'</button><span class="muted label">reveal.py align, the strict profile · 2 to 18 s</span></div>';
- if(!vd)return h+'<div class="empty">Optional and not run: it tells whether Reveal can align the two photos.</div>';
- h+=vd.state==='refused'?'<div class="msg bad">'+chip('refused','bad')+' '+esc(vd.reason||'')+hintBtn('verdict.refused')+'</div>':'<p>'+chip(vd.state,stateClass(vd.state))+(vd.reason?' <span class="muted">'+esc(vd.reason)+'</span>':'')+'</p>';
- if(vd.metrics)h+='<table>'+Object.entries(vd.metrics).filter(([,x])=>x==null||typeof x!=='object').map(([k,x])=>'<tr><td>'+esc(k)+'</td><td class="num">'+esc(x)+'</td></tr>').join('')+'</table>';
+function dVerdict(){const vd=S.view.verdict;let h=stageSay('verdict');
+ if(!vd||vd.state==='none')return h+'<div class="empty">Optional: it tells whether Reveal can align the two photos '+hintBtn('director.verdict')+'. It takes 2 to 18 s.</div>';
+ h+=vd.state==='refused'?'<div class="msg bad">'+chip('refused','bad')+' '+esc(plainReason(vd.reason))+hintBtn('verdict.refused')+'</div>':'<p>'+chip(vd.state,stateClass(vd.state))+(vd.reason?' <span class="muted">'+esc(vd.reason)+'</span>':'')+'</p>';
+ h+='<p class="muted label">what the verdict means here '+hintBtn('director.verdict')+'</p>';if(vd.metrics)h+='<table>'+Object.entries(vd.metrics).filter(([,x])=>x==null||typeof x!=='object').map(([k,x])=>'<tr><td>'+esc(k)+'</td><td class="num">'+esc(x)+'</td></tr>').join('')+'</table>';
  return h;}
 // ---------------------------------------------------------------- resolve: the canvases, the anchors, the layers
 function dResolve(){const v=S.view,st=dSt(),rv=v.resolve,s=stageOf('resolve');dEnsurePlan(st);
- let h='<p class="muted">'+esc(s.what)+'</p><div class="d-row">'+dPlanPick(st)+'<label class="label muted" for="dRLong">long side</label><select id="dRLong" data-hint="control.director_resolve">'+[1920,480].map(x=>'<option'+(st.rlong===x?' selected':'')+'>'+x+'</option>').join('')+'</select><button class="btn primary" id="dResolveGo" data-hint="control.director_resolve">resolve</button>'+hintBtn('control.director_resolve')+'</div>';
- if(s.state==='running')h+='<p class="muted">'+chip('running','run')+' the scene builds; no frame loop runs</p>';
- if(!rv)return h+'<div class="empty">No resolve yet. It writes canvas_A.png, canvas_B.png and anchors.json into resolve/&lt;stamp&gt;/.</div>';
+ let h=stageSay('resolve');
+ if(!rv)return h+'<div class="empty">Optional before a draft: it places the anchors and every layer in both photos, so you see what the plan does before a frame is drawn.</div>';
  const cam=rv.camera||{};
- h+='<p class="muted"><span class="data">'+esc(rv.record)+'</span> · '+esc(rv.plan||'')+' · concept <span class="data">'+esc(rv.concept)+'</span>'+hintBtn('anchors.concept')+' · canvas <span class="data">'+esc((rv.canvas||[]).join('×'))+'</span> px'+hintBtn('anchors.canvas')+' · camera <span class="data">'+esc(cam.kind)+'</span>'+hintBtn('resolve.camera')+' · <span class="data">'+esc(rv.frames)+'</span> frames'+hintBtn('anchors.frames')+'</p>';
- h+='<p class="muted">anchors.json: <span class="data">'+esc(rv.keys.join(', '))+'</span> '+hintBtn('anchors.info')+' <a href="'+esc(rv.urls.anchors)+'" target="_blank" data-hint="control.show">open</a> · <a href="'+esc(rv.urls.info)+'" target="_blank" data-hint="control.show">info.json</a></p>';
+ h+='<p class="muted"><span class="data">'+esc(rv.record)+'</span> · '+esc(rv.plan?refWords(rv.plan):'')+' · concept <span class="data">'+esc(rv.concept)+'</span>'+hintBtn('anchors.concept')+' · canvas <span class="data">'+esc((rv.canvas||[]).join('×'))+'</span> px'+hintBtn('anchors.canvas')+' · camera <span class="data">'+esc(cam.kind)+'</span>'+hintBtn('resolve.camera')+' · <span class="data">'+esc(rv.frames)+'</span> frames'+hintBtn('anchors.frames')+'</p>';
+ h+='<p class="muted">anchors.json: <span class="data">'+rv.keys.map(k=>S.reg.hints['anchors.'+k]?'<span data-hint="anchors.'+esc(k)+'">'+esc(k)+'</span>':esc(k)).join(', ')+'</span> '+hintBtn('anchors.info')+' <a href="'+esc(rv.urls.anchors)+'" target="_blank" data-hint="control.show">open</a> · <a href="'+esc(rv.urls.info)+'" target="_blank" data-hint="control.show">info.json</a></p>';
  h+='<div class="d-canvases">'+dCanvas('A',rv)+dCanvas('B',rv)+'</div>';
  h+='<h3 style="margin-top:16px">Layers '+hintBtn('resolve.layers')+'</h3><table><tr><th>name</th><th>kind</th><th>window</th><th>depth</th><th>resolved numbers</th></tr>'+(rv.layers.length?rv.layers.map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+esc(l.by)+'</td><td class="data">'+esc(JSON.stringify(l.window))+'</td><td>'+esc(l.depth||'')+'</td><td class="data">'+esc(Object.entries(l).filter(([k])=>!['name','by','window','depth'].includes(k)).map(([k,x])=>k+' '+JSON.stringify(x)).join(' · ')||'—')+'</td></tr>').join(''):'<tr><td colspan="5" class="muted">none placed</td></tr>')+'</table>';
  const mo=rv.motion||{};
@@ -95,21 +97,25 @@ function dCanvas(side,rv){const W=(rv.canvas||[1,1])[0],H=(rv.canvas||[1,1])[1];
 // the editing surface first (critique B, P2 7): the timeline, the concept's knobs, the command they make and the
 // buttons over the set dict; then the renderer's --set keys and the extra lines; the planner's Idea and Risk folded
 // last, each paragraph held to about 78 characters a line (the detector's line-length)
-function dPlan(){const st=dSt();dEnsurePlan(st);let h='<p class="muted">'+esc(stageOf('plan').what)+'</p><div class="d-row">'+dPlanPick(st)+'</div>';
+function dPlan(){const st=dSt();dEnsurePlan(st);let h=stageSay('plan')+'<div class="d-row">'+dPlanPick(st)+'</div>';
  if(st.err)h+='<div class="msg bad">'+esc(st.err)+'</div>';
  const c=dConcept(st);if(!c)return h+'<div class="empty">'+(st.loading?'Loading the plan…':'No director plan names this pair.')+'</div>';
  const pv=st.pv;
  h+='<p class="muted"><span class="data">'+esc(pv.path)+'</span> · sha256 <span class="data">'+esc(pv.sha256.slice(0,16))+'…</span> · relation '+esc(pv.relation||'—')+' · planner '+esc((pv.planner||{}).model||'—')+hintBtn('director.plan_identity')+'</p>';
+ // the planner's idea opens in one line; its risk and the rest of it fold behind it
+ h+='<details class="d-why"><summary data-hint="director.planner_notes"><b>'+esc(c.id)+'.</b> '+esc(dFirst(c.idea))+'</summary><p class="d-prose"><b>Idea.</b> '+esc(c.idea)+hintBtn('director.idea')+'</p><p class="d-prose muted"><b>Risk.</b> '+esc(c.risk)+hintBtn('director.risk')+'</p></details>';
  h+=dTimeline(st,c)+dKnobTable(st,c);
  h+='<h3 style="margin-top:16px">The next 480 draft '+hintBtn('control.director_command')+'</h3><div class="cmd" id="dCmd">'+esc(dCommand(st,true))+'</div>';
  const lr=c.last_round;
  h+='<div class="d-acts"><button class="btn" id="dLastRound" data-hint="control.director_last_round"'+(lr?'':' disabled')+'>load the last round\'s knobs</button>'+hintBtn('control.director_last_round')+(lr?'<span class="muted">'+esc(lr.from)+': <span class="data">'+esc(JSON.stringify(lr.knobs))+'</span></span>':'<span class="muted">no round render of this plan and concept</span>')
   +(st.clearAsk?'<span class="d-ask" role="group" aria-label="clear all knobs?"><span>Clear every --set key and the extra lines? Cmd-Z brings them back.</span><button class="btn" id="dClearYes" data-hint="control.director_clear">yes, clear</button><button class="btn ghost" id="dClearNo" data-hint="control.director_clear">no</button></span>':'<button class="btn ghost" id="dClear" data-hint="control.director_clear">clear all knobs</button>')+'</div>';
+ // the 112 --set keys and the extra lines: closed at first, open once a key is sent, and as you left them after that
+ const bad=dBadLines(st),sent=Object.keys(dAllSet(st)).length;
+ h+='<details class="d-any" id="dAny"'+(st.any==null?(sent||bad.length?' open':''):(st.any?' open':''))+'><summary data-hint="control.director_set"><b>change anything</b> <span class="muted">every key the renderer reads'+(sent?', '+sent+' sent':'')+'</span></summary>';
  h+=dSetTables(st,c);
- const bad=dBadLines(st);
  h+='<h3 style="margin-top:16px">Extra --set lines '+hintBtn('control.director_extra')+'</h3><textarea id="dExtra" data-hint="control.director_extra" rows="3" aria-label="extra --set lines, key=JSON per line" placeholder="pane_becomes_view.matte_grow=0.05">'+esc(st.extra)+'</textarea>'+(bad.length?'<div class="msg bad">not key=JSON: '+esc(bad.join('; '))+'</div>':'');
- h+='<details class="d-why"><summary class="label" data-hint="director.planner_notes">the planner\'s idea and risk for '+esc(c.id)+'</summary><p class="d-prose"><b>Idea.</b> '+esc(c.idea)+hintBtn('director.idea')+'</p><p class="d-prose muted"><b>Risk.</b> '+esc(c.risk)+hintBtn('director.risk')+'</p></details>';
- return h;}
+ return h+'</details>';}
+function dFirst(t){t=String(t||'');const i=t.search(/[.;:](\s|$)/);const x=i>0?t.slice(0,i):t;return x.length>110?x.slice(0,107)+'…':x+'.';}
 function dBeats(c){const rows=c.beats.map(b=>({name:b.name,key:b.key,base:b.window,by:b.by,end:false,gen:!!((c.transforms.find(t=>t.name===b.name)||{}).keyframes||[]).length}));rows.push({name:'end effect · '+c.end.kind,key:'end_window',base:c.end.window,end:true,gen:false});return rows;}
 function dIsSolo(st,c,n){const o=c.beats.filter(b=>b.name!==n);return o.length>0&&o.every(b=>st.set[b.name+'.skip']===true)&&!st.set[n+'.skip'];}
 function dTimeline(st,c){const rows=dBeats(c);let h='<h3 style="margin-top:16px">Timeline in clip time '+hintBtn('control.director_timeline')+'</h3>';
@@ -125,7 +131,7 @@ function dKnobInput(id,range,val){const isNum=Array.isArray(range)&&range.length
  if(Array.isArray(range)&&range.length&&range.every(x=>typeof x==='boolean'))return '<input type="checkbox" class="dKnob" id="'+id+'" data-hint="control.director_knob"'+(val?' checked':'')+' aria-label="knob value">';
  return '<input class="dKnob" id="'+id+'" data-hint="control.director_knob" value="'+esc(JSON.stringify(val))+'" aria-label="knob value as JSON">';}
 function dKnobTable(st,c){if(!c.knobs.length)return '<p class="muted">The planner named no knob for this concept.</p>';
- let h='<h3 style="margin-top:16px">The concept\'s knobs, in both name forms '+hintBtn('control.director_knob')+'</h3><table class="d-knobs"><tr><th>plan knob</th><th>--set key</th><th>range</th><th class="num">plan default</th><th>value</th><th>what</th></tr>';
+ let h='<h3 style="margin-top:16px">The knobs the planner named '+hintBtn('control.director_knob')+'</h3><table class="d-knobs"><tr><th>plan knob</th><th>--set key</th><th>range</th><th class="num">plan default</th><th>value</th><th>what</th></tr>';
  c.knobs.forEach((k,i)=>{if(k.readonly){h+='<tr class="d-ro"><td class="data">'+esc(k.name)+'</td><td>'+chip('read-only','info','director.readonly')+'</td><td class="data">'+esc(JSON.stringify(k.range))+'</td><td class="num">'+esc(JSON.stringify(k.default))+'</td><td class="muted"><span class="d-what">'+esc(k.readonly)+'</span></td><td class="muted"><span class="d-what">'+esc(k.what)+'</span></td></tr>';return;}
   const cur=dGet(dEff(st,k.set_key,k.base),k.path);const val=cur===undefined?k.default:cur;const ch=dHas(st.set,k.set_key);
   h+='<tr'+(ch?' class="d-changed"':'')+'><td class="data">'+esc(k.name)+'</td><td class="data">'+esc(k.set_key)+esc(k.path.map(x=>'['+x+']').join(''))+'</td><td class="data">'+esc(JSON.stringify(k.range))+'</td><td class="num">'+esc(JSON.stringify(k.default))+'</td><td>'+dKnobInput('dK'+i,k.range,val)+'</td><td class="muted"><span class="d-what">'+esc(k.what)+'</span></td></tr>';});
@@ -162,54 +168,45 @@ function dResolveCommand(st){const v=S.view,c=dConcept(st);if(!c||!st.pv)return 
  a.push('--layers-dir',v.job.layers_dir||'','--mattes-dir',v.job.mattes_dir||'');
  return dQuote(a);}
 function dResolveKnobs(st){const c=dConcept(st);return {plan:st.ref||dDefaultRef(),concept:c?c.id:'',max_long:st.rlong,set:dAllSet(st)};}
-// The inspector of the resolve and the render (critique B, P1 (a)): the knobs the panel's amber button sends, read-only,
-// with the command they make and no run button of its own; the loop's inspector keeps its rows (inspector.js's hook).
-function dInspector(s){if(s.name!=='resolve'&&s.name!=='render')return null;const st=dSt(),c=dConcept(st),set=dAllSet(st),keys=Object.keys(set).sort();
- const rows=[['plan',st.ref||dDefaultRef()||'none'],['concept',c?c.id:(st.loading?'loading the plan…':'the plan\'s first')]];
- if(s.name==='resolve')rows.push(['long side',st.rlong+' px']);else rows.push(['tag',st.tag||'none'],['seconds',dSec(st.sec)],['fps',String(st.fps)],['draft long side','480 px'],['full long side',st.full+' px']);
- const cmd=s.name==='resolve'?dResolveCommand(st):dCommand(st,true);
- return '<section id="dNext"><h3>Knobs the panel sends '+hintBtn('director.next_knobs')+'</h3><table class="d-next" style="width:100%">'+rows.map(([k,x])=>'<tr><td>'+esc(k)+'</td><td class="data">'+esc(x)+'</td></tr>').join('')+'</table>'
-  +'<div class="label muted" style="margin-top:8px">set dict, '+keys.length+' key'+(keys.length===1?'':'s')+' '+hintBtn('control.director_set')+'</div>'+(keys.length?'<div class="data d-setro">'+keys.map(k=>esc(k)+'='+esc(pyJson(set[k]))).join('<br>')+'</div>':'<p class="muted">empty: the plan as written</p>')
-  +'<div class="label muted" style="margin-top:8px">'+(s.name==='resolve'?'the next resolve':'the next 480 draft')+' '+hintBtn('control.director_command')+'</div><div class="cmd">'+esc(cmd||'the plan is loading')+'</div>'
-  +'<p class="muted" style="font-size:.75rem;margin-top:8px">'+(s.name==='resolve'?'The resolve panel\'s amber button runs it; the plan panel holds the set dict.':'The render panel\'s amber button renders this draft, and render full renders at the full long side; the plan panel holds the set dict.')+'</p></section>';}
+// The settings of the resolve and the render, in the inspector and nowhere else (2026-12-26; the critique's Inspector
+// part): one store, dSt(), shared with the plan panel, and one run, the next bar's. They stood in the viewer's side column
+// before, with a read-only copy here.
+function dSettings(s){if(!D_SET.includes(s.name))return null;const st=dSt(),keys=Object.keys(dAllSet(st)).sort();dEnsurePlan(st);
+ const f=(id,label,val,hint,unit,ph)=>'<label class="label muted" for="'+id+'">'+label+'</label><span class="d-f"><input id="'+id+'" data-hint="'+hint+'" value="'+esc(val)+'"'+(unit?' inputmode="decimal"':'')+(ph?' placeholder="'+ph+'"':'')+'>'+(unit?'<span class="unit">'+unit+'</span>':'')+'</span>';
+ return '<div class="d-ctlgrid">'+dPlanPick(st)+(s.name==='resolve'?'<label class="label muted" for="dRLong">long side</label><select id="dRLong" data-hint="control.director_resolve">'+[1920,480].map(x=>'<option'+(st.rlong===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'
+   :f('dSec','length',st.sec,'control.director_seconds','s')+f('dFps','rate',st.fps,'control.director_fps','fps')+f('dFull','full size',st.full,'control.director_full','px')+f('dTag','tag',st.tag,'control.director_tag','','named for you'))+'</div>'
+  +'<p class="muted d-setline">'+(keys.length?count(keys.length,'change')+' to the plan '+hintBtn('control.director_set')+': <span class="data">'+esc(keys.join(', '))+'</span>':'The plan as written. '+hintBtn('control.director_set'))+'</p>'
+  +'<details class="more" data-fold="command"'+(S.fold.command?' open':'')+'><summary data-hint="control.director_command">the command it sends</summary><div class="label muted sub">'+(s.name==='resolve'?'the next scene check':'the next 480 draft')+' '+hintBtn('control.director_command')+'</div><div class="cmd" id="dNextCmd">'+esc(dSentCommand(s))+'</div></details>';}
+function dWireSettings(){const st=dSt();dWirePick(st);[['dTag','tag'],['dSec','sec'],['dFps','fps'],['dFull','full']].forEach(([id,k])=>{const el=$('#'+id);if(el)el.oninput=()=>{st[k]=el.value;dSyncIns();};});
+ const rl=$('#dRLong');if(rl)rl.onchange=()=>{st.rlong=parseInt(rl.value,10);dSyncIns();};}
+// The runs, which the next bar starts. An empty tag takes the next free one when a render holds the plan's plain name.
+function dTagFor(st,draft){if(st.tag)return st.tag;const c=dConcept(st),ref=st.ref||dDefaultRef();if(!ref)return '';const cid=c?c.id:((S.view.frozen_plans.find(p=>p.ref===ref)||{}).concepts||[])[0];const base=ref.split(':')[1]+'_'+cid,taken=S.view.candidates.filter(x=>x.kind===(draft?'draft':'full')).map(x=>x.name);if(!taken.includes(base))return '';let k=2;while(taken.includes(base+'-v'+k))k++;return 'v'+k;}
+function dRun(draft){const st=dSt(),k=dRenderKnobs(st,draft);k.name=dTagFor(st,draft);return postRun('render',k);}
+function dActs(s){const st=dSt(),off=st.ref||dDefaultRef()?'':'no plan names this pair';
+ if(s.name==='verdict')return [{id:'dVerdictRun',label:RUN_VERB.verdict[s.latest?1:0],hint:'control.pair_verdict_run',run:()=>postRun('verdict',{})}];
+ if(s.name==='resolve')return [{id:'dResolveGo',label:RUN_VERB.resolve[s.latest?1:0],hint:'control.director_resolve',off,run:()=>postRun('resolve',dResolveKnobs(st))}];
+ if(s.name==='render')return [{id:'dDraft',label:'render a 480 draft',hint:'control.director_draft',off,run:()=>dRun(true)},{id:'dFullGo',label:'render full',hint:'control.director_full',off,run:()=>dRun(false)}];
+ return null;}
+// a render repeated with its own record's knobs, on the shown render's row
+function dCandActs(r){return r.record_knobs&&r.record_knobs.plan?'<div class="d-acts"><button class="btn ghost" id="dReRender" data-hint="control.rerun">render '+esc(r.name)+' again with its own settings</button></div>':'';}
 // what the graph's "rerun from here" sends for the director's resolve and render: the same knobs (graph.js's hook)
 function dRunKnobs(name){const st=dSt();if(name==='resolve')return dResolveKnobs(st);if(name==='render')return dRenderKnobs(st,true);return null;}
-// ---------------------------------------------------------------- render: the controls over the shared viewer
-// the next render's controls sit in the viewer's side column under the renders (critique B, P2 4: above the viewer
-// they took about 150 px of the frame's height, and at 1280×800 the scrubber ended below the window)
-function dRenderCtl(st){const keys=Object.keys(dAllSet(st)).sort();
- return '<div class="d-nextctl"><h3 class="label">The next render</h3><div class="d-ctlgrid">'+dPlanPick(st)
-  +'<label class="label muted" for="dTag">tag</label><input id="dTag" data-hint="control.director_tag" value="'+esc(st.tag)+'" placeholder="v2">'
-  +'<label class="label muted" for="dSec">seconds</label><input id="dSec" data-hint="control.director_seconds" inputmode="decimal" value="'+esc(st.sec)+'">'
-  +'<label class="label muted" for="dFps">fps</label><input id="dFps" data-hint="control.director_fps" inputmode="decimal" value="'+esc(st.fps)+'">'
-  +'<label class="label muted" for="dFull">full long side</label><input id="dFull" data-hint="control.director_full" inputmode="decimal" value="'+esc(st.full)+'"></div>'
-  +'<p class="muted d-setline">'+(keys.length?keys.length+' --set key'+(keys.length>1?'s':'')+' from the plan panel: <span class="data">'+esc(keys.join(', '))+'</span>':'No --set key: the plan as written.')+'</p>'
-  +'<div class="d-acts"><button class="btn primary" id="dDraft" data-hint="control.director_draft">render a 480 draft</button><button class="btn" id="dFullGo" data-hint="control.director_full">render full</button></div>'
-  +(S.render&&S.render.record_knobs&&S.render.record_knobs.plan?'<div class="d-acts"><button class="btn" id="dReRender" data-hint="control.rerun">re-render '+esc(S.render.name)+' with its record\'s knobs under the tag</button></div>':'')+'</div>';}
+// ---------------------------------------------------------------- render: the shared viewer
 function dRender(){const v=S.view,st=dSt();dEnsurePlan(st);
- if(!v.candidates.length)return '<p class="muted">'+esc(stageOf('render').what)+'</p><div class="d-alone">'+dRenderCtl(st)+'</div><div class="empty">No render yet. Render a 480 draft first; the full renders are the page\'s candidates.</div>';
- return '<div id="viewerWrap"><div class="viewer"><div class="framewrap"><div class="frame" id="frameBox"></div></div><div class="vside" id="vside">'+candList()+dRenderCtl(st)+'</div></div></div>';}
-// viewer.js redraws the side column after a render is fetched: the controls come back from the state, and are wired again
-function dSide(){return S.stage==='render'&&S.view&&S.view.job.flow==='director'?dRenderCtl(dSt()):'';}
-function dWirePick(st){const pl=$('#dPlan');if(pl)pl.onchange=async()=>{dSnap(st);st.ref=pl.value;st.pv=null;st.set={};st.cid=null;try{await dLoadPlan(st,pl.value);}catch(e){st.err=e.message;}dRedraw();};
- const cs=$('#dConcept');if(cs)cs.onchange=()=>{dSnap(st);st.cid=cs.value;st.set={};dRedraw();};}
-function dWireRender(st){[['dTag','tag'],['dSec','sec'],['dFps','fps'],['dFull','full']].forEach(([id,k])=>{const el=$('#'+id);if(el)el.oninput=()=>{st[k]=el.value;dSyncIns();};});
- const dr=$('#dDraft');if(dr)dr.onclick=()=>dPost('render',dRenderKnobs(st,true),'a 480 draft',dr);
- const fg=$('#dFullGo');if(fg)fg.onclick=()=>dPost('render',dRenderKnobs(st,false),'the full render',fg);
- const rr=$('#dReRender');if(rr)rr.onclick=()=>{const k=dClone(S.render.record_knobs);k.name=st.tag;dPost('render',k,'a re-render of '+S.render.name+' under the tag '+(st.tag||'(none)'),rr);};}
-function dWireSide(){if(S.stage!=='render'||!S.view||S.view.job.flow!=='director')return;const st=dSt();dWirePick(st);dWireRender(st);}
+ if(!v.candidates.length)return stageSay('render')+'<div class="empty">'+(stageOf('render').state==='running'?RENDERS_HERE:'No render yet. A 480 draft comes first; the full renders go on the review page.')+'</div>';
+ return '<div id="viewerWrap"><div class="viewer"><div class="framewrap"><div class="frame" id="frameBox"></div></div><div class="vside" id="vside">'+stageHead(stageOf('render'),true)+candList()+'</div></div></div>';}
+function dWirePick(st){const pl=$('#dPlan');if(pl)pl.onchange=async()=>{dSnap(st);st.ref=pl.value;st.pv=null;st.set={};st.cid=null;try{await dLoadPlan(st,pl.value);}catch(e){st.err=e.message;}dRedraw();renderInspector();};
+ const cs=$('#dConcept');if(cs)cs.onchange=()=>{dSnap(st);st.cid=cs.value;st.set={};dRedraw();renderInspector();};}
+function dWireSide(){const rr=$('#dReRender');if(rr)rr.onclick=()=>busy(rr,()=>{const st=dSt(),k=dClone(S.render.record_knobs);k.name=dTagFor(st,S.render.kind==='draft');return postRun('render',k);});}
 function dRenderKnobs(st,draft){const c=dConcept(st);return {plan:st.ref||dDefaultRef(),concept:c?c.id:'',name:st.tag,draft:draft?480:0,max_long:parseInt(st.full,10)||1920,seconds:parseFloat(st.sec),fps:parseInt(st.fps,10),set:dAllSet(st)};}
-// a stage run from a panel button, the button inert until the request settles (critique B, P2 3)
-function dPost(stage,knobs,what,btn){const v=S.view;return busy(btn,async()=>{try{const r=await api('/api/jobs/'+dEnc(v.job.id)+'/stages/'+stage+'/run',{knobs});setMsg('started '+r.record+': '+what+runWarnings(r.warnings),'ok');await openJob(v.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');}});}
 // ---------------------------------------------------------------- page and grades
 function dPage(){const v=S.view;const full=v.candidates.filter(c=>c.kind==='full');const bad=full.filter(c=>c.unjudged||(c.verdict&&c.verdict.verdict==='NOT READY'));const n=v.rounds.length+1;const pg=stageOf('page');
- let h='<p class="muted">'+esc(pg.what)+' '+hintBtn('control.director_page')+'</p><div class="cols"><div class="box"><h3>Build the page</h3>'+(full.length?'<p class="muted">'+full.length+' full render'+(full.length>1?'s':'')+': <span class="data">'+esc(full.map(c=>c.name).join(', '))+'</span></p>':'<p class="muted">no full render yet</p>')+(bad.length?gateMessage(bad):'');
+ let h=stageSay('page')+'<div class="cols"><div class="box"><h3>Build the page</h3>'+(full.length?'<p class="muted">'+full.length+' full render'+(full.length>1?'s':'')+': <span class="data">'+esc(full.map(c=>c.name).join(', '))+'</span></p>':'<p class="muted">no full render yet</p>')+(bad.length?gateMessage(bad):'');
  const field=(id,label,val)=>'<label class="label muted" for="'+id+'" style="display:block;margin-top:6px">'+label+'</label><input id="'+id+'" data-hint="control.director_page" style="width:100%" value="'+esc(val)+'">';
- h+=field('dpTitle','title',v.job.seq+': round '+n)+field('dpKey','key',v.job.id+'_r'+n)+field('dpHead','head (an HTML file in the repo)','')+field('dpKeyframes','keyframes.json of the generated helpers','');
+ h+='<details class="more" data-fold="words"'+(S.fold.words?' open':'')+'><summary data-hint="control.page_words">its title, key, head and what to look at</summary>'+field('dpTitle','title',v.job.seq+': round '+n)+field('dpKey','key',v.job.id+'_r'+n)+field('dpHead','head (an HTML file in the repo)','')+field('dpKeyframes','keyframes.json of the generated helpers','');
  h+='<div class="label muted" style="margin-top:8px">per clip: what to look at and the faults to expect (the skeptic\'s answers fill them on the page)</div>'+full.map(c=>'<div class="d-note"><span class="data">'+esc(c.name)+'</span><input class="dpLook" data-name="'+esc(c.name)+'" data-hint="control.director_page" aria-label="'+esc('look at, '+c.name)+'" placeholder="look at"><input class="dpFaults" data-name="'+esc(c.name)+'" data-hint="control.director_page" aria-label="'+esc('faults to expect, '+c.name)+'" placeholder="faults to expect"></div>').join('');
- h+='<div style="margin-top:8px"><label><input type="checkbox" id="dpOverride" data-hint="control.page_override"> override the gate (on his word)</label></div><div style="margin-top:8px"><button class="btn primary" id="dpGo" data-hint="control.director_page"'+(full.length?'':' disabled')+'>build the page</button></div></div>';
- h+='<div>'+(v.page.exists?'<h3>The page</h3><p><a href="'+esc(v.page.url)+'" target="_blank" data-hint="control.director_page">open index.html</a> <span class="data muted">md5 '+esc(v.page.md5)+'</span>'+(pg.previous?' · <a href="'+esc(pg.previous)+'" target="_blank" data-hint="control.director_page">the previous page</a>':'')+'</p><iframe class="pair-frame" src="'+esc(v.page.url)+'" title="the review page"></iframe>':'<p class="muted">no page yet</p>')+'</div></div>';
- return h;}
+ h+='</details><div style="margin-top:8px"><label><input type="checkbox" id="dpOverride" data-hint="control.page_override"> build it without a second look; the page will say so</label></div><div style="margin-top:8px"><button class="btn" id="dpGo" data-hint="control.director_page"'+(full.length?'':' disabled')+'>build the page</button></div></div>';
+ return h+pageFoot('control.director_page',pg.previous?' · <a href="'+esc(pg.previous)+'" target="_blank" data-hint="control.director_page">the previous page</a>':'')+'</div>';}
 function dSplit(name){const i=name.lastIndexOf('_');return i<0?{stem:name,ct:''}:{stem:name.slice(0,i),ct:name.slice(i+1)};}
 // The grades (critique B, P2 5; the drive's defect 6, retirement row 22): every round, newest first; a graded round
 // read-only with its picks file and his words; an ungraded round's form lists the renders its page shows, pre-filled
@@ -219,25 +216,25 @@ function dPicksCache(){return S.dPicks||(S.dPicks={});}
 function dPickKey(r){return S.view.job.id+'/'+r.grade.picks;}
 async function dLoadPicks(){const v=S.view,rs=(v.rounds||[]).filter(r=>r.grade&&r.grade.picks),cache=dPicksCache();let fresh=false;
  for(const r of rs){const k=dPickKey(r);if(k in cache)continue;cache[k]=null;try{cache[k]=await api('/api/jobs/'+dEnc(v.job.id)+'/file/'+r.grade.picks);fresh=true;}catch(e){}}
- if(fresh&&S.view&&S.view.job.id===v.job.id&&S.stage==='grades')dRedraw();}
+ if(fresh&&S.view&&S.view.job.id===v.job.id&&JUDGE.includes(S.stage)&&!typing($('#panel')))renderPanel();}
 function dNewestPicks(){const rs=(S.view.rounds||[]).filter(r=>r.grade&&r.grade.picks).sort((a,b)=>b.n-a.n);for(const r of rs){const x=dPicksCache()[dPickKey(r)];if(x)return x;}return null;}
 function dGr(st,n){const g=st.gr[n]||(st.gr[n]={clips:{},best:{},text:'',seeded:false,touched:false});
  if(!g.seeded&&!g.touched){const x=dNewestPicks();if(x){g.seeded=true;Object.entries(x.clips||{}).forEach(([nm,c])=>{const pr=c.props||{};g.clips[nm]={acceptable:!!c.acceptable,note:c.note||'',props:{one_picture:!!pr.one_picture,transforms:!!pr.transforms,not_invented:!!pr.not_invented}};});g.best=Object.assign({},x.best||{});}}
  return g;}
 function dGClip(g,name){return g.clips[name]||(g.clips[name]={acceptable:false,note:'',props:{one_picture:false,transforms:false,not_invented:false}});}
-function dGrades(){const v=S.view,st=dSt();let h='<p class="muted">'+esc(stageOf('grades').what)+' '+hintBtn('control.director_grade')+'</p>';
- if(!v.rounds.length)return h+'<div class="empty">No round yet: build the page first.</div>';
+function dGrades(){const v=S.view,st=dSt();let h=stageSay('grades');
+ if(!v.rounds.length)return h+'<div class="empty">No round yet: a round opens when the review page is built.</div>';
  dLoadPicks();
  return h+'<div class="cols">'+v.rounds.slice().reverse().map(r=>dRoundBox(st,r)).join('')+'</div>';}
-function dRoundBox(st,r){const v=S.view,n=r.n;let h='<div class="box"><h3>Round '+esc(n)+' '+(r.grade?chip('graded','ok'):(r.ungraded_by_his_word?chip('ungraded by his word','info'):chip('ungraded','info')))+'</h3><p class="muted">'+esc(r.at)+' · renders <span class="data">'+esc(r.candidates.join(', '))+'</span> · page md5 <span class="data">'+esc(r.page_md5)+'</span>'+(r.override?'<br>'+esc(r.override):'')+'</p>';
+function dRoundBox(st,r){const v=S.view,n=r.n;let h='<div class="box"><h3>Round '+esc(n)+' '+roundChip(r)+'</h3><p class="muted">'+roundLine(r)+(r.override?'<br>'+esc(r.override):'')+'</p>';
  if(r.grade){const x=r.grade.picks?dPicksCache()[dPickKey(r)]:null;return h+'<div class="d-picks">'+pairPicksView(x)+'</div>'+(r.grade.text?'<blockquote class="d-words">'+esc(r.grade.text)+'</blockquote>':'')+'<p class="muted">saved '+esc(r.grade.at)+' on page md5 '+esc((r.grade.page_md5||'').slice(0,8))+'…'+(r.grade.picks?' · <a href="/api/jobs/'+esc(dEnc(v.job.id))+'/file/'+esc(r.grade.picks)+'" target="_blank" data-hint="control.director_grade">'+esc(r.grade.picks)+'</a>':'')+'</p></div>';}
  if(r.ungraded_by_his_word)return h+'<p class="muted">marked '+esc(r.ungraded_by_his_word.at)+'</p></div>';
  const g=dGr(st,n),marks=v.owner_frames||[];
  r.candidates.forEach(name=>{const c=dGClip(g,name);const fr=marks.filter(o=>o&&o.name===name&&o.kind==='full').map(o=>o.frame);
-  h+='<div class="d-clip"><h3><span class="data">'+esc(name)+'</span></h3><div class="d-props">'+[['one_picture','one picture'],['transforms','content transforms'],['not_invented','nothing invented']].map(([k,l])=>'<label><input type="checkbox" class="dgProp" data-round="'+n+'" data-name="'+esc(name)+'" data-prop="'+k+'"'+(c.props[k]?' checked':'')+' data-hint="control.director_grade"> '+l+'</label>').join('')+'<label><input type="checkbox" class="dgOk" data-round="'+n+'" data-name="'+esc(name)+'"'+(c.acceptable?' checked':'')+' data-hint="control.director_grade"> acceptable as-is</label>'+(fr.length?'<span class="muted">marked frames <span class="data">'+esc(fr.join(', '))+'</span></span>':'')+'</div><textarea class="dgNote" data-round="'+n+'" data-name="'+esc(name)+'" data-hint="control.director_grade" rows="2" aria-label="'+esc('his note on '+name)+'" placeholder="what is wrong, what should happen instead, which knob">'+esc(c.note)+'</textarea></div>';});
+  h+='<div class="d-clip"><h3><span class="data">'+esc(name)+'</span></h3><div class="d-props">'+[['one_picture','one picture'],['transforms','content transforms'],['not_invented','nothing invented']].map(([k,l])=>'<label><input type="checkbox" class="dgProp" data-round="'+n+'" data-name="'+esc(name)+'" data-prop="'+k+'"'+(c.props[k]?' checked':'')+' data-hint="control.director_grade"> '+l+'</label>').join('')+'<label><input type="checkbox" class="dgOk" data-round="'+n+'" data-name="'+esc(name)+'"'+(c.acceptable?' checked':'')+' data-hint="control.director_grade"> acceptable as-is</label>'+(fr.length?'<span class="muted">marked frames <span class="data">'+esc(fr.join(', '))+'</span></span>':'')+'</div><textarea class="dgNote" data-round="'+n+'" data-name="'+esc(name)+'" data-hint="control.director_grade" rows="2" aria-label="'+esc('your note on '+name)+'" placeholder="what is wrong, what should happen instead, which knob">'+esc(c.note)+'</textarea></div>';});
  const stems=[...new Set(r.candidates.map(nm=>dSplit(nm).stem))];
  h+=stems.map(sm=>'<p><label class="label muted">best for <span class="data">'+esc(sm)+'</span> <select class="dgBest" data-round="'+n+'" data-stem="'+esc(sm)+'" data-hint="control.director_best"><option value="none">none</option>'+r.candidates.filter(nm=>dSplit(nm).stem===sm).map(nm=>{const ct=dSplit(nm).ct;return '<option value="'+esc(ct)+'"'+(g.best[sm]===ct?' selected':'')+'>'+esc(ct)+'</option>';}).join('')+'</select></label>'+hintBtn('control.director_best')+'</p>').join('');
- return h+'<div class="label muted">his words, verbatim</div><textarea class="dgText" data-round="'+n+'" data-hint="control.director_grade" aria-label="'+esc('his words for round '+n)+'">'+esc(g.text)+'</textarea><div style="margin-top:8px"><button class="btn primary dgSave" data-round="'+n+'" data-hint="control.director_grade">save the grade</button></div></div>';}
+ return h+'<div class="label muted">your words, kept as you type them</div><textarea class="dgText" data-round="'+n+'" data-hint="control.director_grade" aria-label="'+esc('your words for round '+n)+'">'+esc(g.text)+'</textarea><div class="pair-acts"><button class="btn dgSave" data-round="'+n+'" data-hint="control.director_grade">save your grade</button><button class="btn ghost dgSkip" data-round="'+n+'" data-hint="control.director_grade_skip">leave it ungraded</button></div></div>';}
 // the picks of round n: its own renders only, so a draft the page never showed is never graded
 function dPicks(st,n){const v=S.view,r=v.rounds.find(x=>x.n===n),g=dGr(st,n),clips={},marks=v.owner_frames||[],by={};v.candidates.forEach(c=>{if(c.kind==='full')by[c.name]=c;});
  r.candidates.forEach(name=>{const c=dGClip(g,name);const fr=marks.filter(o=>o&&o.name===name&&o.kind==='full').map(o=>o.frame);const x={acceptable:!!c.acceptable,note:c.note||'',props:{one_picture:!!c.props.one_picture,transforms:!!c.props.transforms,not_invented:!!c.props.not_invented},draft:false};if(by[name]&&by[name].record)x.render=by[name].record;if(fr.length)x.frames=fr;clips[name]=x;});
@@ -245,7 +242,7 @@ function dPicks(st,n){const v=S.view,r=v.rounds.find(x=>x.n===n),g=dGr(st,n),cli
  return {round:n,picks:{date:new Date().toISOString(),page:(stageOf('page').latest_knobs||{}).key||(v.job.id+'_r'+n),best,clips},text:g.text};}
 // ---------------------------------------------------------------- the wiring of every panel of this file
 function dWire(){const v=S.view,st=dSt();const p=$('#panel');
- dWirePick(st);
+ if(S.stage==='plan')dWirePick(st);const any=$('#dAny');if(any)any.ontoggle=()=>{st.any=any.open;};
  // import
  p.querySelectorAll('.dOv').forEach(b=>b.onchange=()=>{const sides=st.both?['A','B']:[b.dataset.side];sides.forEach(s=>{st.ov[s][b.dataset.kind]=b.checked;});dRedraw();});
  const bo=$('#dBoth');if(bo)bo.onchange=()=>{st.both=bo.checked;};
@@ -253,10 +250,6 @@ function dWire(){const v=S.view,st=dSt();const p=$('#panel');
  p.querySelectorAll('.d-el').forEach(tr=>{const go=()=>{const s=tr.dataset.side,id=+tr.dataset.id;st.matte[s]=st.matte[s]===id?null:id;dRedraw();};tr.onclick=go;
   tr.onfocus=()=>{(S.dElTab||(S.dElTab={}))[tr.dataset.side]=+tr.dataset.id;tr.closest('table').querySelectorAll('.d-el').forEach(x=>{x.tabIndex=x===tr?0:-1;});};
   tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();return;}if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();const nx=e.key==='ArrowDown'?tr.nextElementSibling:tr.previousElementSibling;if(nx&&nx.classList.contains('d-el')){nx.focus();nx.scrollIntoView({block:'nearest'});}};});
- // resolve and verdict
- const rl=$('#dRLong');if(rl)rl.onchange=()=>{st.rlong=parseInt(rl.value,10);dSyncIns();};
- const rg=$('#dResolveGo');if(rg)rg.onclick=()=>{const c=dConcept(st);if(!c){setMsg('choose a plan first','bad');return;}dPost('resolve',dResolveKnobs(st),'the resolve of '+st.pv.stem+' '+c.id,rg);};
- const vr=$('#dVerdictRun');if(vr)vr.onclick=()=>dPost('verdict',{},'Reveal\'s verdict',vr);
  // plan: every change of the set dict takes an undo step first
  const c=dConcept(st);
  p.querySelectorAll('.d-bar').forEach(b=>{b.onpointerdown=dDragStart;b.onkeydown=e=>dBarKey(e,b);});
@@ -272,21 +265,30 @@ function dWire(){const v=S.view,st=dSt();const p=$('#panel');
  const cy=$('#dClearYes'),cn=$('#dClearNo');const answer=yes=>{st.clearAsk=false;if(yes){dSnap(st);st.set={};st.extra='';setMsg('every --set key and the extra lines cleared; Cmd-Z brings them back','ok');}dRedraw();const b=$('#dClear');if(b)focusQuiet(b);};
  if(cy)cy.onclick=()=>answer(true);if(cn)cn.onclick=()=>answer(false);[cy,cn].forEach(x=>{if(x)x.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();answer(false);}};});
  // render
- dWireRender(st);
- if(S.stage==='render'){wireCands(p);if(!S.vw.render)S.vw.render={cmp:'single',a:'frame',b:'last',wipe:50,onion:50,ab:'A'};if(!S.cand&&v.candidates.length){const c2=v.candidates.slice().sort((a,b)=>a.mtime<b.mtime?1:-1)[0];selectCand(c2.kind,c2.name);}else if(S.cand)loadRender();}
- // skeptic (the loop's panel and its request button)
- const sk=$('#skGo');if(sk)sk.onclick=()=>busy(sk,async()=>{const names=[...document.querySelectorAll('.skc:checked')].map(x=>x.value);try{const r=await api('/api/jobs/'+dEnc(v.job.id)+'/requests/skeptic',{brief:$('#skBrief').value,candidates:names});setMsg('written '+r.file+'; the session lists it with reveal-studio requests','ok');await openJob(v.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');}});
- // page
- const pg=$('#dpGo');if(pg)pg.onclick=()=>busy(pg,async()=>{const notes={};p.querySelectorAll('.dpLook,.dpFaults').forEach(i=>{const x=i.value.trim();if(!x)return;const n=notes[i.dataset.name]||(notes[i.dataset.name]={});n[i.classList.contains('dpLook')?'look':'faults']=x;});
-  try{const r=await api('/api/jobs/'+dEnc(v.job.id)+'/page',{title:$('#dpTitle').value,key:$('#dpKey').value,head:$('#dpHead').value,keyframes:$('#dpKeyframes').value,notes,override:$('#dpOverride').checked});setMsg('building the page: record '+r.record+(r.override?' · '+r.override:''),'ok');await openJob(v.job.id,true);}catch(e){setMsg(e.message,'bad');}});
+ if(renderHosts().includes(S.stage)){wireCands(p);if(!S.vw.render)S.vw.render={cmp:'single',a:'frame',b:'last',wipe:50,onion:50,ab:'A'};showNewest();}
+ // skeptic (the loop's panel and its request button), page and grades: the same calls as the next bar's
+ wireReview(D_REVIEW,'#skGo','#dpGo','.dgSave','.dgSkip');
  // grades: one form per ungraded round, over that round's own renders
  const g=b=>{const x=dGr(st,+b.dataset.round);x.touched=true;return x;};
  p.querySelectorAll('.dgProp').forEach(b=>b.onchange=()=>{dGClip(g(b),b.dataset.name).props[b.dataset.prop]=b.checked;});
  p.querySelectorAll('.dgOk').forEach(b=>b.onchange=()=>{dGClip(g(b),b.dataset.name).acceptable=b.checked;});
  p.querySelectorAll('.dgNote').forEach(b=>b.oninput=()=>{dGClip(g(b),b.dataset.name).note=b.value;});
  p.querySelectorAll('.dgBest').forEach(b=>b.onchange=()=>{g(b).best[b.dataset.stem]=b.value;});
- p.querySelectorAll('.dgText').forEach(b=>b.oninput=()=>{g(b).text=b.value;});
- p.querySelectorAll('.dgSave').forEach(b=>b.onclick=()=>busy(b,async()=>{const n=+b.dataset.round;try{await api('/api/jobs/'+dEnc(v.job.id)+'/picks',dPicks(st,n));setMsg('round '+n+' graded: the picks file saved, his words verbatim beside it','ok');await openJob(v.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');}}));}
+ p.querySelectorAll('.dgText').forEach(b=>b.oninput=()=>{g(b).text=b.value;});}
+const D_REVIEW={hints:{ask:'control.request_skeptic',build:'control.director_page',override:'control.page_override',save:'control.director_grade',skip:'control.director_grade_skip'},brief:'#skBrief',words:n=>'.dgText[data-round="'+n+'"]',restart:'plan',fix:'change the plan',
+ ask:()=>LOOP_REVIEW.ask(),
+ build:without=>{const v=S.view,notes={};document.querySelectorAll('.dpLook,.dpFaults').forEach(i=>{const x=i.value.trim();if(!x)return;const n=notes[i.dataset.name]||(notes[i.dataset.name]={});n[i.classList.contains('dpLook')?'look':'faults']=x;});
+  return sendReview('/page',{title:fieldOr('#dpTitle',pageTitle()),key:fieldOr('#dpKey',v.job.id+'_r'+(v.rounds.length+1)),head:fieldOr('#dpHead',''),keyframes:fieldOr('#dpKeyframes',''),notes,override:without||!!($('#dpOverride')||{}).checked},builtSays);},
+ again:v=>({say:'Change the plan, then look at a draft.',act:dActs(stageIn(v,'render'))[0]}),
+ save:n=>sendReview('/picks',dPicks(dSt(),n),()=>'Round '+n+' is graded: the picks file is saved, with your words as you typed them.'),
+ skip:n=>sendReview('/picks',{round:n,ungraded_by_his_word:true})};
+// the next bar's rows: a draft first (the scene check beside it), the full render, then the review rows (next.js)
+function dNext(v,p){const now=runningRow(v)||failedRow(v,p);if(now)return now;const s=stageIn(v,'render'),[draft,full]=dActs(s);
+ if(!v.frozen_plans.length&&!v.plans.length)return {key:'noplan',stage:'plan',say:'No plan names this pair yet.',why:'A Claude session writes one; the job can render once the plan names this pair.'};
+ const c=dConcept(dSt()),cid=c?c.id:((v.frozen_plans[v.frozen_plans.length-1]||{}).concepts||[''])[0];
+ if(!v.candidates.length)return {key:'draft',stage:'render',say:'Look at a quick draft'+(cid?' of '+cid:'')+'.',why:c?dFirst(c.idea):'A draft is small and stays off the review page.',act:draft,also:dActs(stageIn(v,'resolve'))};
+ if(draftWaits(v)||!v.candidates.some(x=>x.kind==='full'))return {key:'full',stage:'render',say:'The draft is ready.',why:FULL_WHY,act:full,also:[{id:'editPlan',label:'change the plan',hint:'control.next_fix',run:()=>goStage('plan')}]};
+ return reviewRow(v,p);}
 // the timeline's drag: the middle moves the window, within 6 px of an end resizes it; rounded to 0.01, at least 0.02
 // wide, inside 0 to 1 (director_ui.py:1042-1059); on release the window becomes <name>.window or end_window
 let dDrag=null;
@@ -314,7 +316,7 @@ function dSources(){const v=S.view,out=[];if(!v)return out;const r=S.render;
  if(S.shown)out.push({id:'shown',label:'shown: '+S.shown.label,url:S.shown.url});
  return out;}
 function dCandRow(c){const sel=!!(S.cand&&S.cand.kind===c.kind&&S.cand.name===c.name);
- return '<button class="cand" data-kind="'+c.kind+'" data-name="'+esc(c.name)+'" data-hint="control.candidate" aria-selected="'+sel+'"><span class="nm"><span class="label">'+esc(c.name)+'</span>'+(c.kind==='draft'?chip('draft '+c.draft,'info'):(c.unjudged?chip('unjudged','info'):chip(c.verdict.verdict,c.verdict.verdict==='NOT READY'?'bad':'ok')))+'</span><span class="dt">'+esc(c.frames)+' f · '+esc(c.seconds)+' s · motion '+esc(c.motion_median_px!=null?c.motion_median_px:'—')+' px · B first f '+esc(c.b_inside_first!=null?c.b_inside_first:'—')+' · '+esc((c.md5_mp4||'').slice(0,8))+'</span></button>';}
+ return '<button class="cand" data-kind="'+c.kind+'" data-name="'+esc(c.name)+'" data-hint="control.candidate" aria-selected="'+sel+'"><span class="nm"><span class="label">'+esc(c.name)+'</span>'+(c.kind==='draft'?chip('draft '+c.draft,'info'):(c.unjudged?chip('no second look yet','info','chip.unjudged'):chip(c.verdict.verdict,c.verdict.verdict==='NOT READY'?'bad':'ok')))+'</span><span class="dt">'+esc(c.frames)+' f · '+esc(c.seconds)+' s · motion '+esc(c.motion_median_px!=null?c.motion_median_px:'—')+' px · B first f '+esc(c.b_inside_first!=null?c.b_inside_first:'—')+(c.generated_share?' · '+Math.round(c.generated_share*100)+'% generated':'')+' · '+esc((c.md5_mp4||'').slice(0,8))+'</span></button>';}
 // one plot on the shared axis: the points at their own frame index (a pairwise series between frame j and j + 1). The
 // title, the unit and the plot's one "?" sit on a line above it, and the tick labels hold at most five characters, so
 // none is cut left of the axis (critique B, P2 1 and minor 10; the drive's defect 5: "100.00 %" read ".00 %")
@@ -343,29 +345,32 @@ function dPlots(){const r=S.render;const p=$('#plots');if(!r||!p||!r.series)retu
  h+='<p class="muted label" style="margin:4px 0 0 40px">generated frames (violet): the frames a keyframe chain draws carry model-made pixels</p>';
  p.innerHTML=h;p.querySelectorAll('svg').forEach(svg=>svg.onclick=e=>{const rect=svg.getBoundingClientRect();const W=plotW();const x=(e.clientX-rect.left)/rect.width*W;const n=r.frames_available||r.frames||1;const i=Math.round((x-40)/(W-50)*(n-1));S.frame=Math.max(0,Math.min(n-1,i));showFrame();});}
 function dShare(x){return x==null?'—':(+x).toString()+' ('+(100*x).toFixed(2)+' %)';}
-function dMeasures(r){const ms=r.measures||[];const pv=r.provenance||{};
+function dMeasures(r){const ms=r.measures||[];
  // two rows per measure in the 320 px inspector: the key and the value, then the verdict and the bar's sentence under
 // them, so nothing is cut (critique B, P2 1; the drive's defect 4: the table ran 351 px and "past bar" read "pa")
-let h='<section><h3>Measures '+hintBtn('info.residual_edge_max')+'</h3><table class="d-meas">'+ms.map(m=>{const list=Array.isArray(m.value);const val=list?(m.value.length?m.value.map(x=>typeof x==='object'?x.name+': '+x.why:x).join(', '):'none'):(m.value==null?'—':(/share/.test(m.unit)?dShare(m.value):m.value));const unit=list||m.value==null||/share/.test(m.unit)?'':m.unit;
-  const verdict=m.bar&&m.past!=null?(m.past?chip('past bar','bad'):chip('within','ok')):'';const under=verdict||m.bar;
-  return '<tr class="'+(under?'d-m1':'')+'"><td>'+esc(m.key)+hintBtn(m.hint)+'</td><td class="num">'+esc(val)+(unit?'<span class="unit">'+esc(unit)+'</span>':'')+'</td></tr>'+(under?'<tr class="d-m2"><td colspan="2">'+verdict+(m.bar?' <span class="muted">'+esc(m.bar.text)+'</span>':'')+'</td></tr>':'');}).join('')+'</table></section>';
- h+='<section><h3>Provenance</h3><div class="data" style="font-size:.75rem;word-break:break-all">renderer md5 '+esc(pv.renderer_md5||'')+hintBtn('info.renderer_md5')+'<br>record script md5 '+esc(pv.script_md5||'—')+'<br>transitions md5 '+esc(pv.transitions_md5||'')+hintBtn('info.transitions_md5')+'<br>plan '+esc(pv.plan||'')+'<br>plan sha256 '+esc(pv.plan_sha256||'')+hintBtn('info.plan_sha256')+'<br>mp4 md5 '+esc(r.md5_mp4||'')+'</div></section>';
+let h='<section><h3>Measures '+hintBtn('info.residual_edge_max')+'</h3><table class="d-meas">'+ms.map(m=>{const list=Array.isArray(m.value);const val=list?(m.value.length?m.value.map(x=>typeof x==='object'?x.name+': '+x.why:x).join(', '):'none'):(m.value==null?'—':(/share/.test(m.unit)?dShare(m.value):m.value));const unit=list||m.value==null||/share/.test(m.unit)?'':m.unit,long=list&&val.length>16;
+  const verdict=m.bar&&m.past!=null?(m.past?chip('past bar','bad'):chip('within','ok')):'';const under=verdict||m.bar||long;
+  return '<tr class="'+(under?'d-m1':'')+'"><td>'+esc(m.key)+hintBtn(m.hint)+'</td><td class="num">'+esc(long?m.value.length:val)+(unit?'<span class="unit">'+esc(unit)+'</span>':'')+'</td></tr>'+(under?'<tr class="d-m2"><td colspan="2">'+(long?'<span class="data small">'+esc(val)+'</span>':'')+verdict+(m.bar?' <span class="muted">'+esc(m.bar.text)+'</span>':'')+'</td></tr>':'');}).join('')+'</table></section>';
+ return h;}
+function dRecord(r){const pv=r.provenance||{};let h='<section><h3>Provenance</h3><div class="data" style="font-size:.75rem;word-break:break-all">renderer md5 '+esc(pv.renderer_md5||'')+hintBtn('info.renderer_md5')+'<br>record script md5 '+esc(pv.script_md5||'—')+'<br>transitions md5 '+esc(pv.transitions_md5||'')+hintBtn('info.transitions_md5')+'<br>plan '+esc(pv.plan||'')+'<br>plan sha256 '+esc(pv.plan_sha256||'')+hintBtn('info.plan_sha256')+'<br>mp4 md5 '+esc(r.md5_mp4||'')+'</div></section>';
  h+='<section><h3>Knobs of this render '+hintBtn('info.knobs')+'</h3><div class="data" style="font-size:.75rem;word-break:break-all">'+esc(JSON.stringify(r.knobs||{}))+'</div>'+((r.generated_layers||[]).length?'<p>'+chip('generated','gen')+' <span class="muted">'+esc(r.generated_layers.map(g=>g.name+': '+g.keyframes.join(', ')).join('; '))+'</span></p>':'')+'</section>';
  return h;}
 // ---------------------------------------------------------------- the new-job form: a pair a plan names
 // its own form under #flowForms, so the pair's form there survives it, and closeForms() first (critique B, minor 1)
-async function dNewJob(){closeForms();let f=$('#dNewForm');
- if(!f){$('#flowForms').insertAdjacentHTML('beforeend','<div id="dNewForm" style="padding:8px 16px 0"><h3 class="formhead">new director job</h3><div class="label muted"><label for="dPair">a fixture pair with a plan</label> '+hintBtn('control.director_pair')+'</div><select id="dPair" data-hint="control.director_pair" style="width:100%"><option value="">loading…</option></select><div id="dPairInfo" class="muted" style="font-size:.75rem;margin-top:4px"></div><div style="margin-top:6px"><button class="btn primary" id="dNewGo" data-hint="control.director_new_job">create</button> <button class="btn ghost" id="dNewCancel" data-hint="control.director_new_job">cancel</button></div><div id="dNewErr" style="color:var(--failed);font-size:.75rem;margin-top:6px"></div></div>');
-  f=$('#dNewForm');$('#dNewCancel').onclick=()=>{f.hidden=true;};
-  const go=$('#dNewGo');go.onclick=()=>busy(go,async()=>{$('#dNewErr').textContent='';try{const r=await api('/api/jobs',{flow:'director',pair:$('#dPair').value});f.hidden=true;await loadJobs();openJob(r.id);}catch(e){$('#dNewErr').textContent=e.message;}});}
- f.hidden=false;const sel=$('#dPair');sel.focus();if(sel.dataset.loaded)return;
+async function dNewJob(){let f=$('#dNewForm');
+ if(!f){$('#flowForms').insertAdjacentHTML('beforeend','<div id="dNewForm" class="newform" hidden><div class="field wide"><label class="label" for="dPair">a photo pair with a plan</label><select id="dPair" data-hint="control.director_pair"><option value="">loading…</option></select><div id="dPairInfo" class="muted small"></div></div><div class="acts"><button class="btn primary" id="dNewGo" data-hint="control.director_new_job">start the clip</button><button class="btn ghost" id="dNewCancel" data-hint="control.director_new_job">cancel</button></div><div id="dNewErr" class="formerr" role="alert"></div></div>');
+  f=$('#dNewForm');$('#dNewCancel').onclick=()=>closeForms(true);
+  const go=$('#dNewGo');go.onclick=()=>busy(go,()=>makeJob($('#dNewErr'),{flow:'director',pair:$('#dPair').value}));}
+ openForm('director',f,'#dPair');const sel=$('#dPair');if(sel.dataset.loaded)return;
  let pairs=[];try{pairs=await api('/api/pairs');}catch(e){$('#dNewErr').textContent=e.message;return;}
  const ph=p=>p.photos?['A','B'].map(s=>{const x=p.photos[s];return s+' '+x.file+(x.layers?' · '+x.elements+' elements, '+x.mattes+' mattes':' · no layer table');}).join('; '):(p.missing||'photos missing');
  sel.innerHTML=pairs.map(p=>'<option value="'+esc(p.pair)+'">'+esc(p.pair)+' · '+p.plans.length+' plan'+(p.plans.length===1?'':'s')+'</option>').join('');sel.dataset.loaded='1';
  const info=()=>{const p=pairs.find(x=>x.pair===sel.value);$('#dPairInfo').textContent=p?ph(p)+'; plans '+p.plans.join(', '):'';};sel.onchange=info;info();}
-const DIR_BODIES={import:dImport,verdict:dVerdict,resolve:dResolve,plan:dPlan,render:dRender,page:dPage,grades:dGrades};
+const DIR_BODIES={import:dImport,verdict:dVerdict,resolve:dResolve,plan:dPlan,render:dRender};
 Object.assign(flowEntry('director'),{
- panels:Object.assign(Object.fromEntries(Object.entries(DIR_BODIES).map(([k,f])=>[k,dBody(k,f)])),{skeptic:panelSkeptic}),
- wire:dWire,sources:dSources,candRow:dCandRow,plots:dPlots,measures:dMeasures,newJob:dNewJob,inputsWord:'photos',hosts:['render'],
- inspectorKnobs:dInspector,runKnobs:dRunKnobs,vside:dSide,wireSide:dWireSide,
+ panels:Object.assign(Object.fromEntries(Object.entries(DIR_BODIES).map(([k,f])=>[k,dBody(k,f)])),{skeptic:panelSkeptic,page:dPage,grades:dGrades}),
+ wire:dWire,sources:dSources,candRow:dCandRow,plots:dPlots,measures:dMeasures,record:dRecord,newJob:dNewJob,inputsWord:'photos',hosts:['render'],
+ start:{order:3,title:'Direct a planned clip',takes:'a photo pair that a written plan names',word:'directed clip'},
+ groups:[['Prepare',['import','resolve']],['Make',['plan','render']],['Judge',['skeptic','page','grades']]],next:dNext,acts:dActs,review:D_REVIEW,
+ settings:dSettings,wireSettings:dWireSettings,runKnobs:dRunKnobs,candActs:dCandActs,wireSide:dWireSide,
  graph:{hosts:['render'],cost:{resolve:'A new folder under resolve/; nothing goes stale',render:'A new 480 draft under the tag the render panel holds',verdict:'The verdict folder is replaced'}}});

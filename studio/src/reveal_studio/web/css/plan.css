@@ -16,7 +16,7 @@
 @media (max-width:1700px){.pe-main{grid-template-columns:minmax(0,1fr) 360px}}
 @media (max-width:1180px){.pe-main{grid-template-columns:minmax(0,1fr)}}
 /* beside a long form the bars stay in view while the form scrolls */
-@media (min-width:1181px){.pe-left{position:sticky;top:0}}
+@media (min-width:1181px){.pe-left{position:sticky;top:58px}}
 .pe-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 .pe-rowlbl{margin:4px 0 6px;display:flex;align-items:center}
 .pe-bars{display:flex;gap:2px;align-items:stretch;min-height:64px;padding:2px;margin-bottom:16px;background:var(--ground);border:1px solid var(--line);border-radius:3px;overflow:hidden}

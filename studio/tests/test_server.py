@@ -21,7 +21,7 @@ from reveal_studio.jobs import store
 from reveal_studio.jobs.store import create_director_job, create_pair_job
 from reveal_studio.registry.flows import ALL_FLOWS, stage_order
 from reveal_studio.registry.hints import HINTS
-from reveal_studio.server import routes, routes_director, routes_pair
+from reveal_studio.server import routes, routes_align, routes_director, routes_pair
 from reveal_studio.server.app import App, StudioServer
 
 from .conftest import HELPER, Client, wait_for
@@ -91,12 +91,15 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "viewer",
         "inspector",
         "graph",
+        "next",  # 2026-12-26: the next bar and the start screen, before the flows that register rows in them
+        "home",
         "pair",
         "director",
         "boot",
     ]
     assert re.findall(r'href="/static/css/([a-z]+)\.css"', page) == [
         "studio",
+        "shell",  # 2026-12-26: the start screen, the compact strip, the next bar, the folds
         "plan",
         "viewer",
         "graph",
@@ -407,11 +410,12 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
     missing = sorted(r.name for r in routes.CORE if r.name not in HITS)
     assert not missing, f"routes no test reaches: {missing}"
     # the 27 shared rows; each flow's list is walked and counted in its own test file (tests/test_pair_flow.py,
-    # tests/test_director_flow.py), with a spy of its own: this file's spy sees this file's requests only. Mutation:
-    # a flow's row spliced after the fallbacks (it then never answers), or a shared row dropped by the split, turns
-    # this red.
+    # tests/test_director_flow.py, tests/test_server_align.py), with a spy of its own: this file's spy sees this
+    # file's requests only. Mutation: a flow's row spliced after the fallbacks (it then never answers), or a shared
+    # row dropped by the split, turns this red.
     assert len(routes.CORE) == 27 and len(routes.FALLBACKS) == 2
-    spliced = [r for r in routes.CORE if r not in routes.FALLBACKS] + routes_pair.ROUTES + routes_director.ROUTES
+    spliced = [r for r in routes.CORE if r not in routes.FALLBACKS]
+    spliced += routes_pair.ROUTES + routes_director.ROUTES + routes_align.ROUTES
     assert spliced + routes.FALLBACKS == routes.ROUTES
     assert routes.ROUTES[-2:] == routes.FALLBACKS and {r.method for r in routes.FALLBACKS} == {"GET", "POST"}
 
@@ -447,7 +451,7 @@ def test_post_jobs_refuses_a_flow_that_is_not_enabled_and_passes_its_fields(
     code, body, _ = client.post("/api/jobs", {"flow": "pair", "fixture": fixture_pair})
     assert (code, body["error"]) == (
         400,
-        "the flow is one of ['loop'] (pair and director are registered but not built yet)",
+        "the flow is one of ['loop'] (pair and director and align are registered but not built yet)",
     )
     monkeypatch.setattr(store, "FLOWS", dict(ALL_FLOWS))
     code, body, _ = client.post("/api/jobs", {"flow": "pair", "fixture": fixture_pair})

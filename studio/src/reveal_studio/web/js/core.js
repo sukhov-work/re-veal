@@ -1,21 +1,35 @@
-// core.js: S, api, esc, the format helpers, chips, the hints popover, the focus across a rebuild, setMsg and the poll
-// scheduler.
+// core.js: S, api, esc, the format helpers, chips and their words, the hints popover, the focus across a rebuild,
+// setMsg and the poll scheduler.
 'use strict';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const S={reg:null,jobs:[],jid:null,view:null,stage:null,cand:null,render:null,frame:0,playing:null,knobs:{},msg:null,mode:'fit',timer:null,planText:'',planFrom:'',editorDirty:false};
+const S={reg:null,jobs:[],jid:null,view:null,stage:null,cand:null,render:null,frame:0,playing:null,knobs:{},msg:null,mode:'fit',timer:null};
 // FLOW_UI: what the page draws per flow, registered by each flow's scripts at load (the loop's by rail.js, panels.js,
 // plan.js, viewer.js, inspector.js and graph.js; pair.js and director.js for theirs). An entry: {panels: {stage: fn
 // returning the panel's HTML}, wire: fn after a panel is drawn, sources: fn giving the viewer's pictures, candRow: fn
 // drawing a render's row, plots: fn drawing the axis plots, measures: fn giving the inspector's measures for a render,
 // newJob: fn opening the flow's new-job form, inputsWord: the inputs' word in the head, hosts: the stages whose panel
 // holds the viewer, graph: {hosts: the stages whose node can show a picture, cost: {stage: the rerun's cost}}}.
+// Since the structure of 2026-12-26 (c_design.md, ruling 32) an entry also holds: start: {order, title, takes, word},
+// its tile on the start screen; groups: [[label, [stage…]]…], the strip's groups, where a stage with a parent rides its
+// parent's tile and every other stage stands in one group; next: (view, page) => {key, stage, say, why, act, also}, the
+// next bar's row, a pure function of the job view and of what pageFacts() read from the page (next.js); acts: stage =>
+// [{id, label, hint, run, off}], the open stage's own buttons in that bar; baseName: a
+// run's knobs => the name the script gives a render when the name is empty; review: the flow's request, page and grade
+// calls; main: {stage: [knob…]}, the knobs shown before "more settings"; record: fn giving a render's provenance.
 const FLOW_UI={};
 function flowEntry(f){return FLOW_UI[f]||(FLOW_UI[f]={panels:{}});}
 function flowUI(){return (S.view&&FLOW_UI[S.view.job.flow])||{panels:{}};}
 function fmtS(s){return s==null?'—':(s<60?s.toFixed(1)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s');}
 function fmtAge(s){return s>=3600?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':s>=60?Math.floor(s/60)+' min':s+' s';}
 function stateClass(st){return ({done:'ok',saved:'ok',graded:'ok',answered:'ok',running:'run',cancelling:'run',waiting:'run',failed:'bad',refused:'bad',lost:'bad',cancelled:'bad',ungraded:'info','ungraded by his word':'info',stale:'info'})[st]||'';}
+// The display word of a state (ruling 34): the state itself stays in the record and in the chip's hint key.
+const STATE_WORDS={none:'not yet',stale:'out of date',lost:'cut short',ungraded:'waits for your grade','ungraded by his word':'left ungraded','answered (0 verdicts)':'answered, no verdict','not run':'not yet'};
+function stateWord(st){return STATE_WORDS[st]||st;}
+function stateChip(st,tail,key){return chip(stateWord(st)+(tail||''),stateClass(st),key||chipKey(st));}
+// Why a stage's result is out of date, by the stage that ran after it.
+const STALE_WHY={registration:'the stills were lined up again',render:'a newer full render exists',relation:'the relation was read again',resolve:'the scene was checked again'};
+function staleWord(after){return 'out of date: '+(STALE_WHY[after]||after+' ran again');}
 // The "?" opens its hint on hover or click; it is not a Tab stop, since every control carries its own key and its
 // keyboard focus opens the same hint (critique A2, P2 11).
 function hintBtn(key){return '<button class="hint" data-hint="'+esc(key)+'" tabindex="-1" aria-label="about '+esc(key)+'">?</button>';}
@@ -31,7 +45,7 @@ async function api(path,body,method){let r;try{r=await fetch(path,body?{method:m
 function typing(el){const a=document.activeElement;return !!(el&&a&&el.contains(a)&&a.matches('input,textarea,select'));}
 // The focus across a rebuild by innerHTML (Fable review F3): the focused element's identity inside root (its id, else
 // its tag, first class and data attributes, and its place among the matches), and its restore on the rebuilt element.
-const FOCUS_SKIP=['data-v','data-src','data-busy'];
+const FOCUS_SKIP=['data-v','data-src','data-busy','data-detail'];
 function focusKey(root){const a=document.activeElement;if(!root||!a||a===document.body||!root.contains(a))return null;
  if(a.id)return {sel:'#'+CSS.escape(a.id),i:0};
  const sel=a.tagName.toLowerCase()+(a.classList.length?'.'+CSS.escape(a.classList[0]):'')+[...a.attributes].filter(x=>x.name.startsWith('data-')&&!FOCUS_SKIP.includes(x.name)).map(x=>'['+x.name+'="'+CSS.escape(x.value)+'"]').join('');
@@ -45,24 +59,33 @@ function focusQuiet(el){if(!el||document.activeElement===el)return;quietFocus=tr
 // disabled button would drop it); its label comes back when it is still on the page, since a rebuild draws a new one.
 async function busy(btn,fn){if(!btn||btn.dataset.busy)return;const t=btn.textContent;btn.dataset.busy='1';btn.setAttribute('aria-busy','true');btn.textContent='working…';
  try{return await fn();}finally{if(btn.isConnected){btn.textContent=t;delete btn.dataset.busy;btn.removeAttribute('aria-busy');}}}
-function setMsg(text,cls){S.msg={text,cls};const m=$('#msg');if(m){m.className='msg '+(cls||'');m.textContent=text;m.style.display=text?'':'none';}}
+// One message line under the next bar, outside every region a poll redraws; the frame beside it takes its new height.
+function setMsg(text,cls){S.msg={text,cls,at:S.msg&&S.msg.text===text?S.msg.at:Date.now()};const m=$('#msg');if(!m)return;const was=m.hidden;m.className='msg '+(cls||'');m.textContent=text;m.hidden=!text;if(was!==m.hidden)sizeFrame();}
 // hints: one popover, from the registry's table
 const pop=$('#pop');
 // a stage knob's row: the JSON a "?" carries, else the knob of the stage the key names (a knob's own field)
 function knobOf(btn,key){const d=btn.dataset.knob;if(d&&d.charAt(0)==='{')return JSON.parse(d);const m=/^knob\.([^.]+)\.(.+)$/.exec(key||'');if(!m||!S.view)return null;const s=S.view.stages.find(x=>x.name===m[1]);return (s&&s.knobs.find(k=>k.key===m[2]))||null;}
+// the value a stage's last run took for a knob, for the knob's hint (a row prints it only while the value is changed)
+function lastOf(key){const m=/^knob\.([^.]+)\.(.+)$/.exec(key||'');const s=m&&S.view&&S.view.stages.find(x=>x.name===m[1]);return s&&s.latest_knobs&&m[2]!=='name'?s.latest_knobs[m[2]]:undefined;}
 function showHint(btn){const key=btn.dataset.hint;const h=(S.reg&&S.reg.hints[key])||null;const stageKnob=knobOf(btn,key);let html='';
- if(stageKnob){html='<div class="k">'+esc(stageKnob.key)+(stageKnob.flag?' <span class="muted">('+esc(stageKnob.flag)+')</span>':'')+'</div>'+esc(stageKnob.what)+'<div class="meta">default <code>'+esc(JSON.stringify(stageKnob.default))+'</code> · range '+(stageKnob.range?'<code>'+esc(JSON.stringify(stageKnob.range))+'</code>':'none stated by the script')+' · type '+esc(stageKnob.type)+'</div>';}
- else if(h){html='<div class="k">'+esc(key)+'</div>'+esc(h.what);const meta=[];if(h.default!==undefined)meta.push('default <code>'+esc(JSON.stringify(h.default))+'</code>');if(h.range)meta.push('range <code>'+esc(JSON.stringify(h.range))+'</code>');if(h.stage)meta.push('read by the '+esc(h.stage)+' stage');if(h.source)meta.push('from '+esc(h.source));if(meta.length)html+='<div class="meta">'+meta.join(' · ')+'</div>';}
+ if(stageKnob){html='<div class="k">'+esc(stageKnob.key)+(stageKnob.flag?' <span class="muted">('+esc(stageKnob.flag)+')</span>':'')+'</div>'+esc(stageKnob.what)+'<div class="meta">default <code>'+esc(JSON.stringify(stageKnob.default))+'</code>'+(lastOf(key)!==undefined?' · last run <code>'+esc(JSON.stringify(lastOf(key)))+'</code>':'')+(stageKnob.range?' · range <code>'+esc(JSON.stringify(stageKnob.range))+'</code>':'')+' · type '+esc(stageKnob.type)+'</div>';}
+ else if(h){html='<div class="k">'+esc(key)+'</div>'+esc(h.what);const meta=[];if(h.default!==undefined)meta.push('default <code>'+esc(JSON.stringify(h.default))+'</code>');if(h.range)meta.push('range <code>'+esc(JSON.stringify(h.range))+'</code>');if(h.stage)meta.push('read by the '+esc(h.stage)+' stage');if(h.source)meta.push('from '+esc(h.source));if(btn.dataset.detail)html+='<div class="meta data">'+esc(btn.dataset.detail)+'</div>';if(meta.length)html+='<div class="meta">'+meta.join(' · ')+'</div>';}
  else html='<div class="k">'+esc(key)+'</div><span class="muted">no hint recorded for this key (a gap: add it to the hints table in registry/hints.py)</span>';
  pop.innerHTML=html;pop.style.display='block';const r=btn.getBoundingClientRect();let x=r.left,y=r.bottom+6;if(x+430>innerWidth)x=innerWidth-430;if(y+pop.offsetHeight>innerHeight)y=r.top-pop.offsetHeight-6;pop.style.left=x+'px';pop.style.top=y+'px';}
 function hideHint(){pop.style.display='none';}
-// A "?", a chip or a label opens its hint at once on hover; a control opens it after 600 ms of hover, or at once on
+// A "?" or a chip opens its hint at once on hover; a control opens it after 600 ms of hover, or at once on
 // keyboard focus; a key other than Tab hides it, so a scrubber or a field in use is not covered.
-let hoverT=0;
-document.addEventListener('mouseover',e=>{const b=e.target.closest('.hint,[data-hint]');clearTimeout(hoverT);if(!b)return;if(b.matches('.hint,.chip')||!b.matches('button,input,select,textarea,a,[tabindex]'))showHint(b);else hoverT=setTimeout(()=>showHint(b),600);});
+let hoverT=0,pressedAt=null;
+document.addEventListener('mouseover',e=>{const b=e.target.closest('.hint,[data-hint]');clearTimeout(hoverT);if(!b||(pressedAt&&pressedAt.x===e.clientX&&pressedAt.y===e.clientY))return;pressedAt=null;if(b.matches('.hint,.chip')||!b.matches('button,input,select,textarea,a,label,summary,[tabindex]'))showHint(b);else hoverT=setTimeout(()=>showHint(b),600);});
 document.addEventListener('mouseout',e=>{if(e.target.closest('.hint,[data-hint]')){clearTimeout(hoverT);hideHint();}});
+// a press on a control closes its hint and stops the one that hover had started: it covered the form the press opened
+// (critique of 2026-12-26, friction 13); and a control that lands under a pointer that has not moved since opens none
+document.addEventListener('pointerdown',e=>{clearTimeout(hoverT);pressedAt={x:e.clientX,y:e.clientY};if(!e.target.closest('.hint'))hideHint();},true);
 document.addEventListener('focusin',e=>{if(quietFocus)return;const b=e.target.closest('.hint,[data-hint]');if(b&&b.matches(':focus-visible'))showHint(b);});
 document.addEventListener('focusout',e=>{if(e.target.closest('.hint,[data-hint]'))hideHint();});
 document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')hideHint();},true);
 document.addEventListener('click',e=>{const b=e.target.closest('.hint');if(b){e.preventDefault();showHint(b);}});
-function schedulePoll(id,ms){clearTimeout(S.timer);S.timer=setTimeout(async()=>{if(S.jid!==id)return;try{await openJob(id,true);await loadJobs();}catch(e){const t=$('#tasks');if(t)t.innerHTML='<li class="kv">'+chip('server unreachable, retrying','bad','chip.server unreachable')+'</li>';schedulePoll(id,5000);}},ms);}
+// The poll of the open job, or of the start screen (id null): one timer, so the one a click left behind never answers.
+function schedulePoll(id,ms){clearTimeout(S.timer);S.timer=setTimeout(async()=>{if(S.jid!==id)return;try{if(id)await openJob(id,true);await loadJobs();if(!id&&S.jid===null)schedulePoll(null,5000);}catch(e){serverGone();schedulePoll(id,5000);}},ms);}
+// a server that does not answer is named in the rail's Running list, which shows for it even when no task runs
+function serverGone(){const t=$('#tasks');if(!t)return;$('#runBox').hidden=false;t.innerHTML='<li class="kv">'+chip('server unreachable, retrying','bad','chip.server unreachable')+'</li>';}

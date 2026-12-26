@@ -127,13 +127,16 @@ def _folder_row(label: str, p: Path, root: Path, what: str) -> str:
 
 
 def flow_rows(settings: Settings) -> list[str]:
-    """The pair and director flows' paths, each with its md5 or a count, or MISSING; none changes the exit code."""
+    """The paths of the flows other than the loop, each with its md5 or a count, or MISSING; none changes the exit
+    code."""
     s, root = settings, settings.root
     rows = [
         _script_row("transitions", s.transitions, root),
         _script_row("reveal", s.reveal, root),
         _script_row("director", s.director_render, root),
         _script_row("director page", s.director_page, root),
+        _script_row("fixture copy", s.fixture_import, root),
+        _script_row("wall pairs", s.wall_pairs, root),
     ]
     plans = len(list(s.director_plans.glob("*.json"))) if s.director_plans.is_dir() else 0
     rows.append(_folder_row("director plans", s.director_plans, root, f"{plans} plans"))
@@ -148,7 +151,7 @@ def flow_rows(settings: Settings) -> list[str]:
 
 def cmd_check(settings: Settings) -> int:
     """Prints the resolved settings; 1 when the main venv's python or the loop script is missing. A missing path of
-    the pair or director flows prints MISSING and leaves the exit code alone."""
+    the pair, director or align flows prints MISSING and leaves the exit code alone."""
     py_ok = settings.python.exists()
     script_ok = settings.loop_seq.is_file()
     root = settings.root

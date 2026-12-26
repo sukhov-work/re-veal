@@ -1,0 +1,97 @@
+"""The shell's hints: the regions and controls every flow shares since the page's structure of 2026-12-26 (the start
+screen, the rail, the next bar, the folding inspector). Merged into registry.hints.HINTS; a key here must be in no flow's
+table (the merge raises on a duplicate). The flows' own controls keep their rows in hints.py, hints_pair.py and
+hints_director.py; the rows of the page's words follow the critique's table (benchmarks/runs/2026-12-26/studio).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from reveal_studio.registry.entries import H
+
+HINTS: dict[str, dict[str, Any]] = {
+    # the regions
+    "region.home": H(
+        "Where every job starts. Pick what to make, give it the photos, and it opens on its first step. Below, each scene you worked on stands in one row with where it stopped."
+    ),
+    "region.next": H(
+        "The next step of this job and the reason for it. The amber button does it. The buttons beside it run the stage you have open."
+    ),
+    "region.settings": H(
+        "What the next run of this stage takes: the settings that matter first, the rest behind one line. A setting's hint holds its sentence, its default and the last run's value. The buttons that run it are in the bar above."
+    ),
+    "region.numbers": H("The measures of the render on screen, each with its bar where one is recorded."),
+    "region.record": H(
+        "What ran last on this stage: its log, the command that repeats it from a shell, the files it read and wrote, and the earlier runs. It opens by itself after a failure."
+    ),
+    # the start screen and the rail
+    "control.home": H("The start screen: a new job, or one you worked on before. The open job stays as it is."),
+    "control.home_open": H("Opens the newest job of this scene on its next step."),
+    "control.recent": H("Fills the form with the paths you used before. This browser keeps them; no file does."),
+    "control.job_filter": H(
+        "Shows the jobs whose name, kind, source folder or date holds this text. Escape clears it."
+    ),
+    "control.job_group": H("Shows or hides the earlier jobs of the same scene."),
+    "control.rail_task": H("Opens the job on the stage that runs or waits."),
+    "control.models": H(
+        "The models on this laptop, each checked against its manifest. The studio never downloads one: a missing model is fetched from the shell."
+    ),
+    "control.keys": H("Every key the page answers to. The question mark opens the same list."),
+    "control.view_large": H(
+        "The strip with large pictures: one tile per stage with its thumbnail, detail and wall time."
+    ),
+    # the next bar
+    "control.next_settings": H("Goes to the settings of that stage, in the column on the right."),
+    "control.next_log": H("Opens the record of the run that stopped, with the end of its log and its command."),
+    "control.next_go_on": H(
+        "Takes the result as it is. The bar moves to the next step and does not ask again for this run."
+    ),
+    "control.next_compare": H(
+        "Puts the still over the one the others were fitted to, with a line to drag between them. An edge that jumps at the line is a shift."
+    ),
+    "control.next_fix": H("Goes to the stage where you change the clip: the plan, or the render's settings."),
+    "control.next_round": H("Goes to the stage where the next round starts. The graded page stays under rounds/."),
+    "control.next_field": H("Opens the plan in the editor on the field that is empty."),
+    "control.next_anyway": H("Renders with this plan as it is, and does not ask again for it in this visit."),
+    "control.next_not_now": H("Closes the question; nothing runs."),
+    "control.render_draft": H(
+        "Renders the clip small, at the long edge the draft setting holds, into drafts/. A draft never goes on the review page.",
+        default=480,
+        stage="render",
+        source="GUIDE.md",
+    ),
+    # the viewer
+    "control.unmark_frame": H(
+        "Takes your mark and its note off this frame. With a new note typed, the press saves that note instead."
+    ),
+    # the settings and the plan
+    "control.more_settings": H("The settings that rarely change. The count says how many differ from the last run."),
+    "control.starter_plan": H(
+        "Writes a first plan into this job and opens it. Two stills: hold 12 frames, 8 in-betweens there and 8 back, a sine ease. More stills: one motion through all of them and back.",
+        stage="plan",
+        source="loops.md §4",
+    ),
+    "control.page_footer": H(
+        "One line at the end of the review page. A page built without a second look says so here.", stage="page"
+    ),
+    "control.page_words": H(
+        "What the review page says around the clips. Every field is filled in or may stay empty.", stage="page"
+    ),
+    "control.judge_clips": H("Shows the clips beside the forms, frame by frame, with the compare modes."),
+    "control.judge_page": H("Shows the review page as it was built, as you would grade it in its own tab."),
+    "control.director_grade_skip": H(
+        "Leaves the round without a grade, so the next round's first full render can start. The page and its renders stay.",
+        stage="grades",
+    ),
+    # the chips
+    "chip.not_lined_up": H(
+        "No fit held for this still: neither the matched points nor the alignment that follows them. It is used as it was shot, so a shift against the others stays in the loop.",
+        stage="registration",
+        source="loop_seq.py prep",
+    ),
+    "chip.other_scene": H(
+        "The plan names another scene than this job's. Its holds, boxes and depth values were set on those photos. A render asks once before it takes it.",
+        stage="render",
+    ),
+}

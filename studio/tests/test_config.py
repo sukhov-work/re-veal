@@ -29,6 +29,9 @@ def test_explicit_root_derives_every_path(root: Path) -> None:
         r / "scripts/research/director_page.py",
     )
     assert (s.director_plans, s.fixtures) == (r / "scripts/research/plans", r / "fixtures")
+    # the align flow's copy into fixtures/ (2026-12-26). Mutation: a path that names another script
+    assert s.fixture_import == r / "scripts/research/fixture_import.py"
+    assert s.wall_pairs == r / "scripts/research/wall_pairs.py"  # its completed export and joint measure
     assert s.layers_dir == r / "benchmarks/runs/2026-09-28/layers_v3"  # director_render.py's own default
     assert s.mattes_dir == r / "benchmarks/runs/2026-10-17/mattes"
 

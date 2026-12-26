@@ -5,7 +5,7 @@ refused (400) or unknown (404) before the route's own checks; the two fallback r
 404 "no such route", as the research script did. `GET /static/<path>` serves the page's assets from `web/`.
 
 CORE holds the 27 rows every flow shares, the two fallbacks among them. ROUTES is what `match` walks: the shared rows,
-then each flow's list (server/routes_pair.py, server/routes_director.py), then the two fallbacks, so a flow's row
+then each flow's list (routes_pair.py, routes_director.py, routes_align.py), then the two fallbacks, so a flow's row
 answers before a fallback. `match` filters by method first, so the GET fallback's place among the POST rows is moot.
 """
 
@@ -24,7 +24,7 @@ from reveal_studio.jobs.records import record_dir
 from reveal_studio.jobs.store import create_job, job_dirs, load_job
 from reveal_studio.media.pictures import frames_dir, thumb_path
 from reveal_studio.registry.flows import stage_def
-from reveal_studio.server import routes_director, routes_pair
+from reveal_studio.server import routes_align, routes_director, routes_pair
 from reveal_studio.server.route import JOB, Route, RouteFn, _r
 from reveal_studio.views.job import job_row, job_view, record_view
 from reveal_studio.views.models import models_view, open_requests, registry_view
@@ -236,7 +236,8 @@ CORE: list[Route] = [
 ]
 FALLBACKS: list[Route] = [r for r in CORE if r.fn is job_route_unknown]
 """The GET and the POST fallback of a job's routes: a 404 after the job is loaded."""
-ROUTES: list[Route] = [r for r in CORE if r not in FALLBACKS] + routes_pair.ROUTES + routes_director.ROUTES + FALLBACKS
+FLOW_ROUTES: list[Route] = routes_pair.ROUTES + routes_director.ROUTES + routes_align.ROUTES
+ROUTES: list[Route] = [r for r in CORE if r not in FALLBACKS] + FLOW_ROUTES + FALLBACKS
 
 
 def match(method: str, path: str) -> tuple[Route, re.Match[str]] | None:

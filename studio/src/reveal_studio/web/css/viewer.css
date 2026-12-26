@@ -28,7 +28,7 @@
 .hostgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 24px;align-items:start}
 .hostgrid>.hostview{order:-1;min-width:0}
 .hostgrid>.hostmain{min-width:0;overflow-x:auto}
-@media (min-width:1800px){.hostgrid{grid-template-columns:minmax(0,880px) minmax(480px,1fr)}.hostgrid>.hostview{order:0;position:sticky;top:0}}
+@media (min-width:1800px){.hostgrid{grid-template-columns:minmax(0,880px) minmax(480px,1fr)}.hostgrid>.hostview{order:0;position:sticky;top:58px}}
 .srcpick{display:inline-flex;align-items:center;gap:6px}
 .srcpick select{max-width:340px}
 .srcpick.a .label{color:var(--text)}
@@ -62,7 +62,9 @@ table.fits tr.largest td{background:var(--panel);border-bottom:0}
 table.fits .chip{margin-left:4px}
 .fitsfoot{display:flex;gap:8px;align-items:center;margin:4px 0 8px}
 /* the probe: one strip per method, the double-exposure table, the face crops at 1:1 */
-.probepair{margin-top:16px}
+.probepair{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
+.probepair>summary{cursor:pointer}
+.probepair>summary h3{display:inline}
 .probestrips{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .probestrips figure{margin:0;background:var(--panel);border:1px solid var(--line);padding:4px;max-width:max-content}
 .probestrips img{display:block;max-height:240px;max-width:100%}

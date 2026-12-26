@@ -13,7 +13,7 @@ from reveal_studio.jobs.candidates import candidate
 from reveal_studio.jobs.grades import owner_frames
 from reveal_studio.jobs.records import records
 from reveal_studio.media.pictures import frames_dir
-from reveal_studio.views import director, pair
+from reveal_studio.views import align, director, pair
 from reveal_studio.views.base import render_fps
 from reveal_studio.views.measures import frame_kinds, latest_stability, measure_runs, stalls_and_jumps
 
@@ -90,5 +90,6 @@ RENDER_VIEWS: dict[str, Callable[[Settings, Path, Json, str, str], Json]] = {
     "loop": loop_render_view,
     "pair": pair.render_view,
     "director": director.render_view,
+    "align": align.render_view,
 }
 """The render view per flow."""

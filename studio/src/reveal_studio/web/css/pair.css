@@ -25,9 +25,3 @@
 .pair-words{margin:8px 0;border-left:2px solid var(--line-strong);padding-left:12px;white-space:pre-wrap}
 .pair-prov{font-size:.75rem;word-break:break-all}
 .pair-plotnote{margin:2px 0 0 40px}
-.pair-form{padding:8px 16px 0}
-.pair-form label{display:block;margin-top:6px}
-.pair-form .label label{display:inline}
-.pair-form input,.pair-form select{width:100%}
-.pair-form .pair-acts{margin:8px 0 0}
-.pair-err{color:var(--failed);font-size:.75rem;margin-top:6px}

@@ -1,0 +1,193 @@
+/* shell.css: the page's structure of 2026-12-26 (structure 2): the rail's order, the start screen, the compact strip, the
+   next bar and the folding inspector. DESIGN.md holds: flat regions with 1 px lines, one amber button a screen (the next
+   bar's, or a form's on the start screen), labels in label type, data in the mono. */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.small{font-size:.75rem}
+.sub{margin-top:8px}
+.linkish{background:none;border:0;padding:0;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.linkish.data{font:400 .75rem/1.4 var(--mono)}
+.linkish:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+/* a "?" is quiet until its row or itself is under the pointer */
+.hint{border-color:transparent;color:var(--faint)}
+tr:hover .hint,.knob:hover .hint,h2:hover .hint,h3:hover .hint{color:var(--muted);border-color:var(--line-strong)}
+/* with nothing in the inspector the panel takes its column */
+.shell.wide{grid-template-columns:240px minmax(0,1fr)}
+
+/* the rail: new, running, waiting, the jobs in their own scroller, the models and the keys at the foot */
+.rail{display:flex;flex-direction:column;overflow:hidden;padding:14px 0 0}
+.rail section{padding:10px 0 8px;flex:none}
+.wordmark{padding:0 16px 10px;border:0;align-items:center}
+.wordbtn{background:none;border:0;padding:0;color:var(--text);font:600 1rem/1.3 var(--sans);cursor:pointer}
+.railnew{padding:0 16px 12px;border-bottom:1px solid var(--line)}
+.railnew .btn{width:100%;text-align:left}
+.rail h2{gap:6px}
+#jobCount{font-weight:400}
+.rail .jobsbox{flex:1 1 0;min-height:120px;display:flex;flex-direction:column;border-bottom:0;padding-bottom:0}
+#jobFilter{margin:0 16px 8px;min-width:0}
+#jobs{overflow:auto;flex:1;min-height:0;scrollbar-width:thin}
+.job{padding:6px 16px 8px 14px}
+.job .name .muted{font-weight:400}
+.job .meta{font:400 .75rem/1.4 var(--mono);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job:focus-visible,.jobmore:focus-visible{outline-offset:-2px}
+.job .stands{display:flex;flex-wrap:wrap;gap:0 8px}
+.job .stands .chip{background:none;padding:0;white-space:normal}
+.jobmore{padding:2px 16px 8px;color:var(--muted);font:500 .75rem/1.3 var(--sans);cursor:pointer}
+.jobmore:hover{color:var(--text)}
+.railnote{padding:4px 16px}
+.railfoot{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:8px 16px 10px;border-top:1px solid var(--line);font-size:.75rem}
+.railfoot details{flex:1 1 100%}
+.railfoot summary{cursor:pointer}
+.railfoot .kv{padding:3px 0}
+.railfoot .btn.ghost{padding-left:0}
+.railfoot #ver{margin-left:auto;font-size:.6875rem;font-size:.75rem;text-align:right}
+
+/* the start screen: the strip's tile grown to a way in, never a card; its form opens under the row */
+#home{padding-bottom:40px}
+.starts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.start{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:8px;font:inherit;cursor:pointer;transition:border-color 150ms ease-out}
+.start:hover{border-color:var(--line-strong)}
+.start[aria-expanded="true"]{outline:2px solid var(--amber);outline-offset:-1px;border-color:var(--amber)}
+.start .thumb{height:clamp(96px,12vh,180px);margin-bottom:6px}
+.start .thumb img{height:100%}
+.starts.nopics .thumb{display:none}
+.start .t{font:600 1rem/1.3 var(--sans)}
+.start .muted{font-size:.8125rem}
+#forms{border-bottom:1px solid var(--line);padding:0 0 16px}
+.newform{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;padding:16px 0 0}
+.newform .field{display:flex;flex-direction:column;gap:4px;flex:0 1 240px;min-width:0;align-self:flex-start}
+.newform .field.wide{flex:1 1 320px;max-width:560px}
+.newform .field .label .muted{font-weight:400}
+.newform input,.newform select{width:100%}
+.newform .acts{display:flex;gap:8px;align-items:center;align-self:flex-start;margin-top:20px}
+.newform .btn.ghost{padding:6px 8px}
+.formerr{flex:1 1 100%;color:var(--failed);font-size:.8125rem;max-width:75ch}
+.formerr:empty{display:none}
+.recent{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:10px}
+.homenote{font-size:.8125rem;margin:10px 0 0;max-width:80ch}
+#resumeBox{margin-top:28px}
+#resumeBox h2{margin-bottom:8px}
+.resume{width:100%;max-width:1200px}
+.resume td{vertical-align:middle;padding:4px 12px 4px 8px}
+.resume tr{cursor:pointer}
+.resume tr:first-child{cursor:default}
+.resume .linkish{font-weight:600}
+.resume tr.sub .linkish{font-weight:400}
+.resume td.pic{width:72px;padding:3px 8px}
+.resume .pic .thumb,.resume .pic img{height:40px;width:56px}
+.resume .pic img{object-fit:cover}
+
+/* the job's head and the compact strip: one row, three groups, tiles 44 px tall; an optional stage is a segment of its
+   parent's tile */
+.jobhead{gap:12px}
+#subtitle{font-size:.8125rem}
+.stripwrap{margin:8px 0 0;padding:0 2px 8px;border-bottom:0}
+.strip{display:flex;gap:16px}
+.strip.large{display:grid;gap:8px}
+.sgroup{flex:var(--n) 1 auto;min-width:0}
+.sgname{display:block;color:var(--muted);margin-bottom:4px}
+.sgrow{display:flex;gap:6px}
+.tile{flex:1 1 auto;display:flex;min-width:0;height:44px;background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.strip:not(.large) .stage{flex:1 1 auto;flex-direction:row;align-items:center;gap:8px;width:auto;min-width:0;background:none;border:0;padding:0 8px;transition:background-color 150ms ease-out}
+.strip:not(.large) .stage:hover{background:var(--raised)}
+.strip:not(.large) .stage img{height:34px;width:34px;object-fit:cover;flex:none;margin-left:-4px}
+.strip:not(.large) .stage .c{display:flex;flex-direction:column;min-width:0}
+.strip:not(.large) .stage .c>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip:not(.large) .stage .chip{background:none;padding:0;font-weight:400}
+.strip:not(.large) .stage.kid{flex:0 1 auto;border-left:1px solid var(--line)}
+.strip:not(.large) .stage.kid .label{color:var(--muted)}
+.strip:not(.large) .stage[aria-selected="true"]{outline:2px solid var(--amber);outline-offset:-1px;border-radius:3px;background:var(--raised)}
+.strip:not(.large) .stage .tick{position:static;display:inline-block;width:8px;height:8px;margin-left:5px}
+
+/* the next bar: one line that stays in the window while the panel scrolls under it */
+.next{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;min-height:48px;padding:5px 8px 5px 12px;background:var(--panel);border:1px solid var(--line-strong);border-radius:3px}
+.next.bad{border-color:var(--failed)}
+.nextsay{flex:1 1 0;min-width:0}
+.nextline{display:flex;align-items:center;min-width:0}
+#nextSay{min-width:0}
+#nextSay,#nextWhy{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nextSay{font-size:.875rem;line-height:1.35;outline-offset:1px}
+#nextSay b{font-weight:600}
+#nextSay .data{color:var(--muted);margin-left:6px}
+#nextWhy{font-size:.75rem;line-height:1.35}
+.nextacts{display:flex;gap:8px;flex:none}
+.nextacts a.btn{text-decoration:none}
+#nextBar{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:2px;appearance:none;border:0;background:var(--line)}
+#nextBar::-webkit-progress-bar{background:var(--line)}
+#nextBar::-webkit-progress-value{background:var(--amber);transition:width 200ms ease-out}
+#nextBar::-moz-progress-bar{background:var(--amber)}
+#msg{margin:8px 0 0}
+.panel{padding-top:10px}
+.panel .head{margin-bottom:10px;gap:4px 12px}
+.panel .head .headdetail{max-width:72ch}
+.vside .head{margin:0;gap:4px 8px}
+.tosettings{display:none;text-decoration:underline;text-underline-offset:3px}
+.vside .head h2{font-size:.875rem}
+.vside .head .muted{font-size:.75rem;white-space:normal}
+
+/* the judge panel: the clips, or the review page as built, beside the three parts; one part open, the others a line each */
+.judge{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,27vw,520px);gap:24px;align-items:start}
+.jleft{min-width:0}
+.jpage{display:block;width:100%;height:calc(100vh - 232px);min-height:420px;border:1px solid var(--line);background:var(--ground)}
+.jleft .jvhead{margin:0 0 8px;gap:6px 12px}
+.jvhead>.seg:last-child,.jvhead>.vmodes+.seg{margin-left:auto}
+.cands.row{flex-direction:row;flex-wrap:wrap}
+.cands.row .cand{width:auto;padding:5px 10px}
+/* the forms scroll in their own column, so the clip they are about never leaves the window */
+.jside{position:sticky;top:58px;max-height:calc(100vh - 194px);overflow:auto}
+.jpart{border:1px solid var(--line);border-radius:3px;background:var(--panel);margin:0 0 8px}
+.jpart>summary{padding:8px 12px;cursor:pointer}
+.jpart>summary h2{display:inline;font-size:.875rem;margin:0 6px 0 2px}
+.jpart[open]{border-color:var(--line-strong)}
+.jbody{padding:4px 12px 12px}
+.jbody .cols{grid-template-columns:minmax(0,1fr);gap:12px}
+.jbody .box,.jbody .req{border:0;padding:0;background:none}
+.jbody .box+.box{border-top:1px solid var(--line);padding-top:12px}
+.jbody .box>h3:first-child:not(.keep){margin-top:0}
+.jbody .pagefoot{margin:0}
+.jbody textarea{min-height:92px}
+.jbody table{width:100%}
+
+/* the inspector's parts */
+.inspector{padding:8px 16px 16px}
+.fold{border-bottom:1px solid var(--line);padding:4px 0}
+.fold>summary,.more>summary{cursor:pointer;padding:6px 0;color:var(--muted)}
+.fold>summary h3{display:inline;margin:0 8px 0 2px;color:var(--text)}
+.foldbody{padding:0 0 10px}
+.inspector .foldbody>section{padding:0 0 10px;margin:0 0 10px}
+.inspector .foldbody>section:last-child{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.inspector .foldbody section h3{font-size:.8125rem}
+.inspector table{width:100%}
+.inspector .foldbody td,.inspector .foldbody th{padding-left:4px;padding-right:4px}
+.inspector .foldbody td:first-child:not(.data):not(.num):not([colspan]){white-space:nowrap;padding-left:0}
+.inspector .foldbody td:last-child{padding-right:0}
+.inspector .foldbody tr.d-m2 td{padding-left:0}
+.inspector .foldbody .kv{padding:2px 0;font-size:.75rem}
+.inspector .kv .data{font-size:.75rem;min-width:0;overflow-wrap:anywhere}
+.inspector .reason{margin-top:4px;overflow-wrap:anywhere}
+.inspector .prov{font-size:.75rem;overflow-wrap:anywhere}
+.more>summary{font-size:.8125rem}
+.jbody .more{border-top:1px solid var(--line);margin:8px 0;padding-top:2px}
+.more>summary b{color:var(--amber);font-weight:600}
+.knob{grid-template-columns:minmax(0,1fr) 168px;align-items:center;padding:5px 0;border-bottom:0}
+.knob.wide{grid-template-columns:minmax(0,1fr)}
+.knob .key{min-width:0;overflow-wrap:anywhere}
+.knob input,.knob select{width:100%;min-width:0}
+.knob input[type=checkbox]{justify-self:start}
+.knob .def{font-family:var(--sans);color:var(--muted);text-align:right}
+.knob .def .btn.ghost{padding:0 2px;text-decoration:underline;text-underline-offset:3px}
+.slide{display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:8px;align-items:center}
+.slide input[type=range],.vside input[type=range]{accent-color:var(--amber);padding:0}
+.slide input[type=range]{border:0;background:none}
+
+/* the keys, over the page and outside it: Escape or a press beside it closes the list */
+.keylist{width:min(720px,92vw);max-height:84vh;overflow:auto;margin:auto;background:var(--panel);color:var(--text);border:1px solid var(--line-strong);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:16px 24px 24px}
+.keylist h3{margin:16px 0 4px}
+.keylist table{width:100%}
+.keylist td:first-child{width:210px;color:var(--text)}
+.keylist td{color:var(--muted)}
+
+@media (max-width:1600px){.start .thumb{height:104px}.strip:not(.large) .stage{padding:0 7px;gap:6px}.strip:not(.large) .stage img{width:26px}.strip{gap:12px}.next{gap:12px}}
+.judge #markText{max-width:200px}
+@media (max-width:1280px){.tosettings{display:inline-block}.judge{grid-template-columns:minmax(0,1fr) 380px;gap:16px}.jvhead>.vmodes{order:2}.jvhead>.cmpctl{order:3}.shell.wide{grid-template-rows:100vh}.inspector{padding:8px 24px 16px 264px}}
+@media (max-width:1100px){.starts{grid-template-columns:repeat(2,minmax(0,1fr))}.next{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}}

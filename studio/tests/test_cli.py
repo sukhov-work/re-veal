@@ -62,6 +62,10 @@ def test_check_prints_the_flow_paths_and_a_missing_one_leaves_the_exit_code(
     assert f"transitions   {root.resolve()}/transitions.py (MISSING)" in out
     assert f"reveal        reveal.py md5 {md5_file(root / 'reveal.py')}" in out
     assert f"director page {root.resolve()}/scripts/research/director_page.py (MISSING)" in out
+    script = "scripts/research/fixture_import.py"  # mutation: its row dropped from flow_rows
+    assert f"fixture copy  {script} md5 {md5_file(root / script)}" in out
+    script = "scripts/research/wall_pairs.py"  # the same mutation
+    assert f"wall pairs    {script} md5 {md5_file(root / script)}" in out
     assert "fixtures      fixtures (1 pairs)" in out
     assert "layers        benchmarks/runs/2026-09-28/layers_v3 (2 photo folders with layers.json)" in out
     assert f"mattes        {root.resolve()}/nowhere (MISSING)" in out

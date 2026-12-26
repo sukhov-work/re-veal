@@ -30,12 +30,16 @@ FAKE_TABLE = {
     "transitions.py": "transitions.py",
     "director_render.py": "scripts/research/director_render.py",
     "director_page.py": "scripts/research/director_page.py",
+    "wall_pairs.py": "scripts/research/wall_pairs.py",
 }
 """Each fake under tests/fakes/ and where make_root copies it in a tmp root, when the fake's file exists (the flow
 builders add theirs). The fake reveal.py replaces the root's marker stub: it is still a file, so the root holds."""
+IMPORT_SCRIPT = "scripts/research/fixture_import.py"
+"""The real script, copied into the tmp root: it writes into the fixtures/ of the root it sits in, so it needs no fake
+(phase C, 2026-12-26)."""
 FAKE = FAKES / "loop_seq.py"
 REPO = Path(__file__).resolve().parents[2]
-"""The real repo root (the integration tests read it; the unit tests never do)."""
+"""The real repo root (the integration tests read it; the unit tests read IMPORT_SCRIPT of it and nothing else)."""
 
 FROZEN_PLAN: Json = {
     "seq": "tiny",
@@ -87,8 +91,8 @@ def wait_record(d: Path, rid: str, timeout: float = 30.0) -> Json:
 
 
 def make_root(base: Path) -> Path:
-    """A repo root: reveal.py and AGENTS.md stubs, benchmarks/runs/, one frozen plan, the fakes of FAKE_TABLE and the
-    python."""
+    """A repo root: reveal.py and AGENTS.md stubs, benchmarks/runs/, one frozen plan, the fakes of FAKE_TABLE, the real
+    fixture_import.py and the python."""
     r = base / "repo"
     (r / "benchmarks/runs").mkdir(parents=True)
     (r / "reveal.py").write_text("# a stub: the marker of a Reveal repo root\n")
@@ -100,6 +104,7 @@ def make_root(base: Path) -> Path:
         if (FAKES / name).is_file():
             (r / dest).parent.mkdir(parents=True, exist_ok=True)
             (r / dest).write_text((FAKES / name).read_text())
+    (r / IMPORT_SCRIPT).write_text((REPO / IMPORT_SCRIPT).read_text())
     py = r / ".venv/bin/python"
     py.parent.mkdir(parents=True)
     py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')  # the main venv's python, played by this one

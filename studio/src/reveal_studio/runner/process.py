@@ -2,12 +2,13 @@
 
 Every heavy call is a subprocess of the main venv's python in its own process group, with stdout and stderr in the
 record's log.txt. A stage's outputs are written to a `.part` path and renamed on exit 0, so an output that exists is
-one that finished; `done` marks the record. A finished render is never overwritten (a new name); a rerun of the
-registration moves the previous prep aside (in/<seq>_prev_<stamp>, keys.jpg copied forward), a rerun of the readers
-replaces its folder, and a new page keeps the previous one beside its record and under its round. After a restart a
-`running` or `cancelling` record whose process is gone is reconciled from its files (done, refused, cancelled) or
-marked lost, never left pending. A record names the server that runs it (`server_pid`, `server_started`): another
-server leaves it alone while that one lives, and takes it over once it is gone (backlog T88, T119).
+one that finished; `done` marks the record. A finished render is never overwritten (a new name), nor is the output of a
+stage that carries `keep` (the align flow's completed export); a rerun of the registration moves the previous prep
+aside (in/<seq>_prev_<stamp>, keys.jpg copied forward), a rerun of the readers replaces its folder, and a new page keeps
+the previous one beside its record and under its round. After a restart a `running` or `cancelling` record whose process
+is gone is reconciled from its files (done, refused, cancelled) or marked lost, never left pending. A record names the
+server that runs it (`server_pid`, `server_started`): another server leaves it alone while that one lives, and takes it
+over once it is gone (backlog T88, T119).
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, inside, log, md5_file, now_iso, read_json, rel, stamp, tail_lines, write_json
 from reveal_studio.jobs.candidates import candidates, rounds
+from reveal_studio.jobs.grades import write_import_request
 from reveal_studio.jobs.plans import run_warnings
 from reveal_studio.jobs.records import outputs_of, progress_of, record_dir, records
 from reveal_studio.jobs.rounds import open_round
@@ -74,6 +76,27 @@ def _remove(p: Path) -> None:
         shutil.rmtree(p)
     else:
         p.unlink()
+
+
+def link_inputs(names: list[str], inputs: list[Json], folder: Path, root: Path) -> None:
+    """The files a script reads from the folder it writes into (a stage's `links`; wall_pairs.py verify-after reads the
+    stills it measures there), each a relative link to the run's last input of that name, so the export they belong to
+    is only read. A relative link holds when the .part folder is renamed beside itself."""
+    by_name = {Path(i["path"]).name: root / i["path"] for i in inputs}
+    folder.mkdir(parents=True)
+    for name in names:
+        os.symlink(os.path.relpath(by_name[name], folder), folder / name)
+
+
+def drop_work(folder: Path, names: list[str]) -> None:
+    """Takes the links and the stage's `scratch` out of a .part folder whose run ended: its result alone is kept. A
+    failed run leaves no result, so its folder goes once it is empty; its log says why it failed."""
+    for name in names:
+        p = folder / name
+        if p.is_symlink() or p.exists():
+            shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+    if names and folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
 
 
 def _written_since(p: Path, term: str | None, rec: Json) -> bool:
@@ -139,7 +162,7 @@ class Runner:
             if not script.is_file():
                 raise StudioError(f"{argv[1]} is missing: the {stage['name']} stage cannot start", 409)
             script_md5 = md5_file(script)
-            if out_final.exists() and stage["name"] == "render":
+            if out_final.exists() and (stage["name"] == "render" or stage.get("keep")):
                 raise StudioError(
                     f"{self._rel(out_final)} exists: choose another name (a finished render is never overwritten)", 409
                 )
@@ -154,6 +177,9 @@ class Runner:
                     shutil.copy2(out_final, rec_dir / previous)
             elif out_part.exists():
                 _remove(out_part)
+            links = list(stage.get("links") or [])
+            if links:
+                link_inputs(links, inputs, out_part, self.settings.root)
         except StudioError:
             shutil.rmtree(rec_dir, ignore_errors=True)
             raise
@@ -192,6 +218,8 @@ class Runner:
         if in_place:
             rec["in_place"] = True
             rec["previous"] = previous
+        if links or stage.get("scratch"):
+            rec["work"] = links + list(stage.get("scratch") or [])  # finalize takes these out of the finished folder
         self.procs[rid] = p  # before the record: a poll that reads a running record finds its child here
         write_json(rec_dir / "stage.json", rec)
         threading.Thread(target=self._wait, args=(d, rid, p), daemon=True).start()
@@ -272,6 +300,7 @@ class Runner:
                     else:
                         out_final.unlink()
                 if not in_place and not moved:
+                    drop_work(out_part, rec.get("work") or [])
                     os.replace(out_part, out_final)
                 rec["state"] = "done"
                 if rc is None:
@@ -307,6 +336,8 @@ class Runner:
             else:
                 rec["state"] = "failed"
                 rec["reason"] = (lines[-1] if lines else f"exit {rc} with an empty log")[-300:]
+                if out_part is not None:
+                    drop_work(out_part, rec.get("work") or [])
             rec["ended"] = now_iso()
             try:
                 rec["wall_s"] = round(
@@ -326,7 +357,12 @@ class Runner:
                 except Exception as e:  # a full disk: a page without a round is no finished page, and a rerun opens one
                     (rec_dir / "done").unlink(missing_ok=True)
                     rec["state"] = "failed"
-                    rec["reason"] = f"the page was written and its round did not open: {type(e).__name__}: {e}"
+                    what = (
+                        "the photos are in fixtures/ and the request for their row was not written"
+                        if rec["stage"] == "import_fixture"
+                        else "the page was written and its round did not open"
+                    )
+                    rec["reason"] = f"{what}: {type(e).__name__}: {e}"
             write_json(rec_dir / "stage.json", rec)
         if (
             rec["state"] == "done" and out_final is not None
@@ -385,12 +421,16 @@ class Runner:
         return disk.get("state") not in (None, "running", "cancelling")
 
     def after_done(self, d: Path, rec: Json) -> None:
-        """What a finished stage adds to the job: a page opens a round (jobs/rounds.py: page.md5 beside the page).
+        """What a finished stage adds to the job: a page opens a round (jobs/rounds.py: page.md5 beside the page), and a
+        pair copied into fixtures/ writes the request for its catalogue row (jobs/grades.py; phase C, decision 13a).
         finalize calls it under the state lock before the record reads `done`, so a page that is done has its round
         (T134); nothing here takes that lock."""
-        if rec["stage"] != "page":
+        if rec["stage"] not in ("page", "import_fixture"):
             return
         job: Json = read_json(d / "job.json")
+        if rec["stage"] == "import_fixture":
+            write_import_request(self.settings, d, job, rec["id"])
+            return
         page = self.settings.root / rec["out_final"]
         variants = list(rec["knobs"].get("variants") or [])  # [] = every full render in name order (backlog T76)
         names = variants or [c["name"] for c in candidates(self.settings, d, job) if c["kind"] == "full"]

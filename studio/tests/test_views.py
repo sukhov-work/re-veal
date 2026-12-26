@@ -24,6 +24,7 @@ from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.loop import LOOP_STAGES
 from reveal_studio.runner.argv import ScriptFlags
 from reveal_studio.runner.process import Runner
+from reveal_studio.views import align as align_views
 from reveal_studio.views import director as director_views
 from reveal_studio.views import job as job_views
 from reveal_studio.views import pair as pair_views
@@ -566,6 +567,7 @@ def test_the_render_view_dispatches_by_flow() -> None:
         "loop": render_module.loop_render_view,
         "pair": pair_views.render_view,
         "director": director_views.render_view,
+        "align": align_views.render_view,
     } == render_module.RENDER_VIEWS
 
 

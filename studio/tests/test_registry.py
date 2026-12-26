@@ -16,8 +16,10 @@ from reveal_studio.registry import loop
 from reveal_studio.registry.entries import merge_hints
 from reveal_studio.registry.flows import ALL_FLOWS, FLOWS, STAGE_NAMES, stage_def, stage_order
 from reveal_studio.registry.hints import HINTS, LOOP_HINTS
+from reveal_studio.registry.hints_align import HINTS as ALIGN_HINTS
 from reveal_studio.registry.hints_director import HINTS as DIRECTOR_HINTS
 from reveal_studio.registry.hints_pair import HINTS as PAIR_HINTS
+from reveal_studio.registry.hints_shell import HINTS as SHELL_HINTS
 from reveal_studio.registry.loop import LOOP_STAGES, STAGE_ORDER
 from reveal_studio.registry.rulings import RULINGS, Ruling, is_stage_knob
 from reveal_studio.registry.schema import (
@@ -168,8 +170,10 @@ def test_the_hint_tables_are_disjoint_and_merged_into_one() -> None:
     """HINTS is the loop's rows and each flow's, every key once. Mutation: a key added to hints_pair.py that the loop
     already holds fails the import (merge_hints raises); a merge that dropped a table turns the count red."""
     assert len(LOOP_HINTS) == LOOP_HINT_COUNT
-    assert len(HINTS) == len(LOOP_HINTS) + len(PAIR_HINTS) + len(DIRECTOR_HINTS)
-    assert set(HINTS) == set(LOOP_HINTS) | set(PAIR_HINTS) | set(DIRECTOR_HINTS)
+    # 2026-12-26: the shell's table joins (hints_shell.py: the start screen, the next bar, the folding inspector)
+    tables = (LOOP_HINTS, PAIR_HINTS, DIRECTOR_HINTS, SHELL_HINTS, ALIGN_HINTS)
+    assert len(HINTS) == sum(len(t) for t in tables)
+    assert set(HINTS) == set().union(*tables)
     assert all(HINTS[k] is LOOP_HINTS[k] for k in LOOP_HINTS)
     with pytest.raises(ValueError, match=r"hint keys in two flows' tables: \['chip.done'\]"):
         merge_hints({"chip.done": {"what": "a"}}, {"chip.done": {"what": "b"}})
@@ -212,8 +216,9 @@ def test_every_chip_text_of_the_page_resolves_to_a_hint_row() -> None:
     literals: set[str] = set()
     for p in sorted((WEB / "js").glob("*.js")):
         literals |= set(re.findall(r"chip\('([^'+]+)'(?:,'[^']*')?\)", p.read_text()))
-    # the scans find something (2026-11-05: 6 words, 14 states, 14 literal texts), so an empty result cannot pass
-    assert len(words) >= 5 and len(states) >= 12 and len(literals) >= 12
+    # the scans find something (2026-11-05: 6 words, 14 states, 14 literal texts; 2026-12-26: 11 literal texts, since
+    # core.js's stateChip draws a state's display word with the state's own key), so an empty result cannot pass
+    assert len(words) >= 5 and len(states) >= 12 and len(literals) >= 10
     keys = {f"chip.{w}" for w in words} | {f"chip.{x}" for x in states} | {_chip_key(x, words) for x in literals}
     missing = sorted(k for k in keys if k not in HINTS)
     assert not missing, f"chips whose hint key has no row: {missing}"
@@ -351,8 +356,8 @@ def test_stage_def_finds_a_stage_and_refuses_an_unknown_one() -> None:
     with pytest.raises(StudioError) as e:
         stage_def("loop", "warp")
     assert e.value.code == 404
-    with pytest.raises(StudioError, match="no flow 'align'") as e2:
-        stage_def("align", "render")
+    with pytest.raises(StudioError, match="no flow 'warp'") as e2:
+        stage_def("warp", "render")
     assert e2.value.code == 404
 
 

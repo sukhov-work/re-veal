@@ -14,8 +14,10 @@ from __future__ import annotations
 from typing import Any
 
 from reveal_studio.registry.entries import H, merge_hints
+from reveal_studio.registry.hints_align import HINTS as ALIGN_HINTS
 from reveal_studio.registry.hints_director import HINTS as DIRECTOR_HINTS
 from reveal_studio.registry.hints_pair import HINTS as PAIR_HINTS
+from reveal_studio.registry.hints_shell import HINTS as SHELL_HINTS
 
 LOOP_HINTS: dict[str, dict[str, Any]] = {
     # the plan's keys (SCHEMA.md)
@@ -1208,4 +1210,4 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
 }
 
-HINTS: dict[str, dict[str, Any]] = merge_hints(LOOP_HINTS, PAIR_HINTS, DIRECTOR_HINTS)
+HINTS: dict[str, dict[str, Any]] = merge_hints(LOOP_HINTS, PAIR_HINTS, DIRECTOR_HINTS, SHELL_HINTS, ALIGN_HINTS)

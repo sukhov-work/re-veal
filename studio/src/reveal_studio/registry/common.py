@@ -20,7 +20,8 @@ VERDICT_STAGE: dict[str, Any] = {
     "backend": "reveal.py align",
     "script": "reveal",
     "terminal": "metrics.json",
-    "identity": ["metrics.json"],
+    # metrics.json holds a random `id`, so it differs on every run; the two stills repeat byte for byte (2026-12-26)
+    "identity": ["before.jpg", "after_aligned.jpg"],
     "what": "Reveal's strict alignment of B onto A, run on demand. A refusal ends with a FAILED: line, which says why: most often the photos share too little detail to align. On success it writes metrics.json and two full-resolution aligned stills, the align flow's outputs.",
     "knobs": [],
 }

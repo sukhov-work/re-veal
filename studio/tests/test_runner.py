@@ -28,7 +28,7 @@ from reveal_studio.jobs.store import create_director_job, create_job, create_pai
 from reveal_studio.registry.common import VERDICT_STAGE
 from reveal_studio.registry.entries import K
 from reveal_studio.registry.flows import stage_def
-from reveal_studio.runner import argv_common, argv_director, argv_loop, argv_pair
+from reveal_studio.runner import argv_align, argv_common, argv_director, argv_loop, argv_pair
 from reveal_studio.runner.argv import ScriptFlags, builder_of, coerce, flags_of, probe_script_flags
 from reveal_studio.runner.lock import LockHeld, take_lock
 from reveal_studio.runner.process import Runner, started_at
@@ -699,7 +699,8 @@ def test_the_verdict_runs_reveal_align_on_a_pair_job(settings: Settings, runner:
     assert (d / "verdict" / "metrics.json").is_file() and not (d / "verdict.part").exists()
     assert (d / "stages" / rec["id"] / "done").exists()
     again = wait_record(d, runner.start_stage(d, j, VERDICT_STAGE, {})["id"])
-    # the identity pattern metrics.json comes from the shared stage: the rerun replaced the folder and says so
+    # the identity comes from the shared stage: the two stills. Mutation: metrics.json there, whose random `id`
+    # differs on every run (applied on 2026-12-26: this line went red)
     assert again["unchanged_from"] == rec["id"] and (d / "verdict" / "metrics.json").is_file()
 
 
@@ -789,8 +790,9 @@ def test_argv_for_routes_a_shared_stage_before_the_flow_module() -> None:
     assert builder_of("loop", "render") is argv_loop.argv_for
     assert builder_of("pair", "render") is argv_pair.argv_for
     assert builder_of("director", "render") is argv_director.argv_for
-    with pytest.raises(StudioError, match="no argv for the align flow") as e:
-        builder_of("align", "render")
+    assert builder_of("align", "render") is argv_align.argv_for
+    with pytest.raises(StudioError, match="no argv for the warp flow") as e:
+        builder_of("warp", "render")
     assert e.value.code == 501
 
 
