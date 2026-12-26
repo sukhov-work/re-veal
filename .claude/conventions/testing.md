@@ -2,7 +2,7 @@
 
 The gate is `harness.py`: numbered assertions with synthetic inputs of known ground truth,
 monkeypatched optional layers, and a real HTTP round-trip against the stdlib server. Coverage map:
-`HANDOFF.md §7`, the one place the count lives. As of 2026-12-26: 102 passed, 0 failed, 118 s wall
+`HANDOFF.md §7`, the one place the count lives. As of 2026-12-26: 108 passed, 0 failed, 118 s wall
 (Apple Silicon, torch present, run alone; 82 checks took 62.7 s on 2026-09-13).
 
 ## Rules the existing checks follow — match them
@@ -18,7 +18,7 @@ monkeypatched optional layers, and a real HTTP round-trip against the stdlib ser
   a flag.
 - A calibrated scenario (section N, checks 56–58) states what strict must REFUSE and what loose
   must ALIGN; a new mode gets its own three: one strict refuses / new aligns, one genuinely
-  perturbed pair, one that must still pass in strict. Section R (83–102, 2026-12-26) is the worked
+  perturbed pair, one that must still pass in strict. Section R (83–108, 2026-12-26) is the worked
   example: 86 and 87 (strict does not pass, or passes far off), 88 (a second plane), 89 (nothing
   repainted, strict still passes). It judges strict by its plane error, since a pass can sit on the
   wrong plane.
@@ -26,7 +26,9 @@ monkeypatched optional layers, and a real HTTP round-trip against the stdlib ser
   the keys of the status and the metrics with pinned copies, and check 93 compares the default
   stills byte for byte. A `CFG` or `loose` change therefore edits check 83 with its decision line.
 - A check that needs the learned matcher sits in a block that says which numbers it skipped when
-  the matcher is absent (sections Q and R).
+  the matcher is absent (sections Q and R). The last line of the run counts the skipped ones too.
+- A guard is checked over every case it names, not one: check 103 tries each output name in all 24
+  sets of mode, frame and options, and check 104 compares that list with the files runs really wrote.
 
 ## The second harness: `transitions_harness.py` (Gate 1b)
 Same working method, its OWN check space (1–43 as of 2026-09-14, never reused either), ~8 s, no

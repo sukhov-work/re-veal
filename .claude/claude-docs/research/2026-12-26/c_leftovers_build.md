@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_leftovers_build.md (gitignored); written on 2026-12-26 by the leftovers builder, for the brief briefs/w2a_leftovers_build.md; evidence beside the original: c_build_bytes/; the code is in commit c404ac1; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_leftovers_build.md (gitignored). Its author is the leftovers builder. Its brief is briefs/w2a_leftovers_build.md. The evidence stays beside the original: c_build_bytes/. For the record: the code is in commit c404ac1. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 
 # Phase B's leftovers, built in the studio package on 2026-12-26
 

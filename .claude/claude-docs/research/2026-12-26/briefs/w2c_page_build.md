@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w2c_page_build.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w2c_page_build.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
 
 # Brief P1: the page's new structure (a builder; you own the page under `studio/src/reveal_studio/web/` and `registry/hints_shell.py`; report `../c_page_build.md`)
 

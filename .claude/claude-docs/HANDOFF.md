@@ -90,7 +90,13 @@ Every job carries a mode; `profile(mode)` overlays CFG.
   residual stage. `passed` needs 12 agreeing held-out windows, an rmse of
   2.0 work px or less, and 0.85 of the held-out windows within 3 px.
   Without an outline, the learned dependencies or the weights it refuses
-  with a plain message. The page does not list it, and `POST /api/job`
+  with a plain message. Since commit 29ffc56 the same day it also refuses,
+  before any matching, an outline that cannot hold 12 match windows at each
+  level, two across and two down at the least. The smallest square outline
+  that always held them was 720 px; one of 600 px never did. When the
+  matcher finds nothing, the mode runs it on the warmup's self-test pair
+  and names the matcher, not the photos, if that fails too.
+  The page does not list it, and `POST /api/job`
   with this mode answers 400. Section 11 (2026-12-26) has the rulings.
 
 Mode travels as a multipart field on upload (unknown values fall back to
@@ -383,7 +389,7 @@ Verified end to end by harness 81: with `socket.socket` and
 | 26 | Warmup runs a real forward pass, not just a download | construct the models and assume | Construction only proves the CHECKPOINTS resolve; only inference proves nothing else is fetched lazily. Any hidden fetch then happens at setup, loudly |
 | 27 | Runtime refuses to download (manifest-gated) | let torch.hub fetch on demand | A job that quietly waits on the network is worse than one that says "run setup": offline is a promise, not a best effort |
 
-## 7. Harness (harness.py, 102 checks since 2026-12-26; the founding 82 passed in-sandbox)
+## 7. Harness (harness.py, 108 checks since 2026-12-26; the founding 82 passed in-sandbox)
 
 Coverage: multipart parser binary-safety (1-5); decode router incl. EXIF
 orientation, HEIC roundtrip, rawpy routing + absence, bad types (6-11);
@@ -450,6 +456,18 @@ skipped, and the line says SKIPPED.
 
 24 mutations were applied. None turned check 89 red by itself (backlog
 T142).
+
+**Added the same evening: checks 103-108** (commit 29ffc56, after the
+review of the slice). None needs the learned matcher. A run never writes
+over one of its two photos: 392 runs over every output name, mode, frame
+and option are refused with the file untouched (103), and the list of
+names is the list the runs really write (104). The surface fit is refused
+when it bends AFTER out of shape (105), when a coat hides the relief or the
+windows lie on one line, each in its own words (106), and for an outline outside the photo, without area or too small (107). A
+matcher that fails is named as the cause (108). Check 98 lost a clause
+that was false on real pairs: it now asks for the points to lie within the
+reported rmse only where ECC gave no result. A mutation now turns 89 red,
+together with 90 and 92; none that only 89 sees is known.
 
 Honest gaps, same class as the organizer's: no real HEIC-from-iPhone, DNG,
 or ARW file has ever been decoded in a test (rawpy is exercised via a
@@ -550,3 +568,7 @@ anti-slop prose, scope discipline).
 | 2026-12-26 | **An export on the AFTER photo's frame, beside invariant 3** (plan row E4). Owner, 2026-11-18: "lets add it". `align --frame after` works with every mode and is off by default. On the default path BEFORE stays the reference frame and the stills keep their bytes (harness 93). `H` stays B->A; the export warps BEFORE by its inverse. It writes `after.png` (the photo as decoded), `before_aligned.png` (black where BEFORE has no pixel) and `before_coverage.png`. Exposure matching is off, since it recolours AFTER. The video uses the largest rectangle BEFORE covers. Real-pair-VERIFIED: the pixels of `after.png` equal the decoded source on both wall pairs and on eight more real pairs. BEFORE covers 79.14 % and 97.92 % of the two wall frames. A kept residual field under this option is harness-tested only (95), since no real pair that ran kept one. | DECISIONS 2026-12-26; commit 8a82c97; harness 91, 93–95 |
 | 2026-12-26 | **Outputs and inputs for the studio, off by default.** Owner, 2026-12-26: "Outputs and fine-tune (Recommended)". `align --emit` also writes `geometry.json` (the inlier points, `H`, the crop), `change_mask.png` and `before_full.jpg`. `H` in that file is the homography the stills use, after ECC, while `rmse_px` is measured before ECC. On `match_4` the points read 1.31 work px under `H` against the reported 0.79. The page's seven sliders become options: `--dx --dy --rot --scale --kh --kv --exposure`. A value outside the page's limits is refused, not clamped. The new mode also writes `H.npy` and `matches.npz`, which `scripts/research/wall_pairs.py render-after --fit` reads. The smooth field and the completion of BEFORE stay in that script (owner: "Keep it in the script (Recommended)"), so invariant 5 and decisions 16, 18 and 20 are not reopened. | DECISIONS 2026-12-26; commit 8a82c97; harness 98–102; `.claude/conventions/contracts.md` |
 | 2026-12-26 | **The harness has 102 checks and takes about two minutes.** Section R holds the new 20 (section 7). Run alone it took 118 s (the builder's final log) and 115 s (the commit message). The same day the 82 checks took 40 s and 53 s. `VERSION` stays 1.5.0; the bump section 10 asks for is backlog T140. | DECISIONS 2026-12-26; commit 8a82c97; `benchmarks/runs/2026-12-26/studio/agents/tool_runs/harness_final.log` (local) |
+| 2026-12-26 | **`align` never writes over one of its two photos** (invariant 2). A run whose `--out` was the photos' own folder replaced a photo named like an output: `before.jpg` since the first version, `after.png` since `--frame after`. The Fable review of the slice found it, the round's one MAJOR. `keep_originals` (`reveal.py:3088`) now runs before the output folder is made. It compares every name this run's options will write with both photos, by the file and not by the text, so a link and another letter case are seen too. A hit ends with exit 2 and "Choose another --out folder." A third photo in that folder is still replaced (backlog T171). The page cannot collide: each upload gets a folder of its own. | DECISIONS 2026-12-26; commit 29ffc56; harness 103, 104; `research/2026-12-26/c_review_tool.md`, `c_tool_fixes.md` |
+| 2026-12-26 | **Three refusals of the mode `surface` name their real cause**, and the row of the mode above gets two sentences it lacked. A matcher that fails, an outline too small for the match windows, and an outline without area no longer read as a lack of relief (section 2a). The mode matches by correlation on the repainted subject itself. Decision 1 (pixel metrics on the periphery only) and decision 17 (photometric stages never see the changed subject) therefore hold for `reshot` and `loose` only. | commit 29ffc56; harness 85, 105–108; `research/2026-12-26/c_review_tool.md`, finding 16 |
+| 2026-12-26 | **What the floors of the mode `surface` rest on**, from the review; both stay. The floor of 0.85: the population moved by 3 px was shifted after the fit, so the tool cannot give such a result itself. With AFTER bent and the whole fit run again, the share reads 0.859 to 0.980 at 2 px (4 of 4 pass), 0.478 to 0.861 at 4 px (`wall_2` passes, 3 fail) and 0.290 to 0.698 at 6 or 10 px (8 of 8 fail). The floor of 12 agreeing windows was copied from `loose`, where it counts feature inliers, and has no derivation of its own. Every good fit has 49 to 173, but the scene of check 88 with 14. | `research/2026-12-26/c_review_tool.md`, findings 4 and 5; `c_tool_fixes.md`, "The two floors"; backlog T168 |
+| 2026-12-26 | **The harness has 108 checks**, 118 s alone (section 7). The default path of `reshot` and `loose` gives the same bytes as before the fix round: `match_4` keeps 481 inliers, 0.79 px and 94. | commit 29ffc56; `research/2026-12-26/c_tool_fixes.md` |

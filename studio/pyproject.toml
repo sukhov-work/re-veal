@@ -1,7 +1,7 @@
 [project]
 name = "reveal-studio"
 version = "0.2.0"
-description = "The studio: one local page over Reveal's flows (the loop, the pair transition, the director plan), served on 127.0.0.1."
+description = "The studio: one local page over Reveal's flows (a before and an after lined up, the loop, the pair transition, the director plan), served on 127.0.0.1."
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 # The same pins as ../requirements.txt, so a thumbnail decodes as the main venv decodes it.

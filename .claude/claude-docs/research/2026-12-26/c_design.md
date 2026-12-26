@@ -3,7 +3,7 @@ reader: the builders of phase C (cold), then the reviewer and the next session t
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_design.md (gitignored); written on 2026-12-26 by the main thread of the session, from the five reports of the first wave, for no brief; evidence beside the original: none of its own; the probes of the first wave; the owner answered its four questions the same day (DECISIONS 2026-12-26, fourth line); a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_design.md (gitignored). Its author is the main thread of the session, from the five reports of the first wave. It had no brief. The evidence stays beside the original: none of its own; the probes of the first wave. For the record: the owner answered its four questions the same day (DECISIONS 2026-12-26, fourth line). This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the main thread of the 2026-12-26 session from the wave-1 reports beside this file: c_align_research.md, c_tool_research.md, c_ux_critique.md, c_function_inventory.md, c_leftovers.md. It fixes the shared shapes before any builder starts. A builder that finds a contract here wrong stops and reports; it does not pick another shape. -->
 
 # Phase C design: the align flow, the revamp of the page, the slice of the tool

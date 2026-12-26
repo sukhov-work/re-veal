@@ -3,7 +3,7 @@ reader: the main thread that commits the slice, then a cold session
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_tool_build.md (gitignored); written on 2026-12-26 by the builder of the slice of reveal.py (Opus 5.6), for the brief briefs/w2b_tool_build.md; evidence beside the original: tool_baseline/ and tool_runs/; the code is in commit 8a82c97; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_tool_build.md (gitignored). Its author is the builder of the slice of reveal.py (Opus 5.6). Its brief is briefs/w2b_tool_build.md. The evidence stays beside the original: tool_baseline/ and tool_runs/. For the record: the code is in commit 8a82c97. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the W2-B builder (Opus 5.6). It edited reveal.py, harness.py and scripts/research/wall_pairs.py, and wrote tool_baseline/ and tool_runs/ beside this file. Nothing was committed. -->
 
 ## Findings: the slice of `reveal.py`

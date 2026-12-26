@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w1d_leftovers.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w1d_leftovers.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
 
 # Brief W1-D: phase B's leftovers and the open studio rows, verified and sorted (read-only; report `../c_leftovers.md`)
 

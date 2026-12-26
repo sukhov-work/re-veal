@@ -3,7 +3,7 @@ reader: the main thread of the 2026-12-26 session, then a later loop session, co
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_loops_lessons.md (gitignored); written on 2026-12-26 by the loops docs subagent, for the brief briefs/w1e_loops.md; evidence beside the original: the run folders of the fir and snowman loops; its additions are in commit 9ab9de4; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_loops_lessons.md (gitignored). Its author is the loops docs subagent. Its brief is briefs/w1e_loops.md. The evidence stays beside the original: the run folders of the fir and snowman loops. For the record: its additions are in commit 9ab9de4. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 # The lessons of the fir and snowman loops, moved into the loops playbook
 
 ## Findings: track W1-E (docs)

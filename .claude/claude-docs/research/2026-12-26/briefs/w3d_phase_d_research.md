@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w3d_phase_d_research.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w3d_phase_d_research.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
 
 # Brief D0: phase D of the studio, researched and designed for its build (read-only; report `../d_research.md`)
 

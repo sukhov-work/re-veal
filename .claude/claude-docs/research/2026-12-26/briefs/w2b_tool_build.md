@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w2b_tool_build.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w2b_tool_build.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
 
 # Brief T1: the slice of `reveal.py` (a builder; you own `reveal.py`, `harness.py` and `scripts/research/wall_pairs.py`; report `../c_tool_build.md`)
 

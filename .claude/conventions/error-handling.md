@@ -17,5 +17,11 @@
   the fixed allow-list; body cap 2 GiB; unknown `mode` falls back to `reshot` (check 62) — a bad
   value degrades, it does not 500. One known mode is refused: `mode=surface` answers 400 and leaves no job, because an
   upload carries no outline (check 85, 2026-12-26).
+- Name the cause, not the symptom. A `None` from the learned matcher can mean "no match" or "the
+  matcher failed"; the mode `surface` runs it on the self-test pair to tell them apart (check 108).
+  A limit of the method (an outline too small for the match windows) is tested before the work and
+  says its sizes (check 107).
+- Originals: a command that takes an output folder refuses, before it writes, a run that would
+  replace one of its inputs (`keep_originals`, checks 103 and 104).
 - Network: the runtime raises `AlignError("run ./setup.sh --learned")` rather than downloading
   (check 82). Any new dependency that fetches at first use is a bug by definition.

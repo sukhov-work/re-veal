@@ -97,7 +97,7 @@ components:
 
 # Design System: Reveal studio
 
-<!-- Written 2026-11-04 by the Claude Code session as the committed visual world for the UI rebuild; amended the same day after the comp build (`research/2026-11-04/comp_build.md`: the strip's height, the faint and failed colours' contrast, the selected-and-generated rule) and its critique (`comp_critique.md`: the viewer's hierarchy, the tick floor, the focus ring on the thumb) (the "replace" path of impeccable's new-work: the incumbent pages are evidence, not the system). The build session applies it; the owner's eye on the first screens may amend it (a dated note here). Amended 2026-12-26 after the restructure he ordered ("Restructure inside the light table (Recommended)"; `research/2026-12-26/c_page_build.md`, `c_align_panels.md`): Layout, the stage strip, Buttons, Navigation, Inputs, the viewer, and four new components (the start screen, the next bar, the Judge panel, the drawing tool). No token in the frontmatter changed: the built sheets use the same values. -->
+<!-- Written 2026-11-04 by the Claude Code session as the committed visual world for the UI rebuild; amended the same day after the comp build (`research/2026-11-04/comp_build.md`: the strip's height, the faint and failed colours' contrast, the selected-and-generated rule) and its critique (`comp_critique.md`: the viewer's hierarchy, the tick floor, the focus ring on the thumb) (the "replace" path of impeccable's new-work: the incumbent pages are evidence, not the system). The build session applies it; the owner's eye on the first screens may amend it (a dated note here). Amended 2026-12-26 after the restructure he ordered ("Restructure inside the light table (Recommended)"; `research/2026-12-26/c_page_build.md`, `c_align_panels.md`): Layout, the stage strip, Buttons, Navigation, Inputs, the viewer, and four new components (the start screen, the next bar, the Judge panel, the drawing tool). No token in the frontmatter changed: the built sheets use the same values. Amended again that evening after the critique of the rebuilt page and its fix round (`c_critique_final.md`, `c_studio_fixes.md`): the bar on a narrow window, hints, refused fields, a changed setting, the "?" and the plan's bars. -->
 
 ## Overview
 
@@ -138,13 +138,13 @@ A neutral grey ramp that does not tint the photographs, one warm accent, and fiv
 - **Info** (#6aa9f0): a note, a link, an UNVERIFIED tag.
 - **Generated** (#b48ef0): any frame or pixel a model produced (RIFE in-betweens, a keyframe): the badge, the tick on a strip, the outline of the frame.
 - **Photo A** (#6aa9f0) and **Photo B** (#f0a06a): the two photographs' identities in overlays, the blend slider's ends, the timeline's ends.
-- **Overlay magenta** (#ff00ff, since 2026-11-05; not a token above): a mask laid over a photograph, and nothing else. It marks a matte in the director flow. In the align flow (2026-12-26) it marks the changed area and the part of Before that an export filled in. That part is made by a script, not by a model, so it is not violet.
+- **Overlay magenta** (#ff00ff, since 2026-11-05; not a token above): a mask laid over a photograph, and nothing else. It marks a matte in the director flow. In the align flow (2026-12-26) it marks the changed area and the part of Before that an export filled in; that second mask lies on Before's side of the wipe alone. That part is made by a script, not by a model, so it is not violet.
 - The points of a fit are drawn in photo A's blue, with a dark edge (2026-12-26).
 - Open since 2026-11-05 (backlog row T102): Info and Photo A share #6aa9f0, so an "unjudged" chip and a "draft 480" chip wear k0's blue; the owner decides which of the two changes.
 
 ### Named Rules
 **The Neutral Ground Rule.** Nothing behind or beside a photograph is tinted: the greys are neutral to 2 units of chroma. A photograph's colour is judged against grey.
-**The One Amber Rule.** Amber marks the action, the selection and the running task. It never decorates; a heading, a border or an icon is never amber. On a photograph it marks one thing, the shape being drawn (2026-12-26). A saved shape is drawn in the text colour over a dark edge, so it reads on any photo.
+**The One Amber Rule.** Amber marks the action, the selection and the running task. It never decorates; a heading, a border or an icon is never amber. On a photograph it marks one thing, the shape being drawn (2026-12-26). A saved shape is drawn in the text colour over a dark edge, so it reads on any photo. A changed setting is no longer amber: its name turns bold in the text colour, with a small square before it (the fix round of 2026-12-26).
 **The Generated Violet Rule.** Every model-made pixel on screen carries the violet mark where it is shown; a strip, a scrubber and a sheet all mark it the same way.
 
 ## Typography
@@ -159,7 +159,7 @@ A neutral grey ramp that does not tint the photographs, one warm accent, and fiv
 - **Title** (600, 1.25rem, 1.25): the job's name at the top of the work area; one per screen.
 - **Heading** (600, 1rem, 1.3): a stage's or a panel's name.
 - **Body** (400, 0.875rem, 1.45): notes, the skeptic's text, help lines; 65–75ch measure in prose panels.
-- **Label** (500, 0.75rem, 1.3, 0.01em): control labels, chips, table headers, the frame numbers under a strip; also the floor for axis ticks and tags (12 px; the comp's 11 px ticks were off the scale).
+- **Label** (500, 0.75rem, 1.3, 0.01em): control labels, chips, table headers, the frame numbers under a strip; also the floor for axis ticks and tags (12 px; the comp's 11 px ticks were off the scale). The "?" keeps to it since 2026-12-26: a 12 px glyph with 24 px or more around it to press.
 - **Data** (mono 400, 0.8125rem, 1.4): every number, hash, path and key; tabular numerals on; right-aligned in tables.
 
 ### Named Rules
@@ -168,7 +168,7 @@ A neutral grey ramp that does not tint the photographs, one warm accent, and fiv
 
 ## Layout
 
-A fixed three-region shell on a 27-inch display, 1440 px and wider: a 240 px left rail, the work area, and a 320 px right inspector. Since 2026-12-26 the work area holds, from the top, the job's head, the stage strip as one 44 px row in groups, the next bar, and the stage's panel, which starts at y 173 at every window size. With the large strip chosen the panel starts at y 353. The inspector's column closes when it has nothing to show, and the panel takes its width. The next bar stays in the window while the panel scrolls under it. With no job open the start screen takes the work area. At 1280 px and below the inspector sits under the panel; a "settings" button in the stage's head goes to it. The rail keeps its 240 px at every width; the collapse to icons below 1100 px, in this file since 2026-11-04, was never built. The spacing unit is 8 px: 4 inside controls, 8 between related controls, 16 between groups, 24 between regions, 40 around the work area. Tables run at 13 px with 4 px cell padding and may exceed 120ch. A selected tile or frame has a 2 px amber outline.
+A fixed three-region shell on a 27-inch display, 1440 px and wider: a 240 px left rail, the work area, and a 320 px right inspector. Since 2026-12-26 the work area holds, from the top, the job's head, the stage strip as one 44 px row in groups, the next bar, and the stage's panel, which starts at y 173 at every window size. With the large strip chosen the panel starts at y 353. The inspector's column closes when it has nothing to show, and the panel takes its width. The next bar stays in the window while the panel scrolls under it. Under 1200 px the bar takes two lines, so its sentence is read whole beside four buttons. With no job open the start screen takes the work area. At 1280 px and below the inspector sits under the panel; a "settings" button in the stage's head goes to it and, on an export, prints the chosen frame and shape. At that size the next bar leaves the window once you scroll down to the inspector. The rail keeps its 240 px at every width; the collapse to icons below 1100 px, in this file since 2026-11-04, was never built. The spacing unit is 8 px: 4 inside controls, 8 between related controls, 16 between groups, 24 between regions, 40 around the work area. Tables run at 13 px with 4 px cell padding and may exceed 120ch. A selected tile or frame has a 2 px amber outline.
 
 ## Elevation & Depth
 
@@ -204,7 +204,10 @@ Right angles softened to 3 px on controls and 6 px on floating overlays; 1 px bo
 ### Inputs / Fields
 - **Style:** the ground colour inside a 1 px line border, 3 px radius, data type, 4 × 8 px padding; a unit label to the right in the muted colour. A closed set is a list, and a stated range gets a slider beside its number (both built 2026-12-26). A field for a plan or a box takes the full width, and its title holds the whole value.
 - **Focus:** the border turns amber; no glow.
-- **Error / Disabled:** a failed-colour border and a message beneath naming the problem and the fix; disabled at 40 % opacity.
+- **Error / Disabled:** a failed-colour border and a message beneath naming the problem and the fix; disabled at 40 % opacity. Built for the start forms and the settings on 2026-12-26: a refusal names its field, which takes the border, the sentence and the focus.
+
+### Hints
+The popover's title is the control's own words, in the body type. What it does stands under it, with the default and the range. The key, the stage that reads it and its source are for a session: they show on a press of the "?" or while Option is held (2026-12-26). A stage's own text for a programmer opens from its "?", not from the panel.
 
 ### Navigation
 - The rail, from the top (2026-12-26): "new…", what runs with its elapsed seconds, what waits for Claude, the jobs grouped by scene with a filter field, then the models in one line that opens and the list of keys. The two middle lists vanish when they are empty. A job's row says in one phrase where the job stands. The current job's row has the amber selection bar on its left edge at 2 px (the one place a coloured edge is allowed, and only at 2 px). Keyboard: the list is one Tab stop; up and down move the selection, Enter opens.
@@ -217,13 +220,13 @@ One tile per stage of the job's pipeline, left to right, in two sizes since 2026
 Both follow the same rules. The selected stage has the amber outline; a failed stage the failed outline; a stage with generated content the violet tick. A frame that is both selected and generated carries the violet outline inside the frame and the amber ring outside it (the comp's rule, kept). Clicking a tile opens the stage's panel; "rerun from here" lives in the graph, and a plain rerun in the next bar. The same component shows a render's frames (every frame or every Nth, generated frames outlined violet) and a round's candidates.
 
 ### The start screen (2026-12-26)
-Four tiles in one row, one per task, in the strip's own style and never as cards. A tile shows a frame of the last clip of its kind, the task as a sentence ("Line up a before and an after"), and what the task takes. A press opens the task's form under the row, with the paths used before as ghost buttons. Below stands a table, one row per scene, newest first: a thumbnail, the name, the kind, the date, where it stands. Older jobs of a scene open from a button in its row.
+Four tiles in one row, one per task, in the strip's own style and never as cards. A tile shows a frame of the last clip of its kind, the task as a sentence ("Line up a before and an after"), and what the task takes. A press opens the task's form under the row, with the paths used before as ghost buttons. Below stands a table, one row per scene, newest first: a thumbnail, the name, the kind, the date, where it stands. Older jobs of a scene open from a button in its row. A line under the forms says what this browser keeps, with "forget these" beside it. A browser that has opened a job before starts on that job, not here.
 
 ### The next bar (2026-12-26)
 One panel-grey line under the strip with a 1 px strong border, on every stage. On the left the next step as a sentence and under it the reason, in the muted colour. On the right the amber button and the plain ones beside it. A failure or a missed bar turns the border to the failed colour. While a stage runs, a 2 px amber progress line lies on the bar's lower edge, and the bar speaks to a screen reader. The page speaks to its reader as "you", and every state is a word ("not yet", "out of date", "still 1 not lined up").
 
 ### The Judge panel (2026-12-26)
-The second look, the review page and the grades in one panel. The clip or the built page stands on the left; on the right the three parts, one open and the others a line each, scroll in their own column (380 to 520 px). The clip never leaves the window while he writes about it.
+The second look, the review page and the grades in one panel. The clip or the built page stands on the left; on the right the three parts, one open and the others a line each, scroll in their own column (380 to 520 px). The clip never leaves the window while he writes about it. A form filled from an earlier round says so and saves nothing until it is touched. "leave it ungraded" asks once.
 
 ### Measure plots
 SVG line plots with axes, a baseline, the bar as a dashed line, markers for the frames the skeptic named; the step series, the seam, an object's stability per frame. Never a sparkline without axes.
@@ -231,7 +234,10 @@ SVG line plots with axes, a baseline, the bar as a dashed line, markers for the 
 ### The viewer and the scrubber
 One large frame under judgement fills the space between the strip and the axis (sized from the window); A and B are small beside it or the two ends of the wipe; the active comparator mode is drawn pressed; play and pause at 25 fps sit beside the scrubber. The scrubber is a range input over the render's frames, keyboard-steppable (left and right by one frame, shift by ten), the frame index and its t in data type, the plots beneath aligned to the same x; its focus ring sits on the thumb, never on the whole track (the comp's 1,832 px amber rectangle was the loudest thing on the screen, the critique of 2026-11-04). Since the fix round of 2026-11-05: the render's name, its modes, the sources A and B and the list of renders sit in a column of 300 to 400 px beside the frame. The frame's height comes from the window with a 240 px floor, so at 1280×800 the frame and its scrubber fit the window (backlog row T105 holds the trade: 17.8 % of the source on screen against 21.2 % below the fold). The violet outline marks the picture at fit and the box at 1:1 and 2×. Since the restructure of 2026-12-26 the loop's frame shows at 56.2 % of its source's height at 2560×1440, 35.2 % at 1440×900 and 29.5 % at 1280×800. In an align job the wipe has After on the left and Before on the right, as Reveal's own slider does.
 
-**Drawing on the picture** (2026-12-26). One shape at a time, a polygon or a box, over the picture at fit, 1:1 and 2×. The shape being drawn is amber, 2 px, with its next edge dashed; a saved outline is a line in the text colour, a box to keep a dashed one. Every line has a dark edge under it and keeps its width at each zoom. Mouse, keyboard and typed corners give the same shape. Save, undo and cancel stand in the next bar.
+**Drawing on the picture** (2026-12-26). One shape at a time, a polygon or a box, over the picture at fit, 1:1 and 2×. The shape being drawn is amber, 2 px, with its next edge dashed; a saved outline is a line in the text colour, a box to keep a dashed one. Every line has a dark edge under it and keeps its width at each zoom. Mouse, keyboard and typed corners give the same shape. Save, undo and cancel stand in the next bar. Since the fix round the same tool draws the loop's boxes: what must stay put, what is measured under each fit, and what the measure follows.
+
+### The loop's plan
+A bar holds the picture of the still it rests on, 44 px high, and its words. The plan's own keys and the plans of other scenes are folded (2026-12-26).
 
 ## Do's and Don'ts
 

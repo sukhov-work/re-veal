@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/briefs/w2a_leftovers_build.md (gitignored); a brief the main thread of the 2026-12-26 session wrote for a subagent; its relative paths (../) read from the original folder -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w2a_leftovers_build.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
 
 # Brief W2-A: phase B's leftovers in the package (a builder; report `../c_leftovers_build.md`)
 

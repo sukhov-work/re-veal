@@ -1,0 +1,18 @@
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/briefs/w6c_fix_verify.md (gitignored). The main thread of that session wrote it for a subagent. Its relative paths (../) read from the original folder. -->
+
+# Brief F2: finish the verification of the studio's fix round (report: complete `../c_studio_fixes.md` in place, and add `../c_studio_fixes_verify.md`)
+
+The builder of the fix round (brief `w6b_studio_fix.md`) ran out of context at 22:15 while it verified its final tree. Its edits are in the working tree, uncommitted (60 files). Its report `../c_studio_fixes.md` is written except for the line `FINALS` in its table "Gates", and its sentence "My server and my Chrome are stopped" is false: a studio server on port 8471 (root `f1/warm` in the session's scratchpad `/private/tmp/claude-501/s/276417728309/scratchpad/`) and a headless Chrome on port 9471 still run. Its last words were: "99 screen scans, 0 findings, and the control fired six times of six. The crawl is still running; after it I check the one failing key row." A claim of an agent that stopped early is not verified. You finish the verification, fix what it shows, and say plainly what you saw yourself.
+
+Keep your own context small: read `../c_studio_fixes.md` whole, then only what a check needs. Write each result into `../c_studio_fixes_verify.md` as soon as you have it, so nothing is lost if you stop.
+
+Do, in this order:
+1. Find the drive scripts and logs it left (`../fix_shots/drive/`: the crawl, the keys, the scans, `mutate.py`). Reuse its server and Chrome if they answer; otherwise stop them (only those two, by their pids from `scripts/session_sweep.sh`) and start your own on a free port with your own lock on the same clone. The clone must hold the working tree's page and package: check that the files under `f1/warm/studio/src/reveal_studio/` equal the real tree's (`diff -rq`), and refresh the clone if they differ.
+2. The keyboard rows: run them, find the one failing row, decide whether the page or the row is wrong (the fix round changed several texts and controls on purpose), fix the page if it is the page, and correct the row's expectation with its reason if the change was intended. All rows pass at the end.
+3. The parity crawl against `../c_function_inventory.json`: every control, knob and chip key of the inventory is on the page or its move is named in `../c_page_build.md`, `../c_align_panels.md` or `../c_studio_fixes.md`. 0 console errors, 0 hint misses.
+4. The detector at the three viewports on the URL and on 16 screens that the fix round touched (the align review with the new buttons, the narrow-fit bar, the director's grade form, the start screen with "forget these", the plan stage on a saved plan, the loop's drawn boxes, the bar in two lines at 1100 px), with a positive control before and after. The bar is 0 findings.
+5. Look at six of those screens yourself at 1440x900 and 1280x800 (screenshots under `../fix_shots/verify/`): nothing overlaps, nothing is cut, one amber button a screen.
+6. If you edited anything: `make -C studio fix`, then `make -C studio qa` under `caffeinate -i`. The main thread runs `qa`, `test` and the acceptance drives itself; report your run anyway.
+7. Replace the `FINALS` line of `../c_studio_fixes.md` with the rows you measured, correct its false sentence about the server, and stop the server and the Chrome you used.
+
+Rules: `tests/test_loop_snapshot.py`, `reveal.py`, `harness.py` and `scripts/` are not yours. No new dependency. Never port 8380. Start no stage on the real tree. Never commit; no git command that changes the working tree.

@@ -3,7 +3,7 @@ reader: the main thread that decides whether phase D fits, then the two builders
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/d_research.md (gitignored); written on 2026-12-26 by the phase D research subagent (Opus 5.6), for the brief briefs/w3d_phase_d_research.md; evidence beside the original: one ssh probe of the box, quoted in the report; the owner answered its first three questions the same evening; nothing of it is built; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/d_research.md (gitignored). Its author is the phase D research subagent (Opus 5.6). Its brief is briefs/w3d_phase_d_research.md. The evidence stays beside the original: one ssh probe of the box, quoted in the report. For the record: the owner answered its first three questions the same evening; nothing of it is built. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the researcher of the phase D brief (w3d_phase_d_research.md), Opus 5.6. Read-only: no file of the repository was edited, no warmup ran, nothing was started on the box. The one ssh probe the brief allows ran at 12:54 GMT by the box's clock. -->
 
 # Phase D of the studio: the box, the models, snapped annotations, the stitch

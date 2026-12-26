@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_leftovers.md (gitignored); written on 2026-12-26 by the leftovers audit subagent, for the brief briefs/w1d_leftovers.md; evidence beside the original: c_leftovers_probe/; read on commit b9ba734; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_leftovers.md (gitignored). Its author is the leftovers audit subagent. Its brief is briefs/w1d_leftovers.md. The evidence stays beside the original: c_leftovers_probe/. For the record: read on commit b9ba734. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 
 # Phase B's leftovers and the open studio rows, verified on 2026-12-26
 

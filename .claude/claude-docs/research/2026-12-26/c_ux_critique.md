@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_ux_critique.md (gitignored); written on 2026-12-26 by the UX research subagent, for the brief briefs/w1c_ux.md; evidence beside the original: c_ux_drive/ (scripts, raw data) and ux_shots/; it scores the page of commit b9ba734, before the restructure; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_ux_critique.md (gitignored). Its author is the UX research subagent. Its brief is briefs/w1c_ux.md. The evidence stays beside the original: c_ux_drive/ (scripts, raw data) and ux_shots/. For the record: it scores the page of commit b9ba734, before the restructure. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 
 Score 22/40 (phase B 26, A2 28, A1 26). Detector: 0 findings in 7 URL scans and 48 screen scans; its positive control fired. DEGRADED: single-context (one subagent ran the design review and the detector; the scores were saved before the first scan).
 

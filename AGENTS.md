@@ -38,11 +38,11 @@ a clean revert commit, or **irreversible** — which needs an explicit owner yes
 The answer rides the DECISIONS line as `[revert: …]`. Risky quality work ships in the experimental
 lane: default-off, one surface, no effect on the default path. In this repo the lane has two
 ready-made shapes: a new key in `MODES` (`reveal.py:159`) leaves `reshot` untouched, as `surface`
-did on 2026-12-26; a new value of `--style` (`reveal.py:1903`, `export_video`) leaves `wipe` untouched. A change to `CFG`
+did on 2026-12-26; a new value of `--style` (`reveal.py:1951`, `export_video`) leaves `wipe` untouched. A change to `CFG`
 defaults or to the strict `reshot` profile is NOT in the lane — it needs its own decision line.
 
 ## No-regression roster (struck from only by a recorded owner ruling)
-- `harness.py` green whole (count in `HANDOFF.md §7`; 102 on 2026-12-26, 118 s wall) and
+- `harness.py` green whole (count in `HANDOFF.md §7`; 108 on 2026-12-26, 118 s wall) and
   `reveal.py check` all OK (18.5 s).
 - `transitions_harness.py` green (count in `TRANSITIONS.md §5`; 54 on 2026-09-26, ~10 s) and
   `transitions.py check` all OK.
@@ -77,7 +77,7 @@ imageio-ffmpeg docs via Context7, `gh`, web) — never fabricate an API; `HANDOF
   · Gate 3 `make -C studio qa` (the studio package: ruff, mypy strict, the unit tests, import-linter,
   deptry, vulture, pip-audit, radon, the prose check; `make -C studio install` once (PyPI is the package's only index; a bare `uv sync` in this laptop's shell rewrites the lock to a work mirror); counts and wall
   time in `studio/ARCHITECTURE.md`) · `make -C studio test` adds the integration layer (needs the main venv)
-  · `make -C studio acceptance` drives the owner's stills through the served page (about 5 min)
+  · `make -C studio acceptance` runs six drives of the owner's stills and the fixture pairs through the served page (10 to 15 min)
   · Run the studio `make -C studio run` (127.0.0.1:8380; `reveal-studio serve --no-browser` for a drive)
   · Run `./run.sh` (serves 127.0.0.1:8378 and opens the browser) · headless
   `.venv/bin/python reveal.py align BEFORE AFTER --out DIR [--mode loose] [--video --aspect 9:16 --style wipe|fade]`;

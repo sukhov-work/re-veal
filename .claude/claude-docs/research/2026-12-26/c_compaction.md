@@ -1,4 +1,4 @@
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_compaction.md (gitignored); written on 2026-12-26 by the compaction subagent, for the brief briefs/w1f_compaction.md; evidence beside the original: none; the proof is in git; the round is in commit 596912e; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_compaction.md (gitignored). Its author is the compaction subagent. Its brief is briefs/w1f_compaction.md. The evidence stays beside the original: none; the proof is in git. For the record: the round is in commit 596912e. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 
 # Compaction round 13 of DECISIONS.md (brief W1-F, 2026-12-26)
 

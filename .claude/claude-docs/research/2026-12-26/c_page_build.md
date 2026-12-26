@@ -3,7 +3,7 @@ reader: the main thread of the 2026-12-26 session, then the builder of the align
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_page_build.md (gitignored); written on 2026-12-26 by the builder of the page's new structure, for the brief briefs/w2c_page_build.md; evidence beside the original: c_page_drive/ and page_shots/; the code is in commit 8d04591; the main thread accepted its five deviations; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_page_build.md (gitignored). Its author is the builder of the page's new structure. Its brief is briefs/w2c_page_build.md. The evidence stays beside the original: c_page_drive/ and page_shots/. For the record: the code is in commit 8d04591; the main thread accepted its five deviations. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the builder of brief w2c_page_build.md. Paths without a folder are under studio/src/reveal_studio/. The servers were two of my own (127.0.0.1:8441 with file clones of the 68 jobs, 8442 starting empty), the browser a headless Chrome 159 on DevTools port 9441. No stage ran on the real tree. The drive scripts are in c_page_drive/, the pictures in page_shots/. -->
 
 # The page's new structure: what was built and what it measures

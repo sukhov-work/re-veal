@@ -50,7 +50,7 @@ holding it. A second server on the same tree is refused unless `--second` is giv
 Ctrl-C stops the server. A stage still running keeps running, and the next start reconciles its record.
 `check` exits 1 when the root, the main venv's python or `loop_seq.py` is missing. A missing path of another flow prints
 MISSING and leaves the exit code alone (the settings section below).
-Every POST, a cancel included, sends a JSON body with `Content-Type: application/json` (an empty `{}` will do);
+PUT, DELETE and PATCH answer 405. Every POST, a cancel included, sends a JSON body with `Content-Type: application/json` (an empty `{}` will do);
 without that header the server answers 415, the rule that keeps a cross-site form out.
 
 ## Where state lives
@@ -109,7 +109,7 @@ Run every target from `studio/`. `make help` lists them all.
 | `make qa` | `lint`, `typecheck`, `test-fast`, `audit` and `prose`, in that order |
 | `make test` | the unit and integration tests; the integration tests skip when `../.venv` is absent |
 | `make test-fast` | the unit tests, on a temporary repo root with the six fakes of `tests/fakes/` (`loop_seq.py`, `reveal.py`, `transitions.py`, `director_render.py`, `director_page.py`, `wall_pairs.py`) |
-| `make acceptance` | six drives, one at a time (`tests/acceptance`), about 15 minutes on 2026-12-26, each in new jobs under `benchmarks/runs/<date>/studio/`. Two loop drives run on the owner's stills, a pair and a director drive on the fixture pair mismatch_3, an align drive on match_4, mismatch_3 and wall_2, and a wall drive on wall_1 and wall_2. `ARCHITECTURE.md`, "Test layers", says what each one proves |
+| `make acceptance` | six drives, one at a time (`tests/acceptance`), 10 to 15 minutes on 2026-12-26, each in new jobs under `benchmarks/runs/<date>/studio/`. Two loop drives run on the owner's stills, a pair and a director drive on the fixture pair mismatch_3, an align drive on match_4, mismatch_3 and wall_2, and a wall drive on wall_1 and wall_2. `ARCHITECTURE.md`, "Test layers", says what each one proves |
 | `make draft-check` | the 480 px draft of `angel_a2` through the package into the job `loop_angel_20261104-220719` (an 8 MB draft per run) |
 | `make audit` | vulture, deptry, pip-audit, lint-imports and radon |
 | `make detector` | prints the impeccable detector's command for a running server |

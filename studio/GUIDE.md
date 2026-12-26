@@ -14,8 +14,8 @@ Never run a bare `uv sync` or `uv run` here: your shell points uv at a work mirr
 
 ## How the page works
 
-- **The start screen** holds the four tasks and every scene you worked on. "new…" in the rail and the name "Reveal
-  studio" bring you back to it.
+- **A new tab** opens your last job on its next step. "new…" in the rail and the name "Reveal studio" open the start
+  screen, with the four tasks and every scene you worked on. "forget these" there clears the paths this browser keeps.
 - **The strip** shows the job's stages in groups. Press a tile to open its stage. "pictures" makes the tiles large, and
   "graph" draws the job as a graph.
 - **The bar under the strip** names the next step and why. Its amber button does it. The buttons beside it run the
@@ -29,21 +29,26 @@ Your photos are read where they are and never changed.
 ## Line up a before and an after
 
 1. Press "Line up a before and an after". Pick a fixture pair, or give the paths of the two photos.
-2. Press "line them up". The panel shows the match score, the points and the picture they sit on.
+2. Press "line them up". The panel shows the match score, the points, and how much of the picture they span.
 3. If the photos share too little, press "try the loose match". If that fails too, the bar offers a transition.
-4. Press "compare them". Drag the line over the edges that should not move. The change mask and the points can lie on top.
-5. If something is off, move the sliders under "fine-tune by hand", then run it again from the bar.
+4. Press "compare them", or "check the rest" when the points sit in one part of the picture. Drag the line over the
+   edges that should not move. The change mask and the points can lie on top.
+5. If something is off, press "they do not match…". It offers the loose match, the surface fit and "fine-tune by hand".
+   After you move a slider, run it again from the bar.
 6. Press "save the clip" or "save the photos". You choose the shape, the length and whose frame stays; After's is the
    default.
 
-For a subject painted over: draw its outline on the before photo, press "fit on its surface", then "fill in the frame…".
-The part Before never showed is made up, and the page marks it. "add to fixtures" copies the pair into the catalogue
+There are three matches: strict for the same scene photographed again, loose for photos that only resemble each other,
+and the surface fit for a subject painted over. For that one, draw the subject's outline on the before photo, press "fit
+on its surface", then "fill in the frame…". The part Before never showed is made up, and the page marks it.
+A HEIC or a RAW photo can be drawn on only after a first alignment. "add to fixtures" copies the pair into the catalogue
 folder; a Claude session writes its row.
 
 ## Make a loop
 
 1. Press "Make a loop". Give a folder of 2 to 10 developed JPGs and press "start the loop".
-2. Press "line them up". A still that no fit held is named in red; compare it before you go on.
+2. Press "line them up". A still that no fit held is named in red; compare it before you go on. What must stay put can
+   be drawn as a box on still 0, from the settings.
 3. Press "make a first plan". It is a start to change: hold lengths, in-betweens, eases and effects are bars and forms.
    Save your changes as a new plan, with your words.
 4. Press "render a 480 draft". When it looks right, press "render full".
@@ -70,7 +75,8 @@ folder; a Claude session writes its row.
    In `studio/`, `uv run --frozen reveal-studio requests` lists the open requests.
 3. Press "build the page…". "build the page without it" skips the second look, and the page says so.
 4. Write your grade and save it. Your words are kept as you type them.
-5. The next round's full render waits for that grade. "leave it ungraded" in the form ends the round without one.
+5. The next round's full render waits for that grade. "leave it ungraded" in the form ends the round without one,
+   after it asks you once.
 
 ## Keys
 
@@ -88,7 +94,7 @@ folder; a Claude session writes its row.
 | Left, Right on a beat | moves it by 0.01 of the clip; with Shift its end, with Alt its start; Page Up and Page Down move it by 0.1 |
 | Arrows while you draw | move the crosshair by 1 %; with Shift 10 %, with Alt one pixel; Enter sets a corner, Backspace takes it back, Esc gives up |
 
-Hover a control for its hint: what it does, its default, its range.
+Hover a control for its hint: what it does, its default, its range. Press its "?" or hold Option for the key behind it.
 
 ## Where the files are
 

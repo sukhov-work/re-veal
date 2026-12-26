@@ -3,7 +3,7 @@ reader: the main thread that writes the phase C design note, then a cold session
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_align_research.md (gitignored); written on 2026-12-26 by the align research subagent (Opus 5.6), for the brief briefs/w1a_align.md; evidence beside the original: align_probe/; built from: decisions 1 to 14 of c_design.md; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_align_research.md (gitignored). Its author is the align research subagent (Opus 5.6). Its brief is briefs/w1a_align.md. The evidence stays beside the original: align_probe/. For the record: built from: decisions 1 to 14 of c_design.md. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the W1-A research subagent (Opus 5.6), read-only on the repo. It wrote this file and the folder align_probe/ beside it. -->
 
 ## Findings: align

@@ -3,7 +3,7 @@ reader: the main thread of the 2026-12-26 session, then the reviewer and the fix
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_align_panels.md (gitignored); written on 2026-12-26 by the builder of the align panels and the drawing tool (Opus 5.6), for the brief briefs/w4a_align_panels.md; evidence beside the original: align_shots/; the code is in commit 8d7a755; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_align_panels.md (gitignored). Its author is the builder of the align panels and the drawing tool (Opus 5.6). Its brief is briefs/w4a_align_panels.md. The evidence stays beside the original: align_shots/. For the record: the code is in commit 8d7a755. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the builder of brief w4a_align_panels.md (P2), Opus 5.6. Paths without a folder are under studio/src/reveal_studio/. Nothing was committed. The drives ran on a clone of the repo in the session's scratchpad, served by the tree's own package on 127.0.0.1:8451, so no job was made in the real tree. The clone and the drive scripts are in p2/ of that scratchpad. My servers and browsers are stopped. -->
 
 # The align flow's panels and the drawing tool: what was built and what it measures

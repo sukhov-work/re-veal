@@ -49,8 +49,8 @@ studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py
     `director_ui`, `chain_luma`, `layer_merge`, `matte_source`, `layered_probe` and `nest_probe`. The
     cv2 rule and the layers are unchanged. An `import director_render` added to `views/director.py`
     turned the first contract red; its removal turned it green.
-  - 2026-12-26, phase C: no contract changed. The forbidden list still lacks `wall_pairs` and `fixture_import`
-    (backlog T158).
+  - 2026-12-26, the fix round of phase C: the forbidden names gain `wall_pairs` and `fixture_import`, the align flow's
+    two scripts. A test in `test_registry.py` compares that list with every script a stage names.
 - Subprocesses: every heavy call runs the main venv's python with stdout and stderr in the
   record's `log.txt`; the argv is recorded in `stage.json` and reproduces the stage from the
   shell.
@@ -70,7 +70,12 @@ studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py
   the last two are taken out when the run ends. Added 2026-12-26 for the wall stages.
 - One stage writes outside the job folder: `import_fixture` copies a pair into `fixtures/` through
   `scripts/research/fixture_import.py`, on his press (his answer of 2026-12-26; the sentence is in `AGENTS.md`).
-  `fixtures/MANIFEST.md` is a session's to write.
+  `fixtures/MANIFEST.md` is a session's to write. A job copies its pair once; a run cut after the copy says so in its
+  reason.
+- The Runner names a run by its job's folder and its record: two jobs that start one stage in one second share the
+  record id (since the fix round of 2026-12-26).
+- A recorded command runs from a shell as it is printed: `jobs/records.py` quotes every argument a shell would read
+  otherwise, and puts the links a run needs before it.
 - Errors: one exception class, `StudioError(msg, code, extra)`. The handler answers it as
   `{"error": msg}` with its HTTP code. Any other exception is logged with its type and answered
   as a 500 whose body names the type; no stack trace reaches the page.
@@ -81,6 +86,11 @@ studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py
   - A flow adds itself by an entry in `FLOW_UI`. Every stage without a parent stands in exactly one of its `groups`.
     `next` is a pure function of the job view and of what the page holds; it reads no server and stores nothing.
   - What the page computes stays in the page: no key is added to a view for a group, a word or the next step.
+  - What the browser keeps is never job state (the review of 2026-12-26): the view, the last job, five typed paths per
+    flow and the "go on" answers. The last two are cleared by one button on the start screen. A new key needs a reason
+    beside it and a place in that button when it holds something he typed.
+  - A form that shows an earlier round's picks says so and saves nothing until it is touched.
+  - A refusal names its field (`field` in the error's body), and the page marks that field.
   - The page says "you" to its reader. A state is a word he can read; the key stays in the hint and in the record.
   - `tests/test_page.py` pins these as text tests, since no test runs JavaScript. A restructure is checked by a crawl
     against a function inventory (`research/2026-12-26/c_function_inventory.md` is the worked example).
@@ -112,7 +122,7 @@ studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py
 |---|---|---|---|
 | unit | none | the package venv; the fakes of `tests/fakes/` that `conftest.py` copies into a tmp root (six since phase C), and the real `fixture_import.py` | `make test-fast` (CI; the counts and times live in `studio/ARCHITECTURE.md`, "Test layers") |
 | integration | `integration` | the main venv, the real scripts for their `--help` (`loop_seq.py`; since phase B `transitions.py`, `director_render.py`, `director_page.py`; since phase C `reveal.py`, `wall_pairs.py`), the jobs under `benchmarks/runs/` | `make test` (this laptop) |
-| acceptance | `acceptance` | the owner's stills, RIFE, the fixture pairs mismatch_3, match_4, wall_1 and wall_2; six drives in about 15 minutes (2026-12-26) | `make acceptance` (before his eye) |
+| acceptance | `acceptance` | the owner's stills, RIFE, the fixture pairs mismatch_3, match_4, wall_1 and wall_2; six drives in 10 to 15 minutes (2026-12-26) | `make acceptance` (before his eye) |
 
 Every assertion names the mutation that turns it red (`testing.md`). A new route gets a test
 that hits it; `test_server.py` enumerates the route table and asserts every route is covered. A

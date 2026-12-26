@@ -3,7 +3,7 @@ reader: the main thread that commits phase C, then the builder of the align pane
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_align_build.md (gitignored); written on 2026-12-26 by the builder of the align flow's backend (Opus 5.6), for the brief briefs/w3a_align_backend.md; evidence beside the original: the align jobs under benchmarks/runs/2026-12-26/studio/; the code is in commit 8d04591; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_align_build.md (gitignored). Its author is the builder of the align flow's backend (Opus 5.6). Its brief is briefs/w3a_align_backend.md. The evidence stays beside the original: the align jobs under benchmarks/runs/2026-12-26/studio/. For the record: the code is in commit 8d04591. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the builder of brief C1 (w3a_align_backend.md), Opus 5.6. Nothing was committed or pushed. No server ran on 8380. No file under web/ and neither tool was edited. -->
 
 ## Findings: the align flow's backend

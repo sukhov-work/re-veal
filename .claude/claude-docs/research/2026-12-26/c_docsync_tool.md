@@ -3,7 +3,7 @@ reader: the main thread that commits these documents, then a cold session
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_docsync_tool.md (gitignored); written on 2026-12-26 by the docs subagent of the tool's slice (Opus 5.6), for the brief briefs/w3c_docsync_tool.md; evidence beside the original: none; the documents themselves; the documents are in commit 856043d; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_docsync_tool.md (gitignored). Its author is the docs subagent of the tool's slice (Opus 5.6). Its brief is briefs/w3c_docsync_tool.md. The evidence stays beside the original: none; the documents themselves. For the record: the documents are in commit 856043d. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the docs subagent of brief DS-A (Opus 5.6). It edited documents only. Nothing was committed. -->
 
 # The documents of the tool's slice and of the leftovers, synced on 2026-12-26

@@ -13,7 +13,7 @@ imports neither tool and runs them as subprocesses. One such decision exists (20
 is a SECOND single-file tool with the same section style and its own harness; the two never import
 each other (transitions harness 1–2). Its design of record is `TRANSITIONS.md`.
 
-## Section map (line anchors as of 2026-12-26, commit 8a82c97 — re-grep `^# ---` after edits)
+## Section map (line anchors as of 2026-12-26, commit 29ffc56 — re-grep `^# ---` after edits)
 | Section | Lines | Owns |
 |---|---|---|
 | Configuration | 100–229 | `CFG`, `MODES` (`reshot`, `loose`, `surface`), `profile()`, extension sets, `ASPECTS`, `AlignError` |
@@ -24,12 +24,12 @@ each other (transitions harness 1–2). Its design of record is `TRANSITIONS.md`
 | Change / periphery / metrics | 876–1052 | `ssim_map`, `changed_region_mask`, `peripheral_mask`, `edge_overlap`, `bhattacharyya`, `peak_sharpness`, `confidence_score` |
 | Exposure | 1054–1091 | `exposure_params`, `apply_exposure` |
 | Residual field (phase 3) | 1093–1211 | `residual_flow` (DIS samples → cubic IRLS fit), `apply_residual` |
-| Surface fit (2026-12-26) | 1213–1499 | `parse_subject`, `surface_ready` (refuses without an outline or the learned layer), `_surface_seed`, `_groove_map`, `_groove_matches`, `_window_matches`, `surface_fit`, `surface_estimate`, `surface_confidence`, `surface_metrics` |
-| Job + pipeline | 1501–1754 | `Job`, `run_alignment` (its branch for `surface` at 1581), `_render_pair`, `render_previews` |
-| Export | 1756–1986 | `export_images`, `export_fit`, `export_geometry` (`--emit`), `_before_on_after`, `export_after_frame` (`--frame after`), `covered_pair`, `_cover`, `_ease`, `export_video` (frames piped to ffmpeg), `run_export` |
-| HTTP | 1988–2246 | `parse_multipart`, `_clamp_params`, `tune_limits`, `tune_given`, `Handler`, `serve` |
-| Frontend | 2248–2898 | one embedded HTML/CSS/JS string |
-| CLI | 2900–3138 | `cmd_check`, `cmd_warmup`, `TUNE_HELP`, `cmd_align`, `main` |
+| Surface fit (2026-12-26) | 1213–1547 | `parse_subject`, `surface_ready` (refuses without an outline or the learned layer), `_subject_mask` and `_subject_size` (refuse an outline without area or too small), `_surface_match` (tells a failing matcher from "no match"), `_surface_seed`, `_groove_map`, `_groove_matches`, `_window_matches`, `surface_fit`, `surface_estimate`, `surface_confidence`, `surface_metrics` |
+| Job + pipeline | 1549–1802 | `Job`, `run_alignment` (its branch for `surface` at 1629), `_render_pair`, `render_previews` |
+| Export | 1804–2034 | `export_images`, `export_fit`, `export_geometry` (`--emit`), `_before_on_after`, `export_after_frame` (`--frame after`), `covered_pair`, `_cover`, `_ease`, `export_video` (frames piped to ffmpeg), `run_export` |
+| HTTP | 2036–2292 | `parse_multipart`, `_clamp_params`, `tune_limits`, `tune_given`, `Handler`, `serve` |
+| Frontend | 2294–2944 | one embedded HTML/CSS/JS string |
+| CLI | 2946–3212 | `cmd_check`, `cmd_warmup`, `TUNE_HELP`, `align_files` and `keep_originals` (no output over an input photo), `cmd_align`, `main` |
 
 ## `transitions.py` section map (line anchors as of 2026-09-26 — re-grep `^# ---` after edits)
 | Section | Lines | Owns |
@@ -70,7 +70,7 @@ and its red-making mutation, calibrated first on the graded real clips
   harness section R. `POST /api/job` accepts any `MODES` key, so a mode the page cannot serve is
   refused there with a 400.
 - **New video transition** → a new `style` branch in `export_video`; `wipe` and `fade` untouched;
-  the CLI `--style` choices list (`reveal.py:3097`) and the page's export form both need the value;
+  the CLI `--style` choices list (`reveal.py:3171`) and the page's export form both need the value;
   a harness check decodes the mp4 with `cv2.VideoCapture` and asserts frame count, size, and the
   style's own observable (seam position monotone, first/last frame equals the stills, no all-black
   frame).

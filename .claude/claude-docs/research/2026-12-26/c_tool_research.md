@@ -3,7 +3,7 @@ reader: the main thread that writes the design of the tool's slice, then a cold 
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: copied verbatim on 2026-12-26 from benchmarks/runs/2026-12-26/studio/agents/c_tool_research.md (gitignored); written on 2026-12-26 by the tool research subagent (Opus 5.6), for the brief briefs/w1b_tool.md; evidence beside the original: fit_probe/ and synth_probe/; built from: decisions 15 to 29 of c_design.md; a research artifact whose claims carry the author's own confidence and gaps -->
+<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_tool_research.md (gitignored). Its author is the tool research subagent (Opus 5.6). Its brief is briefs/w1b_tool.md. The evidence stays beside the original: fit_probe/ and synth_probe/. For the record: built from: decisions 15 to 29 of c_design.md. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the W1-B research subagent (Opus 5.6), read-only on the repo. It wrote this file and the folders fit_probe/ and synth_probe/ beside it. -->
 
 ## Findings: tool
