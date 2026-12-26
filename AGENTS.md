@@ -37,12 +37,13 @@ Before the first edit, state how the change is turned off: a flag (default-off),
 a clean revert commit, or **irreversible** — which needs an explicit owner yes before it starts.
 The answer rides the DECISIONS line as `[revert: …]`. Risky quality work ships in the experimental
 lane: default-off, one surface, no effect on the default path. In this repo the lane has two
-ready-made shapes: a new key in `MODES` (`reveal.py:157`) leaves `reshot` untouched; a new value
-of `--style` (`reveal.py:1433`, `export_video`) leaves `wipe` untouched. A change to `CFG`
+ready-made shapes: a new key in `MODES` (`reveal.py:159`) leaves `reshot` untouched, as `surface`
+did on 2026-12-26; a new value of `--style` (`reveal.py:1903`, `export_video`) leaves `wipe` untouched. A change to `CFG`
 defaults or to the strict `reshot` profile is NOT in the lane — it needs its own decision line.
 
 ## No-regression roster (struck from only by a recorded owner ruling)
-- `harness.py` 82/82 green (62.7 s wall on 2026-09-13) and `reveal.py check` all OK (18.5 s).
+- `harness.py` green whole (count in `HANDOFF.md §7`; 102 on 2026-12-26, 118 s wall) and
+  `reveal.py check` all OK (18.5 s).
 - `transitions_harness.py` green (count in `TRANSITIONS.md §5`; 54 on 2026-09-26, ~10 s) and
   `transitions.py check` all OK.
 - `make -C studio qa` green (since 2026-11-05; the counts live in `studio/ARCHITECTURE.md`).
@@ -67,7 +68,8 @@ imageio-ffmpeg docs via Context7, `gh`, web) — never fabricate an API; `HANDOF
 ## Build / test / run — Python 3.13, venv + pinned pip requirements (no build step)
 - Deps `./setup.sh` (`--learned` adds torch+kornia+transformers and fetches the 52 MB matcher
   weights into `models/` and the 99 MB depth model into `models/depth/`, both by a `warmup`)
-  · Gate 1 `.venv/bin/python harness.py` (82 checks, ~63 s, needs the learned deps for 77–82)
+  · Gate 1 `.venv/bin/python harness.py` (count in `HANDOFF.md §7`; ~2 min; needs the learned deps for 77–82,
+  86–90, 92, 96 and 97)
   · Gate 2 `.venv/bin/python reveal.py check` (dependency + offline matrix, ~19 s)
   · Gate 1b `.venv/bin/python transitions_harness.py` (~10 s; own numbering space; count in `TRANSITIONS.md §5`)
   · Gate 0 `.venv/bin/python -m py_compile reveal.py harness.py transitions.py transitions_harness.py`
@@ -78,10 +80,12 @@ imageio-ffmpeg docs via Context7, `gh`, web) — never fabricate an API; `HANDOF
   · `make -C studio acceptance` drives the owner's stills through the served page (about 5 min)
   · Run the studio `make -C studio run` (127.0.0.1:8380; `reveal-studio serve --no-browser` for a drive)
   · Run `./run.sh` (serves 127.0.0.1:8378 and opens the browser) · headless
-  `.venv/bin/python reveal.py align BEFORE AFTER --out DIR [--mode loose] [--video --aspect 9:16 --style wipe|fade]`
+  `.venv/bin/python reveal.py align BEFORE AFTER --out DIR [--mode loose] [--video --aspect 9:16 --style wipe|fade]`;
+  since 2026-12-26 also `--mode surface --subject "X,Y;X,Y;…"`, `--frame after`, `--emit` and seven fine-tune values
+  (`align --help`; `conventions/contracts.md`)
   · Clean `scripts/clean.sh` (`--jobs` also empties `_reveal/jobs`).
-- Never claim done with a failing gate. The harness is one process, all-or-nothing, and takes a
-  minute; section selection is backlog row T2, not a thing you invent inline.
+- Never claim done with a failing gate. The harness is one process, all-or-nothing, and takes
+  two minutes; section selection is backlog row T2, not a thing you invent inline.
 - `models/` is write-protected by `.claude/settings.json`: only `reveal.py warmup` and
   `transitions.py warmup` (under `models/depth/` + `models/DEPTH_MANIFEST.json`, gitignored) write there.
 
@@ -104,8 +108,10 @@ the detector, the prose pass) before the owner's eye.
 - Server binds 127.0.0.1 only; no external request at runtime; the runtime never downloads
   (manifest-gated, `HANDOFF.md` decisions 24–27).
 - Originals are never modified; every output is a new file in the job dir.
-- B is warped onto A, never the reverse; every geometric quantity is B→A; `scale_h` transport is
-  pinned by harness check 19.
+- B is warped onto A, never the reverse, on the default path; every geometric quantity is B→A;
+  `scale_h` transport is pinned by harness check 19. One option beside it since 2026-12-26 (owner:
+  "lets add it"): `align --frame after` exports BEFORE warped onto AFTER's frame by the inverse of the
+  same H (`HANDOFF.md §11`).
 - No pixel-similarity scale in the confidence score (`HANDOFF.md §3.4`, decision 21); no spatially
   masked dense flow in the residual stage (decision 18); the strict `reshot` profile is never
   widened in response to loose-mode feedback (`§9.8`).
@@ -117,7 +123,10 @@ the detector, the prose pass) before the owner's eye.
 - The studio's server binds 127.0.0.1 only, opens no connection, writes only under
   `benchmarks/runs/` and the job folders, and runs every heavy call as a subprocess of
   `.venv/bin/python`; the research scripts gain only default-off flags for it, proved
-  byte-identical on the default path (`STUDIO.md §7`).
+  byte-identical on the default path (`STUDIO.md §7`). One exception by owner ruling
+  (2026-12-26): on his click the align flow's import stage copies a new pair into `fixtures/`
+  through `scripts/research/fixture_import.py`, which refuses an existing name; the
+  `fixtures/MANIFEST.md` row stays the session's.
 - `transitions.py` never imports `reveal`, `reveal.py` never imports `transitions`, and
   `transitions.py` imports nothing that can reach the network or load weights at module level;
   torch and transformers appear only inside its depth section, behind `transitions.py warmup` +

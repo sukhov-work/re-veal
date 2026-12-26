@@ -76,6 +76,23 @@ Every job carries a mode; `profile(mode)` overlays CFG.
   only when actually supported. Similarity-model results are ECC-refined
   with MOTION_AFFINE, not homography, to avoid reintroducing the overfit.
 
+- **surface** (added 2026-12-26, commit 8a82c97; `align` only): for a flat
+  subject that was repainted whole, so the photos share no appearance on
+  it, only its relief (joints, cracks). It fits the homography on that
+  relief, inside an outline drawn on BEFORE (`--subject "x,y;x,y;…"`,
+  full-resolution px). It starts from the learned matcher under the loose
+  profile. Two rounds of the same matcher follow on groove maps (images of
+  the dark thin joints, without the paint). Then windows of those maps are
+  matched at three levels, with a quarter of them held out of the fit.
+  When the photos share too little to start from, it starts again from
+  AFTER centred and scaled into BEFORE, and an INFO line says so. It runs
+  outside the ladder of section 3.2 and skips arbitration, ECC and the
+  residual stage. `passed` needs 12 agreeing held-out windows, an rmse of
+  2.0 work px or less, and 0.85 of the held-out windows within 3 px.
+  Without an outline, the learned dependencies or the weights it refuses
+  with a plain message. The page does not list it, and `POST /api/job`
+  with this mode answers 400. Section 11 (2026-12-26) has the rulings.
+
 Mode travels as a multipart field on upload (unknown values fall back to
 reshot), is echoed in status along with the slider limits (the frontend
 adopts them, nothing is hardcoded twice), reaches the CLI as
@@ -366,7 +383,7 @@ Verified end to end by harness 81: with `socket.socket` and
 | 26 | Warmup runs a real forward pass, not just a download | construct the models and assume | Construction only proves the CHECKPOINTS resolve; only inference proves nothing else is fetched lazily. Any hidden fetch then happens at setup, loudly |
 | 27 | Runtime refuses to download (manifest-gated) | let torch.hub fetch on demand | A job that quietly waits on the network is worse than one that says "run setup": offline is a promise, not a best effort |
 
-## 7. Harness (harness.py, 82 checks, all passing in-sandbox)
+## 7. Harness (harness.py, 102 checks since 2026-12-26; the founding 82 passed in-sandbox)
 
 Coverage: multipart parser binary-safety (1-5); decode router incl. EXIF
 orientation, HEIC roundtrip, rawpy routing + absence, bad types (6-11);
@@ -405,6 +422,34 @@ cache; plus the offline contract (80-82): model files inside the project
 rather than a global cache, a full cold-load-and-match with EVERY socket
 patched to raise, and the runtime refusing to download mid-job when the
 manifest is gone.
+
+**Added 2026-12-26: section R, checks 83-102.** Its repaint pair is
+synthetic: both photos share the joint map and the plane's homography, and
+the coat over it is replaced whole.
+
+Twelve checks run always. The old modes are pinned by value, with the keys
+of their status and metrics (83). The new mode refuses without the learned
+layer (84) and without an outline, by the CLI and over HTTP (85). The
+AFTER-frame export has its mask and a round trip checked (91), its video
+(94) and a kept residual field carried onto AFTER's frame (95). The default
+stills keep their bytes beside it (93). `--emit` is checked for its points,
+crop, mask and uncropped BEFORE (98-99). The seven fine-tune values give
+what the page's own path gives, inside its limits (100-101). A fit without
+points emits empty lists (102).
+
+Eight checks need the learned matcher. A repaint fills both frames: strict
+does not pass, and the mode lands 0.60 px off from its second start (86).
+With a background behind the wall strict passes 66 px off, and the mode
+lands 0.37 px off (87). With a second wall the outline decides the plane
+(88). With nothing repainted strict still passes and the two agree (89).
+Two pairs without common relief are refused (90). The score falls with the
+held-out share and reads no pixel similarity (92). The report is recomputed
+from its files (96). On a surface that is not a plane only the held-out
+share fails the fit (97). Without the learned matcher these eight are
+skipped, and the line says SKIPPED.
+
+24 mutations were applied. None turned check 89 red by itself (backlog
+T142).
 
 Honest gaps, same class as the organizer's: no real HEIC-from-iPhone, DNG,
 or ARW file has ever been decoded in a test (rawpy is exercised via a
@@ -479,7 +524,8 @@ before/after photo pair has been through it yet.
 source .venv/bin/activate
 python reveal.py check            # dependency matrix
 python reveal.py align B.jpg A.jpg --out out/ --video --aspect 9:16
-python harness.py                 # Gate 1; the check count lives in section 7
+python harness.py                 # Gate 1, about 2 min since 2026-12-26; the check count lives in section 7
+python reveal.py align BEFORE.jpg AFTER.jpg --out out/ --mode surface --subject "x,y;x,y;x,y"   # 2026-12-26
 ```
 
 Working conventions for future agents: identical to the organizer's
@@ -499,3 +545,8 @@ anti-slop prose, scope discipline).
 | 2026-09-13 | **Roster pair re-measured on the owner's laptop.** The graffiti-box pair of section 9.1 is fixture `match_4`. `align --mode reshot` here (OpenCV 5.0.0, M3 Pro): sift, 481 inliers, 0.79 px rmse, rho 0.946, peripheral SSIM 0.539, residual declined, changed 28.3 %, confidence 94, 5.0 s. Section 9.1 recorded 458 inliers and 0.74 px in the Linux sandbox on 2026-07-13; no estimation code changed between the two runs, so the difference is the environment. The box-edge straightness metric (0.54 px RMS) was not re-measured; the CLI does not compute it. The five `mismatch` fixtures are refused by strict mode with the plain message, as designed. | DECISIONS 2026-09-13 late; `fixtures/MANIFEST.md`; `benchmarks/2026-09-13-real-pairs.md` |
 | 2026-09-23 | **`models/` gains a second writer.** `transitions.py warmup` fetches Depth Anything V2 Small (99 MB, Apache-2.0) into `models/depth/` (the transitions tool's own `HF_HOME`) and records `models/DEPTH_MANIFEST.json`, mirroring decisions 24–27: manifest-gated, refuses to download at runtime, a real forward pass at warmup, sha256 of every file. Reveal's `models/hub/checkpoints` and `MANIFEST.json` are untouched and `reveal.py` is byte-identical. The depth cache and its manifest are gitignored (the safetensors file is 99,173,660 bytes, near GitHub's 100 MB limit); `./setup.sh --learned` rebuilds them. | DECISIONS 2026-09-23; `TRANSITIONS.md §1–2`; transitions harness 48–51 |
 | 2026-11-05 | **A third surface beside the two tools.** The studio (`STUDIO.md`) is built as the Python package `reveal-studio` under `studio/` with its own uv venv, tests and gates (owner order, verbatim in DECISIONS 2026-11-05: "we need to build it into proper python project ( still part of this reveal repo ) but not as a bunch of script, i need it to be mainatainable , modular , covered with tests, with its own dependency management"). Invariant 7 (the operator surface is `./setup.sh` + `./run.sh` + the page) stays Reveal's; the studio is its own surface (`make -C studio run`) and will drive `reveal.py align` as a subprocess in its phase C. The single-file rule (`conventions/architecture.md`) covers the two tools only. `PRODUCT.md`'s open question (a third root tool or a research script) is answered: a package. Neither tool changed. | DECISIONS 2026-11-05; `AGENTS.md`; `.claude/conventions/studio.md`; `STUDIO.md §13` |
+| 2026-12-26 | **A third matching mode, `surface`** (section 2a; plan row E1). Owner, 2026-11-18: "lets add it". It fits a homography on a subject's relief when a repaint left no shared appearance. `reshot`, `loose` and every `CFG` default keep their values (harness 83) and their outputs: nine commands on five pairs gave the same 35 files before and after. The mode is a branch of `run_alignment`, outside the ladder of section 3.2. It has one candidate, so there is no arbitration (decision 23). It skips the residual field (3.3a) and ECC (3.2.6). ECC made the fit worse on both wall pairs: from 173 to 157 of 174 held-out windows within 3 px, and from 86 to 75 of 93. The score departs from decision 21 in one point. It is `confidence_score` on the held-out windows times the share that agrees, without the local-maximum penalty. That penalty reads the periphery, which can be another plane here: on a synthetic pair it scored the correct fit 45 and a fit 65.3 px off 95. Decision 21's ban on a pixel-similarity term holds. Real-pair-VERIFIED on `wall_1` (173 of 174 held-out windows, 0.47 work px, confidence 99) and `wall_2` (86 of 93, 0.56 work px, 92). Both pairs show one block wall; other surfaces are UNVERIFIED (backlog T141). | DECISIONS 2026-12-26; commit 8a82c97; harness 83–90, 92, 96, 97; `fixtures/MANIFEST.md` |
+| 2026-12-26 | **The floor on the held-out share is 0.85.** The new mode's `passed` needs it, because the held-out rmse counts agreeing windows only and cannot exceed their 3 px threshold. Two populations set the floor. Good fits read 0.925 to 1.0: the two wall pairs and 14 synthetic repaints whose plane error is 0.60 px or less. The same 16 fits moved by 3 px, in eight directions, read 0.143 to 0.786. The floor is the midpoint, rounded. Its limits: a fit moved by 2 px still reads 0.71 to 1.0. `wall_2` with AFTER bent by 2 px and by 4 px reads 0.859 and 0.861 and passes. A fit on the wrong plane reads 1.0, and only the outline guards against it. | DECISIONS 2026-12-26; commit 8a82c97; harness 88, 97; `benchmarks/runs/2026-12-26/studio/agents/tool_runs/calibrate_floor.py` (local) |
+| 2026-12-26 | **An export on the AFTER photo's frame, beside invariant 3** (plan row E4). Owner, 2026-11-18: "lets add it". `align --frame after` works with every mode and is off by default. On the default path BEFORE stays the reference frame and the stills keep their bytes (harness 93). `H` stays B->A; the export warps BEFORE by its inverse. It writes `after.png` (the photo as decoded), `before_aligned.png` (black where BEFORE has no pixel) and `before_coverage.png`. Exposure matching is off, since it recolours AFTER. The video uses the largest rectangle BEFORE covers. Real-pair-VERIFIED: the pixels of `after.png` equal the decoded source on both wall pairs and on eight more real pairs. BEFORE covers 79.14 % and 97.92 % of the two wall frames. A kept residual field under this option is harness-tested only (95), since no real pair that ran kept one. | DECISIONS 2026-12-26; commit 8a82c97; harness 91, 93–95 |
+| 2026-12-26 | **Outputs and inputs for the studio, off by default.** Owner, 2026-12-26: "Outputs and fine-tune (Recommended)". `align --emit` also writes `geometry.json` (the inlier points, `H`, the crop), `change_mask.png` and `before_full.jpg`. `H` in that file is the homography the stills use, after ECC, while `rmse_px` is measured before ECC. On `match_4` the points read 1.31 work px under `H` against the reported 0.79. The page's seven sliders become options: `--dx --dy --rot --scale --kh --kv --exposure`. A value outside the page's limits is refused, not clamped. The new mode also writes `H.npy` and `matches.npz`, which `scripts/research/wall_pairs.py render-after --fit` reads. The smooth field and the completion of BEFORE stay in that script (owner: "Keep it in the script (Recommended)"), so invariant 5 and decisions 16, 18 and 20 are not reopened. | DECISIONS 2026-12-26; commit 8a82c97; harness 98–102; `.claude/conventions/contracts.md` |
+| 2026-12-26 | **The harness has 102 checks and takes about two minutes.** Section R holds the new 20 (section 7). Run alone it took 118 s (the builder's final log) and 115 s (the commit message). The same day the 82 checks took 40 s and 53 s. `VERSION` stays 1.5.0; the bump section 10 asks for is backlog T140. | DECISIONS 2026-12-26; commit 8a82c97; `benchmarks/runs/2026-12-26/studio/agents/tool_runs/harness_final.log` (local) |

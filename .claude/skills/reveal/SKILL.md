@@ -35,7 +35,7 @@ testing · naming · error-handling · verify · contracts). Known debt lives in
 | Generic term | In this repo |
 |---|---|
 | **artifact** | a section of `reveal.py` or `transitions.py` (the `# ----` blocks mapped in `conventions/architecture.md`), a lettered section of `harness.py` or `transitions_harness.py`, a module of `studio/src/reveal_studio/` with its test (`conventions/studio.md`), a doc |
-| **gate** | Gate 0 `py_compile` (the four tool files plus the bench and research scripts touched) · Gate 1 `harness.py` (82 checks) · Gate 1b `transitions_harness.py` (count in `TRANSITIONS.md §5`) · Gate 2 `reveal.py check` + `transitions.py check` · Gate 3 `make -C studio qa` (ruff, mypy strict, the unit tests, import-linter, deptry, vulture, pip-audit, radon, the prose check; `make -C studio test` adds the integration layer) |
+| **gate** | Gate 0 `py_compile` (the four tool files plus the bench and research scripts touched) · Gate 1 `harness.py` (count in `HANDOFF.md §7`) · Gate 1b `transitions_harness.py` (count in `TRANSITIONS.md §5`) · Gate 2 `reveal.py check` + `transitions.py check` · Gate 3 `make -C studio qa` (ruff, mypy strict, the unit tests, import-linter, deptry, vulture, pip-audit, radon, the prose check; `make -C studio test` adds the integration layer) |
 | **verify** | harnesses green, then a catalogued real pair (`fixtures/MANIFEST.md`) through `align` or the page with `metrics.json` quoted, or through `transitions.py pair` with `report.json` quoted and the strip looked at; for the studio, `make -C studio acceptance` (the owner's stills through the served page: the a2 md5 c302623f… reproduced) and the routine of `references/studio.md` before his eye |
 | **live drive** | `reveal.py align` on a real pair, or the served page (`conventions/verify.md`); the studio served on a free port with its own lock path (`reveal-studio serve --port <free> --lock <tmp> --no-browser`), never on the owner's 8380 |
 | **the deploy** | laptop only; "shipped" = committed on `main` and pushed to `origin main` by the agent at Phase 4 — no branches, no PRs (owner ruling 2026-09-13) |
@@ -85,7 +85,7 @@ First `scripts/session_sweep.sh`: it lists the processes an earlier session left
 `list_memories` → `mem:core` → its index; **`NEXT_SESSION_PROMPT.md` first** (freshest state), then the
 TOP of `DECISIONS.md` — read it **paged (offset/limit) or grepped**; a naive full read truncates.
 Then the `HANDOFF.md` section and the `EXPLORATION_PLAN.md` slice your task touches, and the
-conventions it touches (a new mode reads architecture + testing + contracts; a video style reads
+conventions it touches (a new mode reads architecture + testing + contracts and harness section R; a video style reads
 architecture §seams + testing §can-this-fail). Note early **where the outcome will be recorded**
 (which `mem:*` + which DECISIONS line) so the record survives truncation.
 
@@ -94,7 +94,7 @@ architecture §seams + testing §can-this-fail). Note early **where the outcome 
 Request · Type + tier · Affected reveal.py sections / harness sections · Related HANDOFF.md §
 and EXPLORATION_PLAN.md slice · Known constraints (AGENTS.md hard constraints + permanently-out
 list + conventions) · Key functions / line anchors · Baseline anchor (DECISIONS entry) ·
-Gate baseline (82/82, check all OK)
+Gate baseline (the harness count of HANDOFF.md §7, check all OK)
 ```
 
 ## Phase 1 — parallel research (only when ≥2 independent questions remain after memory + docs)
@@ -170,8 +170,9 @@ Never narrate parallelism you are not running.
    turned off — a new `MODES` key or `--style` value (the experimental lane, default path
    untouched), a new `PRESETS` entry or `STYLES` branch in `transitions.py` (its lane; `morph`
    untouched), a `CFG` / `TCFG` default, a clean revert commit, or "irreversible" (owner yes
-   first). The answer rides the DECISIONS line as `[revert: …]`. A performance change must leave
-   the rendered frames byte-identical (hash before and after on the harness pair) or say what
+   first). The answer rides the DECISIONS line as `[revert: …]`. The mode `surface` (2026-12-26) is
+   the worked example of the lane: harness 83 pins `reshot` and `loose`. A performance change must
+   leave the rendered frames byte-identical (hash before and after on the harness pair) or say what
    changed and by how many levels.
 7. **Nothing already built regresses.** Before touching a shared surface (the estimation ladder,
    `_arbitrate`, `export_video`, `Job.status`, the page), name the neighbouring behaviours it can
@@ -243,7 +244,7 @@ degrade path must (a) emit a visible INFO line when it engages (the `arbitration
 `harness-tested · real-pair-VERIFIED · UNVERIFIED` (+ `[INFERRED]` on reasoning-only statements).
 ```
 harness-tested   every time:  .venv/bin/python -m py_compile reveal.py harness.py transitions.py transitions_harness.py   # Gate 0
-                              .venv/bin/python harness.py                           # Gate 1, 82 checks (~63 s, alone)
+                              .venv/bin/python harness.py                           # Gate 1 (count in HANDOFF.md §7; ~2 min, alone)
                               .venv/bin/python transitions_harness.py               # Gate 1b (~5 s; count in TRANSITIONS.md §5)
                               .venv/bin/python reveal.py check                      # Gate 2
                               .venv/bin/python transitions.py check
@@ -294,7 +295,7 @@ at a time.
 4. **Doc-sync** — a studio change amends `STUDIO.md §13` with a dated paragraph, `studio/ARCHITECTURE.md`
    when a module moved, and `conventions/contracts.md`'s studio section when a route or a shape changed;
    a shipped behaviour change that contradicts `HANDOFF.md` gets a dated amendment
-   row in its §11 the SAME session (the `82 checks` count, the coverage paragraph §7, a new decision
+   row in its §11 the SAME session (the check count and the coverage paragraph of its §7, a new decision
    row in §6 when a §6 alternative was reopened); a transitions change updates `TRANSITIONS.md`
    §5 (check count and coverage) and §6 (numbers); the plan slice is marked; `conventions/contracts.md`
    gains the new surface. **Volatile counts live ONCE** (Reveal check count → `HANDOFF.md §7`;
@@ -349,7 +350,8 @@ remain the OUTER loop; the engine's gate complements them, never replaces them.
 | A new preset or style judged by "looks right" in the strip | A decoded-mp4 observable in `transitions_harness.py` section H (seam monotone, endpoints within codec loss, no black frame) |
 | A performance change that alters frames silently | Hash the harness pair's frames before and after; byte-identical, or the DECISIONS line says what moved |
 | A model or device (MPS/MLX) added to `transitions.py` without an offline proof and a CPU-equivalence check | Warmup + manifest + refuse-to-download (decisions 24–27) and a harness check comparing device output to the CPU field on a fixture |
-| Trusting a passed fit on a subject repainted whole, or cropping the AFTER photo of a promo pair | Draw the inliers first; when none sits on the subject, fit on its relief and keep AFTER's full frame (`research/2026-11-17/wall_method.md`; `STUDIO.md` section 14) |
+| Trusting a passed fit on a subject repainted whole, or cropping the AFTER photo of a promo pair | Draw the inliers first (`align --emit` writes them); when none sits on the subject, fit on its relief with `--mode surface --subject` and keep AFTER's full frame with `--frame after` (`HANDOFF.md §11`, 2026-12-26; `research/2026-11-17/wall_method.md`; `STUDIO.md` section 14) |
+| Reading a passed surface fit as proof of the right plane | Check the outline: it alone decides the plane, and a fit on the wrong one reads a held-out share of 1.0 (harness 88) |
 | Presenting or saving dev-facing prose without the `no-slop` pass | `.claude/rules/prose.md`: load the skill, run the pass, then save |
 | A studio change on the retired script, or a page sentence no test checks | The package under `studio/` with its test; the hints table (the prose test runs the checker over every sentence) |
 | A studio server started on the owner's port 8380 for a drive | A free port with its own `--lock` path; the owner's server is his to close |

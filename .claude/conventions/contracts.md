@@ -1,24 +1,27 @@
 # Contracts — the Hyrum inventory (seed 2026-09-13; the first audit authors it fully and later audits diff it against the code)
 
 Every observable surface something outside `reveal.py` can depend on. Change one only with a
-DECISIONS line and a harness check that pins the new shape.
+DECISIONS line and a harness check that pins the new shape. The `reveal.py` lines below are those of
+commit 8a82c97 (2026-12-26).
 
 | Contract | Where | Consumers |
 |---|---|---|
-| HTTP routes: `GET /`, `GET /api/job/{id}/status`, `GET /api/job/{id}/img/{before\|after}`, `GET /api/job/{id}/download/{before\|after_aligned\|video}`, `POST /api/job` (multipart), `POST /api/job/{id}/tune` (JSON), `POST /api/job/{id}/export` (JSON) | `Handler.do_GET/do_POST`, `reveal.py:1626–1735` | the embedded page; `verify.md` curl recipe; harness M |
-| Multipart field names `before`, `after`, `mode` | `_post_job`, `reveal.py:1679` | page upload form; harness 38–51, 60 |
-| Status JSON keys: `id state note error metrics params mode limits{shift,rot,scale} auto_exposure exports` | `Job.status`, `reveal.py:1218` | page polling; `metrics.json` written by `align` (same dict) |
-| `metrics` keys: `method inliers rmse_px ecc_rho peripheral_ssim sharpness local_max edge_overlap luma_distance residual changed_pct passed confidence` | `run_alignment`, `reveal.py:1311–1338` | page metrics panel; harness 26–29, 70–76; the future benchmark sheet |
-| Job states: `created decoding aligning refining rendering ready exporting failed` | `Job.__init__`, `reveal.py:1191` | page state machine |
-| `MODES` keys `reshot`, `loose`; unknown → `reshot` | `reveal.py:157`, `profile()` | CLI `--mode` choices; multipart `mode`; harness 52–62 |
-| `ASPECTS` keys `4:5 9:16 16:9 1:1 original`; `--style` values `wipe fade`; `--seconds` float | `reveal.py:191`, `:2550–2552`, `export_video` | CLI; page export form; harness 34–37 |
-| Manual params: `shift_x shift_y rot scale keystone_x keystone_y exposure` as resolution-independent fractions, clamped per mode | `default_params`, `_clamp_params`, `manual_matrix` | page sliders; tune endpoint; harness 30–32, 53, 61 |
-| Job dir layout `_reveal/jobs/<16-hex>/` with `before.jpg`, `after_aligned.jpg`, `reveal_<aspect>.mp4`; download allow-list | `Job.__init__`, `export_*`, `Handler` | user's Downloads; harness 44–47 |
+| HTTP routes: `GET /`, `GET /api/job/{id}/status`, `GET /api/job/{id}/img/{before\|after}`, `GET /api/job/{id}/download/{before\|after_aligned\|video}`, `POST /api/job` (multipart), `POST /api/job/{id}/tune` (JSON), `POST /api/job/{id}/export` (JSON). `POST /api/job` with `mode=surface` answers 400 and leaves no job: an upload carries no outline (2026-12-26) | `Handler.do_GET/do_POST`, `reveal.py:2114–2228` | the embedded page; `verify.md` curl recipe; harness M, 85 |
+| Multipart field names `before`, `after`, `mode` | `_post_job`, `reveal.py:2167` | page upload form; harness 38–51, 60 |
+| Status JSON keys: `id state note error metrics params mode limits{shift,rot,scale} auto_exposure exports` | `Job.status`, `reveal.py:1553` | page polling; `metrics.json` written by `align` (same dict); harness 83 pins the keys |
+| `metrics` keys: `method inliers rmse_px ecc_rho peripheral_ssim sharpness local_max edge_overlap luma_distance residual changed_pct passed confidence`; the mode `surface` adds one key, `surface {start start_inliers groove_inliers[2] windows held_windows held_inliers held_share held_rmse_full_px}` (2026-12-26). In that mode `inliers` counts the held-out windows that agree, `rmse_px` is their rmse in work px, `ecc_rho` is null, and `confidence` has no local-maximum penalty | `run_alignment`, `reveal.py:1662–1691`; `surface_metrics`, `:1480` | page metrics panel; harness 26–29, 70–76, 83, 92, 96; the future benchmark sheet |
+| Job states: `created decoding aligning refining rendering ready exporting failed` | `Job.__init__`, `reveal.py:1517` | page state machine |
+| `MODES` keys `reshot`, `loose`, `surface` (2026-12-26; CLI only, needs `--subject` and the learned layer); unknown → `reshot` | `reveal.py:159`, `profile()` | CLI `--mode` choices; multipart `mode`; harness 52–62, 83–90 |
+| `ASPECTS` keys `4:5 9:16 16:9 1:1 original`; `--style` values `wipe fade`; `--seconds` float | `reveal.py:221`, `:3096–3098`, `export_video` | CLI; page export form; harness 34–37 |
+| Manual params: `dx dy rot scale kh kv exposure`, resolution-independent: `dx dy` a share of BEFORE's width and height, `rot` degrees, `scale` a factor, `kh kv` a share of the slider, `exposure` percent (this row named four of them wrongly until 2026-12-26). The tune endpoint clamps them per mode; `align` refuses a value outside the same limits | `default_params`, `_clamp_params`, `tune_given`, `manual_matrix` | page sliders; tune endpoint; the seven CLI options; harness 30–32, 53, 61, 100–101 |
+| Job dir layout `_reveal/jobs/<16-hex>/` with `before.jpg`, `after_aligned.jpg`, `transition.mp4` (this row named the video wrongly until 2026-12-26); download allow-list `before after_aligned video` | `Job.__init__`, `export_*`, `SAFE_EXPORTS` | user's Downloads; harness 44–47 |
+| Files `align` writes into `--out`: `before.jpg`, `after_aligned.jpg`, two previews, `metrics.json`, and `transition.mp4` with `--video`. Since 2026-12-26 also: `H.npy` (B→A, full px) and `matches.npz` (`pA pB err held thr score`) in the mode `surface`; `after.png`, `before_aligned.png` and `before_coverage.png` under `--frame after`, in place of the two stills; `geometry.json`, `change_mask.png` and `before_full.jpg` with `--emit`. `exports` in `metrics.json` lists them | `cmd_align`, `export_fit`, `export_after_frame`, `export_geometry` | the studio's align flow; `scripts/research/wall_pairs.py render-after --fit`; harness 91, 93–99 |
+| `geometry.json` keys (2026-12-26): `method inliers rmse_px passed mode frame size_a size_b crop H points_a points_b full_scale held_out{n within_3px rmse_px}`. Coordinates are full-resolution px of each photo. `points_*` hold the inliers only, paired by index. `crop` and `change_mask.png` lie on the frame of the default `before.jpg`. `H` is the automatic fit the stills use, after ECC and before the fine-tune values; `rmse_px` is measured before ECC, so the points can sit further from `H` (`match_4`: 1.31 against 0.79 work px). `held_out` is null outside `surface`, and its `rmse_px` is in full px | `export_geometry`, `reveal.py:1786` | the studio's inlier map; harness 98–99, 102 |
 | `models/MANIFEST.json`: `tool_version matcher verified self_test_matches files[{name,size,sha256}]` | `cmd_warmup`, `learned_manifest`, `learned_weights_cached` | `check`; the runtime download gate; harness 79–82 |
 | `models/hub/checkpoints/` = `TORCH_HOME` | `_pin_torch_home` | kornia/torch.hub; copying the project folder must keep the matcher offline |
-| CLI: `serve [--port --no-browser --workdir]`, `align BEFORE AFTER --out DIR [--mode --video --aspect --style --seconds]`, `check`, `warmup` | `main`, `reveal.py:2537` | `run.sh`, `setup.sh`, README, HANDOFF §10 |
-| `VERSION` file == `reveal.py:91` `VERSION` string | both | setup/README/HANDOFF header; MANIFEST `tool_version` |
-| Accepted extensions `RAW_EXTS HEIF_EXTS PIL_EXTS` | `reveal.py:186–189` | page file filter; harness 6–11 |
+| CLI: `serve [--port --no-browser --workdir]`, `align BEFORE AFTER --out DIR [--mode --video --aspect --style --seconds]`, `check`, `warmup`. Since 2026-12-26 `align` also takes `[--subject "X,Y;X,Y;…" --frame before\|after --emit --dx --dy --rot --scale --kh --kv --exposure]`, all off or unset by default. Exit 0 ok (a fit below the bar included: read `passed`), 2 `FAILED: <message>` on stderr. `--subject` outside `surface`, and `--exposure` under `--frame after`, are ignored with an INFO line | `main`, `reveal.py:3083`; `cmd_align`, `:3031` | `run.sh`, `setup.sh`, README, HANDOFF §10 |
+| `VERSION` file == `reveal.py:93` `VERSION` string | both | setup/README/HANDOFF header; MANIFEST `tool_version` |
+| Accepted extensions `RAW_EXTS HEIF_EXTS PIL_EXTS` | `reveal.py:216–219` | page file filter; harness 6–11 |
 | Bind address 127.0.0.1, default port 8378 (8377 belongs to the organizer's viewer) | `serve`, `DEFAULT_PORT` | README; harness 51 |
 
 ## `transitions.py` (added 2026-09-13; harness = `transitions_harness.py`)
@@ -42,7 +45,7 @@ DECISIONS line and a harness check that pins the new shape.
   prog names. Fence checks: transitions harness 37 (a sweep rename fails) and 38 (the research
   codename "Impossible" never appears in the shipped module).
 - Reveal: none recorded yet. The first rename or rebrand (e.g. `_reveal/` workdir, the
-  `reveal_<aspect>.mp4` export name, `MODES` keys) must add the same two checks.
+  `transition.mp4` export name, `MODES` keys) must add the same two checks.
 
 ## The studio (`studio/`, the package `reveal-studio`; added 2026-11-05; the tests under `studio/tests/` pin each row)
 | Contract | Where | Consumers |

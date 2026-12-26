@@ -85,6 +85,38 @@ in the `models` folder next to Reveal, so you can use it on a plane. If you
 move Reveal to another computer, copy the `models` folder along with it and
 it will keep working offline.
 
+## If the whole subject was repainted
+
+When paint covers a wall from edge to edge, the two photos share nothing on
+it but its shape: the joints between the blocks, the cracks. Reveal can line
+the photos up on those, from the Terminal. It needs the extra install above.
+It also needs to know where the subject is: the corners of its outline on
+the before photo, in pixels, in order around it.
+
+    source .venv/bin/activate
+    python reveal.py align before.jpg after.jpg --out result --mode surface --subject "100,800;3900,760;3900,2900;100,2950"
+
+The files land in the `result` folder. This works for one flat surface with
+joints or cracks you can see in both photos. If they are too faint, Reveal
+says so and writes no pictures.
+
+## More choices in the Terminal
+
+The same command lines up any pair when you leave out `--mode surface` and
+the outline. These are all optional:
+
+- `--video` also makes the video. Add `--aspect 9:16` for another shape and
+  `--style fade` for a fade.
+- `--frame after` keeps the after photo exactly as it is, uncropped, and
+  fits the before photo onto it. It also saves `before_coverage.png`, which
+  is white where the before photo has real detail and black where it ended.
+- `--dx`, `--dy`, `--rot`, `--scale`, `--kh`, `--kv` and `--exposure` are the
+  sliders of **Fine-tune by hand**.
+- `--emit` also saves the matched points and the changed area as files, for
+  other programs to read.
+
+`python reveal.py align --help` lists every choice with its limits.
+
 ## If something goes wrong
 
 Run the self-test:

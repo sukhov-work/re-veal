@@ -2,14 +2,14 @@
 
 The gate is `harness.py`: numbered assertions with synthetic inputs of known ground truth,
 monkeypatched optional layers, and a real HTTP round-trip against the stdlib server. Coverage map:
-`HANDOFF.md §7`. Baseline 2026-09-13: 82 passed, 0 failed, 62.7 s wall (Apple Silicon, torch
-present).
+`HANDOFF.md §7`, the one place the count lives. As of 2026-12-26: 102 passed, 0 failed, 118 s wall
+(Apple Silicon, torch present, run alone; 82 checks took 62.7 s on 2026-09-13).
 
-## Rules the existing 82 checks follow — match them
+## Rules the existing checks follow — match them
 - `check(n, desc, cond)`; numbers are stable and never reused. A new check takes the next number
-  and lands in the lettered section it belongs to (A–Q today); a new capability opens the next
-  letter (R…). Update `HANDOFF.md §7`'s coverage paragraph and the `82 checks` count in one place
-  (the count is volatile: every other mention says "as of <date>").
+  and lands in the lettered section it belongs to (A–R since 2026-12-26); a new capability opens the
+  next letter (S…). Update the count and the coverage paragraph in `HANDOFF.md §7`, and only there
+  (the count is volatile: every other mention points at it or says "as of <date>").
 - Ground truth is constructed, not observed: `make_pair()` warps A by a known `true_h` with an
   exposure change and a changed-content patch; recovery is judged by `corner_err` against that H.
 - Optional layers are exercised both ways: present (real call) and absent (monkeypatched `None`
@@ -18,7 +18,15 @@ present).
   a flag.
 - A calibrated scenario (section N, checks 56–58) states what strict must REFUSE and what loose
   must ALIGN; a new mode gets its own three: one strict refuses / new aligns, one genuinely
-  perturbed pair, one that must still pass in strict.
+  perturbed pair, one that must still pass in strict. Section R (83–102, 2026-12-26) is the worked
+  example: 86 and 87 (strict does not pass, or passes far off), 88 (a second plane), 89 (nothing
+  repainted, strict still passes). It judges strict by its plane error, since a pass can sit on the
+  wrong plane.
+- A new mode or option also pins what must not move: check 83 compares `CFG`, `reshot`, `loose` and
+  the keys of the status and the metrics with pinned copies, and check 93 compares the default
+  stills byte for byte. A `CFG` or `loose` change therefore edits check 83 with its decision line.
+- A check that needs the learned matcher sits in a block that says which numbers it skipped when
+  the matcher is absent (sections Q and R).
 
 ## The second harness: `transitions_harness.py` (Gate 1b)
 Same working method, its OWN check space (1–43 as of 2026-09-14, never reused either), ~8 s, no

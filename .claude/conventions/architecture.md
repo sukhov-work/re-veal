@@ -13,22 +13,23 @@ imports neither tool and runs them as subprocesses. One such decision exists (20
 is a SECOND single-file tool with the same section style and its own harness; the two never import
 each other (transitions harness 1–2). Its design of record is `TRANSITIONS.md`.
 
-## Section map (line anchors as of 2026-09-13, v1.5.0 — re-grep `^# ---` after edits)
+## Section map (line anchors as of 2026-12-26, commit 8a82c97 — re-grep `^# ---` after edits)
 | Section | Lines | Owns |
 |---|---|---|
-| Configuration | 98–199 | `CFG`, `MODES`, `profile()`, extension sets, `ASPECTS`, `AlignError` |
-| Decode | 201–279 | `load_image_rgb` (Pillow/HEIF/rawpy routing, EXIF, ICC→sRGB), `scaled_copy`, `gray_of` |
-| Matching + estimation | 280–727 | SIFT/ORB/learned matchers, MAGSAC++, similarity fallback, sanity gate, ECC refine, phase-corr, `_arbitrate`, `estimate_alignment` |
-| Coordinate transport | 728–772 | `scale_h`, `manual_matrix`, `default_params` |
-| Valid mask + crop | 773–834 | `warp_valid_mask`, `largest_interior_rect`, `crop_rect` |
-| Change / periphery / metrics | 835–1012 | `ssim_map`, `changed_region_mask`, `peripheral_mask`, `edge_overlap`, `bhattacharyya`, `peak_sharpness`, `confidence_score` |
-| Exposure | 1013–1051 | `exposure_params`, `apply_exposure` |
-| Residual field (phase 3) | 1052–1171 | `residual_flow` (DIS samples → cubic IRLS fit), `apply_residual` |
-| Job + pipeline | 1172–1400 | `Job`, `run_alignment`, `_render_pair`, `render_previews` |
-| Export | 1401–1516 | `export_images`, `_cover`, `_ease`, `export_video` (frames piped to ffmpeg), `run_export` |
-| HTTP | 1517–1752 | `parse_multipart`, `_clamp_params`, `Handler`, `serve` |
-| Frontend | 1753–2404 | one embedded HTML/CSS/JS string |
-| CLI | 2405–2570 | `cmd_check`, `cmd_warmup`, `cmd_align`, `main` |
+| Configuration | 100–229 | `CFG`, `MODES` (`reshot`, `loose`, `surface`), `profile()`, extension sets, `ASPECTS`, `AlignError` |
+| Decode | 231–308 | `load_image_rgb` (Pillow/HEIF/rawpy routing, EXIF, ICC→sRGB), `scaled_copy`, `gray_of` |
+| Matching + estimation | 310–767 | SIFT/ORB/learned matchers, MAGSAC++, similarity fallback, sanity gate, ECC refine, phase-corr, `_arbitrate`, `estimate_alignment` |
+| Coordinate transport | 769–812 | `scale_h`, `manual_matrix`, `default_params` |
+| Valid mask + crop | 814–874 | `warp_valid_mask`, `largest_interior_rect`, `crop_rect` |
+| Change / periphery / metrics | 876–1052 | `ssim_map`, `changed_region_mask`, `peripheral_mask`, `edge_overlap`, `bhattacharyya`, `peak_sharpness`, `confidence_score` |
+| Exposure | 1054–1091 | `exposure_params`, `apply_exposure` |
+| Residual field (phase 3) | 1093–1211 | `residual_flow` (DIS samples → cubic IRLS fit), `apply_residual` |
+| Surface fit (2026-12-26) | 1213–1499 | `parse_subject`, `surface_ready` (refuses without an outline or the learned layer), `_surface_seed`, `_groove_map`, `_groove_matches`, `_window_matches`, `surface_fit`, `surface_estimate`, `surface_confidence`, `surface_metrics` |
+| Job + pipeline | 1501–1754 | `Job`, `run_alignment` (its branch for `surface` at 1581), `_render_pair`, `render_previews` |
+| Export | 1756–1986 | `export_images`, `export_fit`, `export_geometry` (`--emit`), `_before_on_after`, `export_after_frame` (`--frame after`), `covered_pair`, `_cover`, `_ease`, `export_video` (frames piped to ffmpeg), `run_export` |
+| HTTP | 1988–2246 | `parse_multipart`, `_clamp_params`, `tune_limits`, `tune_given`, `Handler`, `serve` |
+| Frontend | 2248–2898 | one embedded HTML/CSS/JS string |
+| CLI | 2900–3138 | `cmd_check`, `cmd_warmup`, `TUNE_HELP`, `cmd_align`, `main` |
 
 ## `transitions.py` section map (line anchors as of 2026-09-26 — re-grep `^# ---` after edits)
 | Section | Lines | Owns |
@@ -64,8 +65,12 @@ and its red-making mutation, calibrated first on the graded real clips
 - **New matching mode** → a new key in `MODES` (overrides only; `reshot` stays `{}`), a harness
   section with a calibrated scenario pair (see N, checks 56–58), the CLI `--mode` picks it up
   through `choices=list(MODES)`, the page reads limits from `/status` (nothing hardcoded twice).
+  `surface` (2026-12-26) is the worked example of a mode that cannot use the ladder: a branch in
+  `run_alignment` with its own section, its refusals in `surface_ready` before any estimate, and
+  harness section R. `POST /api/job` accepts any `MODES` key, so a mode the page cannot serve is
+  refused there with a 400.
 - **New video transition** → a new `style` branch in `export_video`; `wipe` and `fade` untouched;
-  the CLI `--style` choices list (`reveal.py:2551`) and the page's export form both need the value;
+  the CLI `--style` choices list (`reveal.py:3097`) and the page's export form both need the value;
   a harness check decodes the mp4 with `cv2.VideoCapture` and asserts frame count, size, and the
   style's own observable (seam position monotone, first/last frame equals the stills, no all-black
   frame).
@@ -77,3 +82,9 @@ decode → working copies (1600 px) → estimate (B→A homography) → ECC refi
 scene) → residual field (auto-gated, `reshot` only) → changed mask / periphery / metrics → exposure
 (warp-then-match) → crop → preview / export. Manual params compose AFTER the automatic H, in the A
 frame, as resolution-independent fractions.
+
+Since 2026-12-26 `surface` replaces the estimate with its own fit (full-resolution B→A) and has no
+ECC and no residual field. The measures and the preview are shared; `surface_metrics` replaces
+`passed` and the confidence. `align --frame after` is an export branch after the measures: it warps
+BEFORE by the inverse of the same H, without exposure matching, and its stills are not cropped. The
+default export does not pass through it.
