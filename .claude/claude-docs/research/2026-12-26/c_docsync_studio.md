@@ -3,7 +3,7 @@ reader: the main thread that commits these documents, then a cold session
 shape: report
 date: 2026-12-26
 ---
-<!-- provenance: a verbatim copy, made on 2026-12-26, of benchmarks/runs/2026-12-26/studio/agents/c_docsync_studio.md (gitignored). Its author is the docs subagent of the studio (Opus 5.6). Its brief is briefs/w5d_docsync_studio.md. The evidence stays beside the original: c_docsync_probe/. For the record: the first pass is in commit 6fbf5f6; the refresh came after the fix rounds. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
+<!-- provenance: a verbatim copy, made on 2026-12-27, of benchmarks/runs/2026-12-26/studio/agents/c_docsync_studio.md (gitignored). Its author is the docs subagent of the studio (Opus 5.6). Its brief is briefs/w5d_docsync_studio.md. The evidence stays beside the original: c_docsync_probe/. This is a research artifact, so its claims carry their author's own confidence and gaps. -->
 <!-- Written by the docs subagent of brief DS-B (briefs/w5d_docsync_studio.md), Opus 5.6. It edited documents only. Nothing was committed. Every count was read at commit 8d7a755. -->
 
 # The studio's documents after phase C, synced on 2026-12-26
@@ -13,6 +13,30 @@ date: 2026-12-26
 **Verdict.** The sixteen documents of the brief are in line with commits c404ac1, 8d04591 and 8d7a755. `DECISIONS.md` is at 88,985 bytes after a fold of three digests. The four drafted lines take 5,616 bytes, which leaves 5,399 for the line on the reviews and the fix round. `make -C studio prose` reports 0 blocks. I ran no test, no gate and no server.
 
 The paragraph above is the first pass (commit 6fbf5f6), and so are the sections from "Per file" to "Left as they were". The next section is the refresh after the fix rounds. Where the two differ, the refresh holds.
+
+## The last sync (2026-12-27, 01:34 to 02:00)
+
+**Verdict.** The documents follow the second look that runs at once, uncommitted in the tree when I read it. `DECISIONS.md` holds 95,636 bytes after one more fold; the drafted line takes 2,150, which leaves 2,214.
+
+**Asked of the main thread**
+1. Append the line below and put your own numbers for `make qa`, `make test` and the drives where it says GATES.
+2. Tell the owner about the managed hooks in the child (T180), or say that you decided not to.
+
+| What | Result |
+|---|---|
+| The fold, round 16 | the digest of 2026-10-18, the oldest unfolded one: lines 118 to 122 at 1105cad, 5 lines, 5,662 bytes, md5 e1a6cb921a432e434366e06994502abf. Cut back out of the archive (lines 411 to 415) it equals HEAD's lines. The archive's first 645,349 bytes are unchanged, and your uncommitted line of 2026-12-27 is kept as it was. The 2026-11-05 digest you named is the next one |
+| `STUDIO.md` | section 13, the dated paragraph; notes in sections 2 and 5; his two answers under section 9's table |
+| `studio/ARCHITECTURE.md`, `GUIDE.md`, `README.md`, `conventions/studio.md`, `contracts.md` | the stage, the argv, the view keys, the environment name, the fake, the constraint on connections, the counts |
+| The backlog | 183 rows, 128 open, 3 answered, 1 deferred, 51 closed. New: T180 to T183. T74 answered in part. T161 and T162 carry his answers of 2026-12-27 |
+| The research folder | `c_second_look.md` and the brief `w7a_second_look.md` added; three long sentences of that brief are split in its copy |
+
+Counts at 1105cad with the uncommitted tree: 783 unit, 39 integration and 7 acceptance tests collected; 721 hint rows (44 of the shell); 42 routes; 18 stage names; 65 Python files, 15,012 lines; 16 scripts; 93 files and 559 dependencies checked, 19 forbidden names.
+
+**Gaps.** Every result of the second look is its builder's; I read the code and ran no gate but `make -C studio prose`. No cold reader read the changes.
+
+### The drafted line of 2026-12-27
+
+- **2026-12-27 (second) — a second look runs at once: one press starts Claude on the clip, and the page shows what it does.** Owner order, in the line above: "why i dont get immediate claude run and result ( transparent with output in browser? Fix it, also model should be claude 5.6 now". A shared stage `look`, in no flow's list, runs `scripts/research/second_look.py`. The script starts `claude -p` with the brief `scripts/research/second_look_brief.md`, prints its transcript in plain lines and puts a checked verdict in place. The argv: `second_look.py --request … --out <job>/answers/<request>.json --claude <program> --model claude-opus-5-6` (Sonnet 5.6 is the second choice). The child runs in safe mode without the project's settings, hooks or MCP servers. It has four tools, writes in one folder, and its python runs in a sandbox without a network. The server still opens no connection; the child does, on his press only, and `AGENTS.md` has the sentence. The request file stays the second way: a session can answer it, and it is the only way where no `claude` program is found. One real run on a clone of his job (`snap-morph_1p5s`, 45 frames): NOT READY with a report and five crops in 57.3 s, $0.41 at list price. A second one was re-attached after a restart and cancelled. Gates: the builder's runs passed `make qa` with 783 unit tests and `make test` with 822; ten mutations red; the detector 0 in 15 scans. GATES. Open: the managed hooks that also run in the child (T180), no cap on the cost (T181), the loop, align and director flows never run for real (T182), python that can read outside the home folder (T183). T74 answered in part. The file dialogs he ordered are T179, not built. Compaction round 16 the same night: the digest of 2026-10-18 (5 lines, 5,662 bytes, md5 e1a6cb921a432e434366e06994502abf) moved byte-verbatim to `DECISIONS_ARCHIVE.md`, and a fold of a heading and 5 lines stands in its place. `DECISIONS.md` went from 99,390 to 95,636 bytes. Verification: harness-tested; real-pair-VERIFIED for the pair flow, one clip. [tier: Deep] [revert: `git revert` of the commit; the request file still works without it]
 
 ## The refresh after the fix rounds (2026-12-26, 22:28 to 23:10)
 

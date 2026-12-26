@@ -71,8 +71,12 @@ folder; a Claude session writes its row.
 ## Judge a loop, a transition or a directed clip
 
 1. The second look, the review page and your grade share one panel, beside the clip.
-2. Press "ask for a second look…" and send the request. A Claude session answers with a verdict per clip.
-   In `studio/`, `uv run --frozen reveal-studio requests` lists the open requests.
+2. Press "ask for a second look". Claude looks at the clip at once, on this laptop, and the panel shows what it says and
+   does. "cancel" stops it, and "try again" follows a run that failed. The verdict and its note then stand beside the
+   clip. The clip's frames go to Anthropic through your Claude account. Each run uses that account, and only a stop after
+   30 minutes limits it.
+   If the studio finds no `claude` program, it says so and writes a request. Then say "answer the studio's requests" in a
+   Claude session.
 3. Press "build the page…". "build the page without it" skips the second look, and the page says so.
 4. Write your grade and save it. Your words are kept as you type them.
 5. The next round's full render waits for that grade. "leave it ungraded" in the form ends the round without one,

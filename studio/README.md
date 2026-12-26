@@ -95,6 +95,7 @@ environment variable takes its default.
 | the fixture pairs (since phase B) | — | — | `<root>/fixtures/` |
 | the layer tables' root (director flow) | `--layers-dir` | `REVEAL_STUDIO_LAYERS_DIR` | `<root>/benchmarks/runs/2026-09-28/layers_v3`, `director_render.py`'s own default |
 | the mattes' root (director flow) | `--mattes-dir` | `REVEAL_STUDIO_MATTES_DIR` | `<root>/benchmarks/runs/2026-10-17/mattes`, `director_render.py`'s own default |
+| the `claude` program of the second look (since 2026-12-27) | — | `REVEAL_STUDIO_CLAUDE` | the one on the PATH; without one the page keeps the request for a session and says why |
 
 `uv run reveal-studio check` prints what was resolved, the md5 of `loop_seq.py` and the flags its `--help` lists. It
 also prints the md5 of each script above and a count for each folder. A missing one prints MISSING and leaves the exit
@@ -108,7 +109,7 @@ Run every target from `studio/`. `make help` lists them all.
 |---|---|
 | `make qa` | `lint`, `typecheck`, `test-fast`, `audit` and `prose`, in that order |
 | `make test` | the unit and integration tests; the integration tests skip when `../.venv` is absent |
-| `make test-fast` | the unit tests, on a temporary repo root with the six fakes of `tests/fakes/` (`loop_seq.py`, `reveal.py`, `transitions.py`, `director_render.py`, `director_page.py`, `wall_pairs.py`) |
+| `make test-fast` | the unit tests, on a temporary repo root with the seven fakes of `tests/fakes/` (`loop_seq.py`, `reveal.py`, `transitions.py`, `director_render.py`, `director_page.py`, `wall_pairs.py`, `claude.py`) |
 | `make acceptance` | six drives, one at a time (`tests/acceptance`), 10 to 15 minutes on 2026-12-26, each in new jobs under `benchmarks/runs/<date>/studio/`. Two loop drives run on the owner's stills, a pair and a director drive on the fixture pair mismatch_3, an align drive on match_4, mismatch_3 and wall_2, and a wall drive on wall_1 and wall_2. `ARCHITECTURE.md`, "Test layers", says what each one proves |
 | `make draft-check` | the 480 px draft of `angel_a2` through the package into the job `loop_angel_20261104-220719` (an 8 MB draft per run) |
 | `make audit` | vulture, deptry, pip-audit, lint-imports and radon |

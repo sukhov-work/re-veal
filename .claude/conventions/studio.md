@@ -21,15 +21,15 @@ studio/src/reveal_studio/
   runner/    argv.py (the dispatcher) · argv_common.py (B) · argv_loop.py (B) · argv_pair.py (B)
              argv_director.py (B) · argv_align.py (C) · process.py (the Runner) · lock.py
   views/     base.py (B) · job.py · tiles_loop.py (B) · pair.py (B) · director.py (B) · align.py (C)
-             finish.py (the completed exports; C) · render.py · models.py
+             finish.py (the completed exports; C) · look.py (the second look; 2026-12-27) · render.py · models.py
              page.py · fits.py · measures.py (the last two since A2, 2026-11-05)
   media/     pictures.py · pair.py (B) · overlays.py (B) · align.py (C): the only modules that import cv2
   server/    app.py · handler.py · route.py (B) · routes.py · routes_pair.py (B) · routes_director.py (B)
              routes_align.py (C)
-  web/       index.html · css/ (8 sheets) · js/ (15 scripts; plain script tags, no build step). `ARCHITECTURE.md`,
+  web/       index.html · css/ (8 sheets) · js/ (16 scripts; plain script tags, no build step). `ARCHITECTURE.md`,
              "The page", has the load order and the keys of `FLOW_UI`
-studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py, reveal.py, transitions.py,
-               director_render.py, director_page.py, wall_pairs.py) · integration/ · acceptance/
+studio/tests/  unit (the seven fakes of tests/fakes/ under a tmp root: loop_seq.py, reveal.py, transitions.py,
+               director_render.py, director_page.py, wall_pairs.py, claude.py) · integration/ · acceptance/
 ```
 
 ## Rules
@@ -51,6 +51,7 @@ studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py
     turned the first contract red; its removal turned it green.
   - 2026-12-26, the fix round of phase C: the forbidden names gain `wall_pairs` and `fixture_import`, the align flow's
     two scripts. A test in `test_registry.py` compares that list with every script a stage names.
+  - 2026-12-27: the forbidden names gain `second_look`.
 - Subprocesses: every heavy call runs the main venv's python with stdout and stderr in the
   record's `log.txt`; the argv is recorded in `stage.json` and reproduces the stage from the
   shell.
@@ -68,6 +69,12 @@ studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py
 - Stage keys the Runner reads: `keep` (the output is never overwritten, as a render's is), `links` (the run's inputs
   linked into the work folder, for a script that reads where it writes) and `scratch` (what the script leaves behind);
   the last two are taken out when the run ends. Added 2026-12-26 for the wall stages.
+- The server opens no connection. One stage's child does, on his press only (his order of 2026-12-27; the sentence is in
+  `AGENTS.md`): `look` runs `scripts/research/second_look.py`, whose child is the `claude` program. Its argv is as narrow
+  as the trial proved, and a test pins every flag; a wider permission is a decision. No test starts a real run: the
+  fake `claude.py` plays the child, and the plain test settings have no program.
+- A shared stage may stand in no flow's list (`OFF_STRIP` in `registry/common.py`). Every flow's jobs run it, no strip
+  holds a tile for it, and the pinned loop snapshot does not move.
 - One stage writes outside the job folder: `import_fixture` copies a pair into `fixtures/` through
   `scripts/research/fixture_import.py`, on his press (his answer of 2026-12-26; the sentence is in `AGENTS.md`).
   `fixtures/MANIFEST.md` is a session's to write. A job copies its pair once; a run cut after the copy says so in its
@@ -120,8 +127,8 @@ studio/tests/  unit (the six fakes of tests/fakes/ under a tmp root: loop_seq.py
 ## Tests (three layers)
 | Layer | Marker | Needs | Command |
 |---|---|---|---|
-| unit | none | the package venv; the fakes of `tests/fakes/` that `conftest.py` copies into a tmp root (six since phase C), and the real `fixture_import.py` | `make test-fast` (CI; the counts and times live in `studio/ARCHITECTURE.md`, "Test layers") |
-| integration | `integration` | the main venv, the real scripts for their `--help` (`loop_seq.py`; since phase B `transitions.py`, `director_render.py`, `director_page.py`; since phase C `reveal.py`, `wall_pairs.py`), the jobs under `benchmarks/runs/` | `make test` (this laptop) |
+| unit | none | the package venv; the fakes of `tests/fakes/` that `conftest.py` copies into a tmp root (seven since 2026-12-27), and the real `fixture_import.py` and `second_look.py` | `make test-fast` (CI; the counts and times live in `studio/ARCHITECTURE.md`, "Test layers") |
+| integration | `integration` | the main venv, the real scripts for their `--help` (`loop_seq.py`; since phase B `transitions.py`, `director_render.py`, `director_page.py`; since phase C `reveal.py`, `wall_pairs.py`; since 2026-12-27 the program `claude`), the jobs under `benchmarks/runs/` | `make test` (this laptop) |
 | acceptance | `acceptance` | the owner's stills, RIFE, the fixture pairs mismatch_3, match_4, wall_1 and wall_2; six drives in 10 to 15 minutes (2026-12-26) | `make acceptance` (before his eye) |
 
 Every assertion names the mutation that turns it red (`testing.md`). A new route gets a test

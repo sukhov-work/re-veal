@@ -1,6 +1,6 @@
 # Research reports of 2026-12-26 (the slice of `reveal.py`, the studio's phase C, the page's restructure, phase D's design; DECISIONS 2026-12-26)
 
-Twenty-three reports and twenty-two briefs, copied verbatim from `benchmarks/runs/2026-12-26/studio/agents/` (gitignored), each with a provenance header. The owner's standing order of 2026-10-17 asks for it ("record useful researches … as persistent documents"). They are research artifacts: a claim carries its author's own confidence and gaps. The evidence folders, the screenshots and `c_function_inventory.json` stay in the run folder on the laptop.
+Twenty-five reports and twenty-three briefs, copied from `benchmarks/runs/2026-12-26/studio/agents/` (gitignored), each with a provenance header. The owner's standing order of 2026-10-17 asks for it ("record useful researches … as persistent documents"). They are research artifacts: a claim carries its author's own confidence and gaps. The evidence folders, the screenshots and `c_function_inventory.json` stay in the run folder on the laptop.
 
 Read them in this order. Names like "builder C1" are the briefs' own: C1 built the align flow's backend, C2 the wall stages, P1 the page, P2 the align panels, T1 the slice of the tool.
 
@@ -34,6 +34,7 @@ The review round and the fix rounds of the same evening:
 | 21 | `c_studio_fixes.md` | the builder of the studio's fix round | 57 of 59 items fixed, 2 in part; the table of 20 measured spreads. The builder stopped early, so read the next report with it |
 | 22 | `c_studio_fixes_verify.md` | the verifier | what was seen on the final tree of the fix round: the keys, the parity, the detector |
 | 23 | `c_redrive.md` | a second verifier | the fix round's seven functional defects driven again at commit dd91d1d: all closed, one gap by the graph view (T177) |
-| 23 | `c_docsync_studio.md` | the docs subagent of the studio | the documents of phase C and their refresh after the fix rounds; DECISIONS round 15; the backlog's recount; five drafted lines |
+| 24 | `c_docsync_studio.md` | the docs subagent of the studio | the documents of phase C and their refresh after the fix rounds; DECISIONS round 15; the last sync of 2026-12-27; the backlog's recounts; six drafted lines |
+| 25 | `c_second_look.md` | the builder of the second look (2026-12-27) | one press starts Claude on a clip: the argv with a reason for each flag, the settings trial, two real runs, ten mutations, what is open |
 
-`briefs/` holds the main thread's briefs, `shared_context.md` first. The first letter pair of a name is its wave: `w1` research, `w2` and `w3` builds, `w4` the panels, `w5` the reviews and this folder's sync, `w6` the fix rounds. Sentences the prose checker blocked were split on 2026-12-26; no fact changed.
+`briefs/` holds the main thread's briefs, `shared_context.md` first. The first letter pair of a name is its wave: `w1` research, `w2` and `w3` builds, `w4` the panels, `w5` the reviews and this folder's sync, `w6` the fix rounds, `w7` the second look. Sentences the prose checker blocked were split on 2026-12-26; no fact changed.

@@ -126,7 +126,10 @@ the detector, the prose pass) before the owner's eye.
   byte-identical on the default path (`STUDIO.md §7`). One exception by owner ruling
   (2026-12-26): on his click the align flow's import stage copies a new pair into `fixtures/`
   through `scripts/research/fixture_import.py`, which refuses an existing name; the
-  `fixtures/MANIFEST.md` row stays the session's.
+  `fixtures/MANIFEST.md` row stays the session's. One stage's child does open a connection, on
+  the owner's press only (his order of 2026-12-27): `look` runs `scripts/research/second_look.py`,
+  which starts the `claude` program, and the frames of the clips its request names go to
+  Anthropic through the account that program is signed in with.
 - `transitions.py` never imports `reveal`, `reveal.py` never imports `transitions`, and
   `transitions.py` imports nothing that can reach the network or load weights at module level;
   torch and transformers appear only inside its depth section, behind `transitions.py warmup` +
