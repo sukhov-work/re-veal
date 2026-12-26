@@ -107,6 +107,16 @@ def test_a_missing_root_folder_is_named(tmp_path: Path) -> None:
         resolve_settings(root=tmp_path / "absent", env={})
 
 
+@pytest.mark.parametrize("value", ["../escaped", "2026-13-01", "20261105", "2026-W45-4", "today"])
+def test_a_runs_date_that_is_no_date_is_refused(root: Path, value: str) -> None:
+    """Backlog T86: `../escaped` made new jobs under benchmarks/escaped/studio/, which no list shows. The date has one
+    spelling, YYYY-MM-DD. Mutation: the check removed, or date.fromisoformat's other spellings let through."""
+    with pytest.raises(ConfigError, match="the runs date from --runs-date is not a date"):
+        resolve_settings(root=root, env={}, runs_date=value)
+    with pytest.raises(ConfigError, match="the runs date from REVEAL_STUDIO_RUNS_DATE is not a date"):
+        resolve_settings(root=root, env={"REVEAL_STUDIO_RUNS_DATE": value})
+
+
 @pytest.mark.parametrize("value", ["eighty", "0", "70000"])
 def test_a_bad_port_from_the_environment_is_refused(root: Path, value: str) -> None:
     with pytest.raises(ConfigError, match="REVEAL_STUDIO_PORT"):

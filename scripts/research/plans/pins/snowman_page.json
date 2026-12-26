@@ -11,5 +11,5 @@
   }
  ],
  "stills": "Each tile is one still on the 1080×1620 frame, with a cross at the pivot. They are unchanged since round 1.",
- "footer": "Run folder benchmarks/runs/2026-12-24/snowman (c3 under snowman/c3, earlier renders under round0/ to round12/). Plan scripts/research/plans/pins/snowman_c4.json. Sheet .claude/claude-docs/benchmarks/2026-12-24-snowman.md."
+ "footer": "Run folder benchmarks/runs/2026-12-24/snowman (c3 under snowman/c3, earlier renders under round0/ to round12/). Plan scripts/research/plans/loops/snowman_c4.json. Sheet .claude/claude-docs/benchmarks/2026-12-24-snowman.md."
 }

@@ -6,10 +6,13 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -17,6 +20,7 @@ import pytest
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, md5_file, now_iso, read_json, rel, sha256_file, write_json
+from reveal_studio.jobs.candidates import rounds
 from reveal_studio.jobs.grades import save_grade
 from reveal_studio.jobs.plans import run_warnings, save_plan
 from reveal_studio.jobs.records import progress_of, records
@@ -27,7 +31,8 @@ from reveal_studio.registry.flows import stage_def
 from reveal_studio.runner import argv_common, argv_director, argv_loop, argv_pair
 from reveal_studio.runner.argv import ScriptFlags, builder_of, coerce, flags_of, probe_script_flags
 from reveal_studio.runner.lock import LockHeld, take_lock
-from reveal_studio.runner.process import Runner
+from reveal_studio.runner.process import Runner, started_at
+from reveal_studio.views.job import job_row, job_view
 
 from .conftest import FLAGS, FROZEN_PLAN, run, wait_for, wait_record
 
@@ -177,15 +182,29 @@ def test_cancel_signals_the_group_and_removes_the_part(
     out = runner.cancel(d, rec["id"])
     assert time.time() - t0 < 5
     assert (out["state"], out["reason"]) == ("cancelled", "cancelled by you")
-    # the note depends on which of cancel and the wait thread removes the .part first (the research script's race,
-    # kept): the folder is gone either way
-    assert out.get("note") in (None, "the .part folder was removed")
+    # whichever of cancel and the wait thread removes the .part first writes the note (T85)
+    assert out["note"] == "the .part folder was removed"
     assert not part.exists()
     assert not runner.pid_alive(rec["pid"])
     assert read_json(d / "stages" / rec["id"] / "stage.json")["state"] == "cancelled"
     with pytest.raises(StudioError, match="is cancelled, not running") as e:
         runner.cancel(d, rec["id"])
     assert e.value.code == 409
+
+
+def test_a_cancelled_record_the_wait_thread_finishes_keeps_the_note(
+    settings: Settings, runner: Runner, registered: tuple[Path, Json]
+) -> None:
+    """Backlog T85: the wait thread removed the .part folder of a cancelled record and wrote no note. Mutation: the
+    note's line removed from finalize's cancelled branch turns this red."""
+    d, _ = registered
+    part = d / "tiny" / "s0.part"
+    part.mkdir(parents=True)
+    rid = "20261226-000000_render"
+    hand_record(d, rid, "render", dead_pid(), part, d / "tiny" / "s0", "measure.json", settings, state="cancelling")
+    out = runner.finalize(d, rid, -15)
+    assert out is not None and (out["state"], out["note"]) == ("cancelled", "the .part folder was removed")
+    assert not part.exists()
 
 
 def test_cancel_never_signals_a_stranger_reusing_the_pid(
@@ -349,6 +368,22 @@ def test_a_registration_rerun_moves_the_prep_aside_and_says_unchanged(
     assert again["unchanged_from"] == first["id"]  # k*.png and depth maps equal; prep.json's date differs
 
 
+def test_two_registration_reruns_in_one_second_keep_both_previous_preps(
+    runner: Runner, registered: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Backlog T85: the second move met in/<seq>_prev_<stamp>, the wait thread raised and the record stayed running.
+    Mutation: the free name's loop removed turns this red."""
+    import reveal_studio.runner.process as process_mod
+
+    d, j = registered
+    monkeypatch.setattr(process_mod, "stamp", lambda: "20261226-120000")
+    for _ in range(2):
+        assert run(runner, d, j, "registration", {"depth_maps": True})["state"] == "done"
+    prevs = sorted(p.name for p in (d / "in").glob("tiny_prev_*"))
+    assert prevs == ["tiny_prev_20261226-120000", "tiny_prev_20261226-120000_2"]
+    assert all((d / "in" / p / "prep.json").is_file() for p in (*prevs, "tiny"))
+
+
 def test_the_registration_waits_while_another_record_runs(
     settings: Settings, runner: Runner, registered: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -413,6 +448,85 @@ def test_a_page_opens_a_round_and_keeps_the_previous_page(
     assert r2["page_md5"] == md5_file(page)
 
 
+def test_a_page_record_never_reads_done_before_its_round_exists(
+    runner: Runner, registered: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Backlog T134: the record was written done, then its outputs, then the round, so a reader in between saw a done
+    page without a round, and a server that stopped there lost the round for good. Mutation: finalize calling
+    after_done after the record's write turns this red (the held round's record reads done)."""
+    import reveal_studio.runner.process as process_mod
+
+    d, j = registered
+    run(runner, d, j, "render", RENDER)
+    gate, inside_round = threading.Event(), threading.Event()
+    real = process_mod.open_round
+
+    def held(*a: object, **k: object) -> Json:
+        inside_round.set()
+        gate.wait(20)
+        return real(*a, **k)  # type: ignore[arg-type]  # 2026-12-26: the double passes its arguments on
+
+    monkeypatch.setattr(process_mod, "open_round", held)
+    rec = runner.start_stage(d, j, stage_def("loop", "page"), {})
+    try:
+        assert inside_round.wait(20)
+        time.sleep(0.2)  # the old order wrote done and the outputs before the round was asked for
+        tile = next(t for t in job_view(runner, d, j)["stages"] if t["name"] == "page")
+        assert read_json(d / "stages" / rec["id"] / "stage.json")["state"] == tile["state"] == "running"
+    finally:
+        gate.set()
+    assert wait_record(d, rec["id"])["state"] == "done"
+    assert read_json(d / "rounds" / "1" / "round.json")["record"] == rec["id"]  # no wait: the round came first
+
+
+def test_a_page_whose_round_does_not_open_is_failed_and_a_rerun_opens_it(
+    runner: Runner, registered: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full disk while the round is written: the record says so and is no finished page. Mutation: the exception let
+    out of finalize leaves the record running until the next poll; a record written done anyway has no round."""
+    import reveal_studio.runner.process as process_mod
+
+    d, j = registered
+    run(runner, d, j, "render", RENDER)
+
+    def full_disk(*a: object, **k: object) -> Json:
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as m:
+        m.setattr(process_mod, "open_round", full_disk)
+        rec = run(runner, d, j, "page", {})
+    assert rec["state"] == "failed" and rec["exit_code"] == 0
+    assert rec["reason"].startswith("the page was written and its round did not open: OSError")
+    assert not (d / "stages" / rec["id"] / "done").exists() and not (d / "rounds").exists()
+    again = run(runner, d, j, "page", {})
+    assert again["state"] == "done" and read_json(d / "rounds" / "1" / "round.json")["record"] == again["id"]
+
+
+def test_a_poll_beside_the_wait_thread_never_calls_a_failed_stage_lost(
+    runner: Runner, registered: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With one server, the wait thread dropped the child from `procs` before it wrote the record; a poll in between
+    read a running record without a child or a process and wrote "lost: the server restarted" (audit 2026-12-26, N1).
+    Mutation: the pop moved back before finalize turns this red."""
+    d, j = registered
+    real, first = runner.finalize, threading.Event()
+
+    def slow(d_: Path, rid: str, rc: int | None) -> Json | None:
+        if rc is not None:  # the wait thread; a poll's reconcile passes None and is not held
+            first.set()
+            time.sleep(0.4)
+        return real(d_, rid, rc)
+
+    monkeypatch.setattr(runner, "finalize", slow)
+    monkeypatch.setenv("FAKE_FAIL", "render")
+    rec = runner.start_stage(d, j, stage_def("loop", "render"), RENDER)
+    assert first.wait(20)
+    job_view(runner, d, j)  # the page's 1 s poll
+    out = wait_record(d, rec["id"])
+    assert (out["state"], out["exit_code"], out["reason"]) == ("failed", 1, "RuntimeError: the fake render failed")
+    wait_for(lambda: rec["id"] not in runner.procs)  # and the child is dropped once the record is written
+
+
 def test_the_round_gate_holds_the_first_full_render_until_the_grade(
     settings: Settings, runner: Runner, registered: tuple[Path, Json]
 ) -> None:
@@ -474,7 +588,6 @@ def test_render_and_readers_need_a_prep_and_an_adopted_job_cannot_register(
         assert e.value.code == 409
     run_dir = settings.runs / "2026-11-04" / "old"
     write_json(run_dir / "in" / "older" / "prep.json", {"sources": []})
-    # another sequence's name: two jobs of one sequence made in the same second share an id (kept from the script)
     adopted = create_job(settings, "loop", adopt="benchmarks/runs/2026-11-04/old", seq="older")
     ad = settings.runs / "2026-11-05" / "studio" / adopted["id"]
     with pytest.raises(StudioError, match="no raw stills to register") as e2:
@@ -827,3 +940,144 @@ def test_a_second_server_never_writes_lost_over_a_record_another_server_finishes
     t2 = dt.datetime.fromisoformat(rec2["started"]).timestamp()
     os.utime(d / "tiny" / "r7" / "measure.json", (t2 - 60, t2 - 60))
     assert Runner(settings, FLAGS).reconcile(d, rec2)["state"] == "lost"
+
+
+# ---------------------------------------------------------------- the server that runs a record (T88, T119, 2026-12-26)
+
+
+@pytest.fixture
+def other_server() -> Iterator[subprocess.Popen[bytes]]:
+    """A live process that plays another studio server: a record names a server by its pid and its start."""
+    p = subprocess.Popen(["sleep", "60"])
+    yield p
+    p.kill()
+    p.wait()
+
+
+def owned_record(d: Path, rid: str, settings: Settings, name: str, owner: tuple[int, str], pid: int = 0) -> Json:
+    """A running render record that names its server, its stage's process gone unless `pid` says otherwise."""
+    rec = hand_record(
+        d,
+        rid,
+        "render",
+        pid or dead_pid(),
+        d / "tiny" / f"{name}.part",
+        d / "tiny" / name,
+        "measure.json",
+        settings,
+    )
+    rec.update(server_pid=owner[0], server_started=owner[1])
+    write_json(d / "stages" / rid / "stage.json", rec)
+    return rec
+
+
+def gone_server() -> tuple[int, str]:
+    return (dead_pid(), "Thu Jan 1 00:00:00 1970")
+
+
+def finished(folder: Path, rec: Json, after_s: float = 1) -> None:
+    """The render's files as the script leaves them, `after_s` seconds after the record's start."""
+    folder.mkdir(parents=True)
+    (folder / "loop.mp4").write_bytes(b"whole")
+    write_json(folder / "measure.json", {"frames": 9})
+    t = dt.datetime.fromisoformat(rec["started"]).timestamp() + after_s
+    os.utime(folder / "measure.json", (t, t))
+
+
+def test_a_started_record_names_its_server(runner: Runner, registered: tuple[Path, Json]) -> None:
+    """Mutation: the two keys dropped from start_stage's record (every server then takes every record over)."""
+    d, _ = registered
+    rec = records(d)[0]
+    assert (rec["server_pid"], rec["server_started"]) == (os.getpid(), started_at(os.getpid())) == runner.me
+    assert re.fullmatch(r"\w{3} \w{3} \d+ [\d:]{8} \d{4}", runner.me[1]) and started_at(dead_pid()) == ""
+
+
+def test_a_live_servers_record_is_left_alone_until_that_server_is_gone(
+    settings: Settings, registered: tuple[Path, Json], other_server: subprocess.Popen[bytes]
+) -> None:
+    """Backlog T88: a second server re-attached or finished the records of a live one. Mutation:
+    _owned_elsewhere answering False finishes the record at the first poll and turns this red."""
+    d, _ = registered
+    rec = owned_record(d, "20261226-000001_render", settings, "o1", (other_server.pid, started_at(other_server.pid)))
+    finished(d / "tiny" / "o1.part", rec)
+    r = Runner(settings, FLAGS)
+    assert r.reconcile_all() == 1 and r.reconcile(d, rec) == rec
+    assert read_json(d / "stages" / rec["id"] / "stage.json") == rec and not r.watching
+    assert (d / "tiny" / "o1.part").is_dir() and not (d / "stages" / rec["id"] / "done").exists()
+    row = job_row(settings, d, r)
+    assert row is not None and [x["id"] for x in row["running"]] == [rec["id"]]  # the rail still shows it running
+    # a reused pid is another process: its start differs from the record's, so the server is gone
+    reused = {**rec, "server_started": "Thu Jan 1 00:00:00 1970"}
+    assert r._owned_elsewhere(rec) and not r._owned_elsewhere(reused)
+    other_server.kill()
+    other_server.wait()
+    out = r.reconcile(d, rec)
+    assert (out["state"], out["server_pid"]) == ("done", os.getpid()) and "finished after a restart" in out["note"]
+
+
+def test_a_gone_servers_live_child_is_claimed_by_one_server_only(
+    settings: Settings, registered: tuple[Path, Json], other_server: subprocess.Popen[bytes]
+) -> None:
+    """The server that takes a record over writes its name first, so a third one leaves it. Mutation: _claim returning
+    the record without its write lets both servers watch the child."""
+    d, _ = registered
+    part = d / "tiny" / "o2.part"
+    child = subprocess.Popen(
+        [str(settings.python), "-c", "import time; time.sleep(60)", "scripts/research/loop_seq.py", str(part)],
+        start_new_session=True,
+    )
+    try:
+        rec = owned_record(d, "20261226-000002_render", settings, "o2", gone_server(), child.pid)
+        rec["out_part"] = str(part)
+        write_json(d / "stages" / rec["id"] / "stage.json", rec)
+        first, third = Runner(settings, FLAGS), Runner(settings, FLAGS)
+        first.me = (other_server.pid, started_at(other_server.pid))
+        assert first.reconcile(d, rec)["state"] == "running" and rec["id"] in first.watching
+        now = read_json(d / "stages" / rec["id"] / "stage.json")
+        assert (now["server_pid"], now["server_started"]) == first.me
+        assert third.reconcile(d, rec)["state"] == "running" and third.watching == set()
+        assert third._claim(d, rec["id"]) is None  # nor when both found the server gone at once
+    finally:
+        child.kill()
+        child.wait()
+    assert wait_record(d, "20261226-000002_render")["state"] == "lost"
+
+
+def test_a_gone_servers_renamed_output_is_done(settings: Settings, registered: tuple[Path, Json]) -> None:
+    """Backlog T119: a server that stopped between its rename and its record left the record running for good, with or
+    without the done marker. The control: an output older than the record is an earlier run's, so the record is lost.
+    Mutation: the `moved` rule removed (lost over a finished render), or the marker's return kept for our own record."""
+    d, _ = registered
+    for k, marker in ((3, False), (4, True)):
+        rec = owned_record(d, f"20261226-00000{k}_render", settings, f"o{k}", gone_server())
+        finished(d / "tiny" / f"o{k}", rec)
+        if marker:
+            (d / "stages" / rec["id"] / "done").write_text(now_iso())
+        out = Runner(settings, FLAGS).reconcile(d, rec)
+        assert out["state"] == "done" and "the terminal file was present" in out["note"], marker
+        assert sorted(Path(o["path"]).name for o in out["outputs"]) == ["loop.mp4", "measure.json"]
+        assert (d / "stages" / rec["id"] / "done").is_file() and (d / "tiny" / f"o{k}" / "loop.mp4").is_file()
+    old = owned_record(d, "20261226-000005_render", settings, "o5", gone_server())
+    finished(d / "tiny" / "o5", old, after_s=-60)
+    assert Runner(settings, FLAGS).reconcile(d, old)["state"] == "lost"
+
+
+@pytest.mark.parametrize("opened", [False, True], ids=["before-the-round", "after-the-round"])
+def test_a_page_whose_server_stopped_gets_one_round(
+    settings: Settings, runner: Runner, registered: tuple[Path, Json], opened: bool
+) -> None:
+    """A server that stops after the page's done marker leaves the round unopened or opened: the server that takes the
+    record over opens it in the first case only. Mutation: the `opened` check removed gives the page two rounds."""
+    d, j = registered
+    run(runner, d, j, "render", RENDER)
+    rec = run(runner, d, j, "page", {})
+    owner = gone_server()
+    write_json(
+        d / "stages" / rec["id"] / "stage.json",
+        {**rec, "state": "running", "pid": dead_pid(), "server_pid": owner[0], "server_started": owner[1]},
+    )
+    if not opened:
+        shutil.rmtree(d / "rounds")
+    out = Runner(settings, FLAGS).reconcile(d, records(d)[-1])
+    assert out["state"] == "done"
+    assert [r["record"] for r in rounds(d)] == [rec["id"]]

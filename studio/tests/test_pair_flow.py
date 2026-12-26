@@ -17,6 +17,7 @@ from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, md5_file, read_json, write_json
 from reveal_studio.jobs.grades import save_grade, write_request
+from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import create_job, create_pair_job
 from reveal_studio.registry import pair
 from reveal_studio.registry.common import VERDICT_STAGE
@@ -502,6 +503,24 @@ def test_the_page_is_refused_behind_the_gate_then_written_on_an_override(
     assert [o["path"].rsplit("/", 1)[1] for o in rec["outputs"]] == ["index.html", pv.PAGE_A, pv.PAGE_B]
     assert [i["md5"] for i in rec["inputs"]] == [md5["f1"], md5["f2"]]
     assert md5_file(d / "rounds/1/index.html") == md5_file(page)
+
+
+def test_the_pairs_page_record_is_written_after_its_round(
+    settings: Settings, runner: Runner, fixture_pair: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Backlog T134 for the page the studio writes itself. Mutation: open_round moved back after the record's write
+    turns this red (a done page record exists while the round opens)."""
+    d, j, _ = two_renders(settings, runner, fixture_pair)
+    seen: list[Json] = []
+    real = pv.open_round
+
+    def spy(*a: object, **k: object) -> Json:
+        seen.extend(r for r in records(d) if r["stage"] == "page")
+        return real(*a, **k)  # type: ignore[arg-type]  # 2026-12-26: the double passes its arguments on
+
+    monkeypatch.setattr(pv, "open_round", spy)
+    rec = build_page(runner, d, j, {"override": True})
+    assert seen == [] and read_json(d / "rounds/1/round.json")["record"] == rec["id"]
 
 
 def test_a_second_page_keeps_the_first_and_lists_the_variants_in_order(

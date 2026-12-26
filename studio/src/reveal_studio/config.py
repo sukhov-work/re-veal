@@ -108,6 +108,18 @@ def _port(value: str | int, source: str) -> int:
     return port
 
 
+def _runs_date(value: str, source: str) -> str:
+    """The date folder new jobs go under (benchmarks/runs/<date>/studio/), written as YYYY-MM-DD: any other text could
+    name a folder that `job_dirs` never lists."""
+    try:
+        same = dt.date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        same = False
+    if not same:
+        raise ConfigError(f"the runs date from {source} is not a date as 2026-11-05: {value!r}")
+    return value
+
+
 def _absolute(p: str | Path, cwd: Path) -> Path:
     q = Path(p).expanduser()
     return q if q.is_absolute() else cwd / q
@@ -182,7 +194,12 @@ def resolve_settings(
         lock_path = _absolute(env[ENV_LOCK], cwd)
     else:
         lock_path = found / RUNS / LOCK_NAME
-    date = runs_date or env.get(ENV_RUNS_DATE) or dt.date.today().isoformat()
+    if runs_date:
+        date = _runs_date(runs_date, "--runs-date")
+    elif env.get(ENV_RUNS_DATE):
+        date = _runs_date(env[ENV_RUNS_DATE], ENV_RUNS_DATE)
+    else:
+        date = dt.date.today().isoformat()
     return Settings(
         root=found,
         python=py,

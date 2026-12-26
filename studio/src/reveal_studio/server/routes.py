@@ -4,7 +4,7 @@ The first row whose method and regex match the path answers. Every job route loa
 refused (400) or unknown (404) before the route's own checks; the two fallback rows load the job and then answer
 404 "no such route", as the research script did. `GET /static/<path>` serves the page's assets from `web/`.
 
-CORE holds the 26 rows every flow shares, the two fallbacks among them. ROUTES is what `match` walks: the shared rows,
+CORE holds the 27 rows every flow shares, the two fallbacks among them. ROUTES is what `match` walks: the shared rows,
 then each flow's list (server/routes_pair.py, server/routes_director.py), then the two fallbacks, so a flow's row
 answers before a fallback. `match` filters by method first, so the GET fallback's place among the POST rows is moot.
 """
@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, inside, read_json
 from reveal_studio.jobs.candidates import candidate
-from reveal_studio.jobs.grades import mark_frame, save_grade, write_request
+from reveal_studio.jobs.grades import mark_frame, save_grade, unmark_frame, write_request
 from reveal_studio.jobs.plans import resolve_plan, save_plan
 from reveal_studio.jobs.records import record_dir
 from reveal_studio.jobs.store import create_job, job_dirs, load_job
@@ -166,10 +166,17 @@ def post_cancel(h: Handler, m: re.Match[str], body: Json) -> None:
 
 def post_plan(h: Handler, m: re.Match[str], body: Json) -> None:
     d, job = load_job(h.app.settings, m.group(1))
-    h._send(
-        201,
-        save_plan(h.app.settings, d, job, body.get("name"), body.get("plan"), body.get("from"), body.get("words", "")),
+    saved = save_plan(
+        h.app.settings,
+        d,
+        job,
+        body.get("name"),
+        body.get("plan"),
+        body.get("from"),
+        body.get("words", ""),
+        body.get("author", "owner"),
     )
+    h._send(201, saved)
 
 
 def post_request(h: Handler, m: re.Match[str], body: Json) -> None:
@@ -191,6 +198,11 @@ def post_picks(h: Handler, m: re.Match[str], body: Json) -> None:
 def post_mark(h: Handler, m: re.Match[str], body: Json) -> None:
     d, job = load_job(h.app.settings, m.group(1))
     h._send(201, mark_frame(h.app.settings, d, job, body))
+
+
+def post_unmark(h: Handler, m: re.Match[str], body: Json) -> None:
+    d, _job = load_job(h.app.settings, m.group(1))
+    h._send(200, unmark_frame(d, body))
 
 
 CORE: list[Route] = [
@@ -219,6 +231,7 @@ CORE: list[Route] = [
     _r("POST", JOB + r"/page$", post_page),
     _r("POST", JOB + r"/picks$", post_picks),
     _r("POST", JOB + r"/frames/mark$", post_mark),
+    _r("POST", JOB + r"/frames/unmark$", post_unmark),
     _r("POST", JOB + r"(/.*)$", job_route_unknown),
 ]
 FALLBACKS: list[Route] = [r for r in CORE if r.fn is job_route_unknown]

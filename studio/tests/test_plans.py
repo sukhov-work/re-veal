@@ -112,6 +112,20 @@ def test_save_plan_writes_provenance_and_never_rewrites(settings: Settings, job:
     assert plans_of(settings, d)[0]["words"] == "his words, verbatim"
 
 
+def test_save_plan_records_who_wrote_the_plan(settings: Settings, job: tuple[Path, Json]) -> None:
+    """Backlog T116: every plan said "owner", a session's and a test's too. Mutation: the constant put back in the
+    provenance turns the second row red; the check removed lets a fourth author in."""
+    d, j = job
+    for name, author in (("o", "owner"), ("s", "session"), ("g", "generator")):
+        save_plan(settings, d, j, name, FROZEN_PLAN, author=author)
+        assert read_json(d / "plans" / f"{name}.json")["provenance"]["author"] == author
+    assert {p["name"]: p["author"] for p in plans_of(settings, d)} == {"g": "generator", "o": "owner", "s": "session"}
+    for bad in ("nobody", None, ["owner"]):
+        with pytest.raises(StudioError, match="a plan's author is one of") as e:
+            save_plan(settings, d, j, "x", FROZEN_PLAN, author=bad)
+        assert e.value.code == 400 and not (d / "plans" / "x.json").exists()
+
+
 def test_save_plan_refuses_a_bad_name_and_a_bad_plan(settings: Settings, job: tuple[Path, Json]) -> None:
     d, j = job
     with pytest.raises(StudioError, match="a plan name is letters"):

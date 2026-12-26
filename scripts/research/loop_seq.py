@@ -1986,6 +1986,8 @@ def measures_of(dec, rows=None, n=None):
         faces = [len(R.faces_of(f)) for f in dec]
     except SystemExit:
         pass
+    except cv2.error as e:                                           # no YuNet model: OpenCV raises when it makes the detector
+        log(f"measures: no face counts: {str(e).strip().splitlines()[0]} (the model: {R.FACE_MODEL})")
     m = {"step_mean": round(float(np.mean(steps)), 3), "step_max": round(max(steps), 3), "step_max_at": int(np.argmax(steps)),
          "seam_step": round(seam, 3), "steps": [round(x, 2) for x in steps],
          "faces_per_frame": faces, "faces_keyframes": sorted(set(faces[i] for i, r in enumerate(rows) if "key" in r)) if faces and rows is not None else None}
@@ -2302,6 +2304,7 @@ p.mut{color:var(--mut)}code{font-size:13px}h2{margin:4px 0 6px}h3{margin:10px 0 
          f"<title>{_esc(args.title)}</title><style>{css}</style></head><body>"]
     h.append(f"<h1>{_esc(args.title)}</h1>")
     h.append(f"<p class='mut'>{_esc(args.intro)}</p>")
+    left_off = []
     for seq in order:
         d = root / seq
         if names is None:
@@ -2311,6 +2314,10 @@ p.mut{color:var(--mut)}code{font-size:13px}h2{margin:4px 0 6px}h3{margin:10px 0 
         if not variants:
             continue
         inp = root / "in" / seq
+        if not args.order and not (inp / "prep.json").is_file():     # a folder of renders that is no sequence (drafts/), found by listing the root
+            log(f"page: {seq}/ holds {len(variants)} renders and no {inp / 'prep.json'}: not a sequence, left off the page")
+            left_off.append(seq)
+            continue
         prep = json.loads((inp / "prep.json").read_text())
         nk = _keys_strip(inp, inp / "keys.jpg")
         plan0 = json.loads((variants[0] / "plan.json").read_text())
@@ -2334,6 +2341,8 @@ p.mut{color:var(--mut)}code{font-size:13px}h2{margin:4px 0 6px}h3{margin:10px 0 
                      f"<td>{fk} / {min(fp) if fp else '-'}–{max(fp) if fp else '-'}</td><td>{m['render_s']}</td><td>{m['gif_bytes'] / 1e6:.1f} MB</td><td><code>{m['md5_mp4'][:8]}</code></td></tr></table>")
             h.append(f"<p class='mut'><a href='{rel}/sheet.jpg'>contact sheet</a> (a red <b>g</b> marks a generated frame) · <a href='{rel}/measure.json'>measure.json</a> · <a href='{rel}/plan.json'>plan.json</a></p></div>")
         h.append("</section>")
+    if left_off and "</section>" not in h:
+        fail(f"page: no sequence under {root}: no in/<name>/prep.json for {', '.join(left_off)}")
     h.append(f"<p class='mut'>{_esc(args.footer)}</p></body></html>")
     out = Path(args.out); out.write_text("\n".join(h))
     print(json.dumps({"page": str(out), "md5": md5(out), "sequences": order}))

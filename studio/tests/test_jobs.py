@@ -57,6 +57,7 @@ def test_a_new_job_links_the_stills_in_order_and_hashes_them(settings: Settings,
     for link, inp in zip(links, j["inputs"], strict=True):
         assert link.is_symlink()
         assert Path(os.readlink(link)) == stills.resolve() / inp["name"]
+        assert inp["link"] == str(link.relative_to(settings.root))  # T87. Mutation: rel(), which resolves the link
         assert inp["sha256"] == before[inp["name"]]
         assert inp["bytes"] == (stills / inp["name"]).stat().st_size
     assert [i["name"] for i in j["inputs"]] == ["IMG_0001.jpg", "IMG_0002.jpg"]
@@ -64,6 +65,29 @@ def test_a_new_job_links_the_stills_in_order_and_hashes_them(settings: Settings,
     assert read_json(d / "job.json") == j
     assert (j["adopted"], j["flow"], j["ui_version"]) == (False, "loop", "reveal-studio 0.2.0")
     assert j["source_folder"] == str(stills.resolve())
+
+
+def test_jobs_of_one_sequence_made_in_one_second_get_their_own_folders(
+    settings: Settings, stills: Path, fixture_pair: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Backlog T84: a second job in the same second raised FileExistsError (a 500), or wrote its job.json over the
+    first one's. Mutation: the suffix loop of _job_dir removed turns this red."""
+    make_run_folder(settings, seq="tiny")
+    monkeypatch.setattr(store, "stamp", lambda: "20261226-120000")
+    made = [
+        create_job(settings, "loop", folder=str(stills), seq="tiny"),
+        create_job(settings, "loop", adopt="benchmarks/runs/2026-11-04/myrun", seq="tiny"),
+        create_job(settings, "loop", folder=str(stills), seq="tiny"),
+        create_pair_job(settings, fixture=fixture_pair),
+        create_pair_job(settings, fixture=fixture_pair),
+        create_director_job(settings, fixture_pair),
+        create_director_job(settings, fixture_pair),
+    ]
+    first = "loop_tiny_20261226-120000"
+    assert [j["id"] for j in made[:3]] == [first, f"{first}_2", f"{first}_3"]
+    assert len(job_dirs(settings)) == len(made)
+    for j in made:
+        assert load_job(settings, j["id"])[1] == j  # each job.json is its own
 
 
 def test_list_stills_reads_jpg_and_jpeg_only(tmp_path: Path) -> None:

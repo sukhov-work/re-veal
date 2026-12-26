@@ -7,7 +7,8 @@ One entry per key a plan can hold, in the order the plan editor's forms show the
 - `group`: the form the key belongs to: plan, matte, hold, transition, chain, a method's name, a list item's group
   (rife.local, sheets.sheet, sheets.object) or an effect kind (effect.breath).
 - `type`: int, float, str, bool, list (`item` names the element: a scalar type, or the group of an object's keys),
-  box (x0, y0, x1, y1), point (x, y) or object (a JSON object edited as text).
+  box (x0, y0, x1, y1), point (x, y), object (a JSON object edited as text) or json (any JSON value edited as text:
+  a chain's `leg_anchors` holds nulls, lists of rows and objects, which no form of the editor takes apart).
 - `default`: the value an absent key takes. `default_from` says where it was read: "SCHEMA.md" where SCHEMA.md states
   it (its "the code's default is X" included), "loop_seq.py" where only the code's literal default exists (SCHEMA.md
   does not document the slide, rise and snap keys at all), null when an absent key has no single value (a required
@@ -49,7 +50,7 @@ EASES = ("linear", "smooth", "snap", "accel", "accel3", "decel", "sine")
 EFFECTS = ("breath", "parallax", "glow")
 PLAN_KEYS = ("seq", "in", "title", "gag", "timeline", "effects", "matte", "crf", "gif_long", "crop", "provenance")
 VERDICTS = ("READY", "READY WITH A NOTE", "NOT READY")
-TYPES = ("int", "float", "str", "bool", "list", "box", "point", "object")
+TYPES = ("int", "float", "str", "bool", "list", "box", "point", "object", "json")
 CHAIN_METHODS = ("rife", "dissolve")
 """The methods a `through` chain renders (loop_seq.py's frames_chain: dissolve blends, every other method is RIFE)."""
 MORPH_PRESETS = ("morph", "dissolve", "flow-dissolve", "snap-morph", "iris", "wipe", "luma")
@@ -171,6 +172,11 @@ PLAN_SCHEMA: list[Entry] = [
     # rife
     _e("rife", "margin", "float", 0, S, units="share of t"),
     _e("rife", "local", "list", [], C, item="rife.local"),
+    # the flow scale and the matched points of 2026-12-24 (SCHEMA.md's section of that day, read 2026-12-26); the last two
+    # are read on a rife step with `through`
+    _e("rife", "rife_scale", "float", 1.0, S, choices=(1, 0.5, 0.25)),
+    _e("rife", "rife_scales", "list", item="float"),
+    _e("rife", "leg_anchors", "json", units=PX),
     _e("rife.local", "box", "box", req=True, units=FRACTIONS),
     _e("rife.local", "ease", "str", "snap", C, choices=EASES),
     _e("rife.local", "feather", "float", 0.01, C, units="share of the width"),

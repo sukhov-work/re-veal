@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import threading
 import webbrowser
 from dataclasses import dataclass, field
@@ -44,6 +45,15 @@ class StudioServer(ThreadingHTTPServer):
     def __init__(self, app: App) -> None:
         self.app = app
         super().__init__((HOST, app.settings.port), Handler)
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """One line for a connection the browser dropped (a closed tab resets its keep-alive sockets); the traceback
+        for any other error."""
+        e = sys.exception()
+        if isinstance(e, ConnectionResetError | BrokenPipeError):
+            log(f"the browser dropped a connection ({type(e).__name__})")
+        else:
+            super().handle_error(request, client_address)
 
 
 def serve(settings: Settings, second: bool = False) -> int:

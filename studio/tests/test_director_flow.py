@@ -556,6 +556,28 @@ def test_the_render_view_has_the_measures_series_bars_and_frame_tags(
     assert v["mp4_url"] == f"/api/jobs/{j['id']}/file/drafts/{name}/transition.mp4"
 
 
+def test_a_directors_candidate_carries_its_generated_share(
+    settings: Settings, runner: Runner, djob: tuple[Path, Json]
+) -> None:
+    """Backlog T118: the tile knew that a render shows a chain's generated pixels, its row did not. By hand: 11 frames,
+    a chain over [0.2, 0.8] covers frames 2 to 8, so 7 of 11; a mask of colours generates nothing. Mutation: the key
+    dropped from the job view's candidate, or the ends counted as generated."""
+    chain = {"name": "pane", "by": "keyframe_chain", "window": [0.2, 0.8], "chain": {"keyframes": ["k1.png"]}}
+    plain = {"name": "sky", "by": "colour", "window": [0.0, 1.0]}
+    assert dviews.generated_of({"frames": 11, "layers": [chain, plain]}) == {
+        "generated_frames": 7,
+        "generated_share": 0.636,
+    }
+    assert dviews.generated_of({"frames": 11, "layers": [plain]}) == {"generated_frames": 0, "generated_share": 0.0}
+    assert dviews.generated_of({}) == {"generated_frames": 0, "generated_share": None}
+    d, j = djob
+    run(runner, d, j, "render", DRAFT)
+    (c,) = job_view(runner, d, j)["candidates"]
+    assert (c["generated_frames"], c["generated_share"]) == (55, 0.611)  # 90 frames, the plan's window [0.3, 0.92]
+    v = render_view(settings, d, j, "draft", c["name"])
+    assert v["generated_frames"] == sum(t["generated"] for t in v["frames_tags"]) == 55 and "dir" not in c
+
+
 def test_the_motion_marks_follow_the_renderers_rule() -> None:
     """director_render.py:2047-2051. Mutation: the pauses counted over the whole list (the ends of a clip are slow by
     design) or the jumps without the 1 px floor turns this red."""

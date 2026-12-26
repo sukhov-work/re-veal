@@ -61,6 +61,8 @@ def validate_director_plan(plan: Any) -> None:
             raise StudioError(f"concept {i} needs an id", 400)
 
 
+AUTHORS = ("owner", "session", "generator")
+"""Who wrote a saved plan (STUDIO.md §4): his edit on the page, the session's or a test's, a script's."""
 VALIDATORS = {"loop": validate_plan, "director": validate_director_plan}
 """The plan validator per flow, read by save_plan from the job's flow."""
 
@@ -167,11 +169,15 @@ def save_plan(
     plan: Any,
     from_ref: Any = None,
     words: Any = "",
+    author: Any = "owner",
 ) -> Json:
-    """Writes plans/<name>.json with a provenance block; refuses a name that exists (a saved plan stays as saved).
+    """Writes plans/<name>.json with a provenance block; refuses a name that exists (a saved plan stays as saved) and
+    an author that is none of AUTHORS.
     The plan is checked by the job's flow (the loop grammar, or a director plan's pair and concepts)."""
     if not NAME_RE.match(name or ""):
         raise StudioError("a plan name is letters, digits, dash and underscore", 400)
+    if author not in AUTHORS:
+        raise StudioError(f"a plan's author is one of {list(AUTHORS)}, not {author!r}", 400)
     flow = str(job.get("flow") or "loop")
     validator = VALIDATORS.get(flow)
     if validator is None:
@@ -180,7 +186,7 @@ def save_plan(
     dest = d / "plans" / f"{name}.json"
     if dest.exists():
         raise StudioError(f"plans/{name}.json exists: a saved plan is never overwritten; choose another name", 409)
-    prov: Json = {"author": "owner", "at": now_iso(), "ui_version": settings.ui_version, "words": str(words or "")}
+    prov: Json = {"author": author, "at": now_iso(), "ui_version": settings.ui_version, "words": str(words or "")}
     if from_ref:
         src = resolve_plan(settings, d, from_ref, flow)
         old = read_json(src) or {}

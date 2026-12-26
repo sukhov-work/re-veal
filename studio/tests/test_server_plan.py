@@ -152,3 +152,8 @@ def test_an_edited_copy_saves_its_one_change(client: Client, stills: Path) -> No
     assert code == 201 and z["changes"] == [{"path": "/effects/0/z", "old": 0.018, "new": 0.02}]
     code, saved, _ = client.get(f"/api/jobs/{jid}/plans/z")
     assert saved["provenance"]["from"].endswith("plans/base.json") and saved["provenance"]["author"] == "owner"
+    # T116: the body's author reaches the provenance; without one the plan is his. Mutation: the route dropping the key
+    code, _, _ = client.post(f"/api/jobs/{jid}/plans", {"name": "sess", "plan": base, "author": "session"})
+    assert code == 201 and client.get(f"/api/jobs/{jid}/plans/sess")[1]["provenance"]["author"] == "session"
+    code, err, _ = client.post(f"/api/jobs/{jid}/plans", {"name": "nob", "plan": base, "author": "nobody"})
+    assert code == 400 and err["error"].startswith("a plan's author is one of")

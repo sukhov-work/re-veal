@@ -6,6 +6,7 @@ from __future__ import annotations
 import subprocess
 import time
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -27,7 +28,8 @@ from reveal_studio.views import director as director_views
 from reveal_studio.views import job as job_views
 from reveal_studio.views import pair as pair_views
 from reveal_studio.views import render as render_module
-from reveal_studio.views.base import base_render_view
+from reveal_studio.views import tiles_loop
+from reveal_studio.views.base import TileContext, base_render_view
 from reveal_studio.views.job import job_row, job_view, record_view, stage_views
 from reveal_studio.views.models import models_view, open_requests, registry_view
 from reveal_studio.views.page import build_page
@@ -201,6 +203,42 @@ def test_the_rail_row_reconciles_a_record_whose_process_is_gone(
     # Mutation: dropping the reconcile in job_row lists the gone record as running until the job is opened.
     assert row is not None and row["running"] == []
     assert read_json(d / "stages" / rid / "stage.json")["state"] == "lost"
+
+
+@pytest.mark.parametrize("flow", [tiles_loop, pair_views, director_views], ids=["loop", "pair", "director"])
+def test_a_render_tile_beside_a_cancelled_attempt_keeps_the_done_renders_wall_time(
+    settings: Settings, job: tuple[Path, Json], tmp_path: Path, flow: ModuleType
+) -> None:
+    """Backlog T92: after a 77.7 s render and a cancelled one the tile read "1.0 s" beside "done". Mutation: one of the
+    three tile_render without its done_wall line turns its row red."""
+    d, j = job
+    done: Json = {"id": "a", "state": "done", "started": "1", "wall_s": 77.7, "knobs": {"name": "c1"}}
+    gone: Json = {"id": "b", "state": "cancelled", "started": "2", "wall_s": 1.0, "reason": "cancelled by you"}
+    ctx = TileContext(settings, d, j, {"render": [done, gone]}, {"relation": {"exists": False}})
+    ctx.__dict__["cands"] = [{"kind": "full", "name": "c1", "unjudged": False, "mtime": "1", "dir": tmp_path}]
+    v: Json = {"state": "cancelled", "wall_s": 1.0, "reason": "cancelled by you", "detail": ""}
+    flow.TILES["render"](ctx, v, gone)
+    assert (v["state"], v["wall_s"], v["reason"]) == ("done", 77.7, "last attempt: cancelled by you")
+    ctx.by["render"] = [gone]  # an adopted render has no record, so no wall time is known
+    flow.TILES["render"](ctx, v, gone)
+    assert (v["state"], v["wall_s"]) == ("done", None)
+
+
+def test_the_loops_skeptic_tile_says_when_an_answer_holds_no_verdict(
+    settings: Settings, runner: Runner, rendered: tuple[Path, Json]
+) -> None:
+    """The fix round of 2026-11-06 corrected the pair's and the director's tile only: the loop's read a green
+    "answered" over unjudged renders (audit 2026-12-26, N3). Mutation: the loop's old line put back."""
+    d, j = rendered
+    r = write_request(settings, d, j, "skeptic", {"brief": "the halo", "candidates": ["c1"]})
+    ans = d / "answers" / r["name"]
+    assert tiles(runner, d, j)["skeptic"]["state"] == "waiting"
+    write_json(ans, {"at": "t", "candidates": {}})
+    t = tiles(runner, d, j)["skeptic"]
+    assert (t["state"], t["detail"]) == ("answered (0 verdicts)", f"{ans.name} answered with no verdict")
+    write_json(ans, {"at": "t", "candidates": {"c1": {"verdict": "READY", "judged_md5": "x"}}})
+    t = tiles(runner, d, j)["skeptic"]
+    assert (t["state"], t["detail"], t["wall_s"]) == ("answered", f"{ans.name} answered", None)
 
 
 def test_a_draft_leaves_the_page_fresh_and_a_full_render_makes_it_stale(

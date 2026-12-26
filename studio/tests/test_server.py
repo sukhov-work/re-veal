@@ -6,6 +6,9 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import shutil
+import socket
+import struct
 import time
 from pathlib import Path
 from typing import Any
@@ -21,7 +24,7 @@ from reveal_studio.registry.hints import HINTS
 from reveal_studio.server import routes, routes_director, routes_pair
 from reveal_studio.server.app import App, StudioServer
 
-from .conftest import HELPER, Client
+from .conftest import HELPER, Client, wait_for
 
 HITS: set[str] = set()
 TERMINAL = ("done", "failed", "refused", "lost", "cancelled")
@@ -184,6 +187,53 @@ def test_the_file_route_answers_ranges_and_refuses_escapes(client: Client, still
     assert client.get(f"/api/jobs/{jid}/file/absent.txt")[0] == 404
 
 
+def test_a_marked_frame_is_unmarked_over_http(client: Client, app: App, stills: Path) -> None:
+    """Backlog T106: no route removed a mark. Mutation: the file left in place (the job view still lists the frame), or
+    the render looked up first (a mark whose render is gone could never be removed)."""
+    jid = rendered_job(client, stills)
+    for i in (4, 5):
+        code, mark, _ = client.post(f"/api/jobs/{jid}/frames/mark", {"name": "c1", "frame": i, "note": f"n{i}"})
+        assert code == 201, mark
+    code, gone, _ = client.post(f"/api/jobs/{jid}/frames/unmark", {"kind": "full", "name": "c1", "frame": 4})
+    assert code == 200 and (gone["frame"], gone["note"]) == (4, "n4")
+    view = client.get(f"/api/jobs/{jid}")[1]
+    assert [o["frame"] for o in view["owner_frames"]] == [5]
+    assert [o["frame"] for o in client.get(f"/api/jobs/{jid}/render/full/c1")[1]["owner_frames"]] == [5]
+    for body, status, text in (
+        ({"name": "c1", "frame": 4}, 404, "frame 4 of the full render c1 carries no mark"),
+        ({"kind": "draft", "name": "c1", "frame": 5}, 404, "carries no mark"),
+        ({"name": "../c1", "frame": 5}, 400, "a render is full|draft/<name>"),
+        ({"name": "c1"}, 400, "frame is a number"),
+    ):
+        code, err, _ = client.post(f"/api/jobs/{jid}/frames/unmark", body)
+        assert code == status and text in err["error"], err
+    shutil.rmtree(app.settings.root / view["job"]["root"] / "tiny" / "c1")
+    assert client.post(f"/api/jobs/{jid}/frames/unmark", {"name": "c1", "frame": 5})[0] == 200
+
+
+def test_a_dropped_connection_prints_one_line(
+    client: Client, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Backlog T89: each socket a closed tab resets printed a 23-line traceback. Any other error keeps its traceback.
+    Mutation: StudioServer.handle_error removed turns this red."""
+    lines: list[str] = []
+    monkeypatch.setattr("reveal_studio.server.app.log", lines.append)  # capfd loses a line printed while it is polled
+    c = http.client.HTTPConnection("127.0.0.1", client.port, timeout=5)
+    c.request("GET", "/api/jobs")
+    c.getresponse().read()  # the socket stays open (HTTP/1.1 keep-alive)
+    assert c.sock is not None
+    c.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    c.sock.close()  # a reset, as a closed tab sends
+    wait_for(lambda: lines, timeout=10)
+    assert lines == ["the browser dropped a connection (ConnectionResetError)"] and capfd.readouterr().err == ""
+    httpd = StudioServer.__new__(StudioServer)  # no socket: handle_error alone
+    try:
+        raise ValueError("a defect of ours")
+    except ValueError:
+        httpd.handle_error(None, ("127.0.0.1", 1))
+    assert "Traceback" in capfd.readouterr().err
+
+
 def test_the_host_check(client: Client) -> None:
     assert client.get("/api/jobs", {"Host": f"evil.example:{client.port}"})[:2] == (
         403,
@@ -341,6 +391,7 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
     assert client.get(f"/api/jobs/{jid}/plans/walk")[0] == 200
     assert client.post(f"/api/jobs/{jid}/requests/skeptic", {})[0] == 201
     assert client.post(f"/api/jobs/{jid}/frames/mark", {"name": "c1", "frame": 0})[0] == 201
+    assert client.post(f"/api/jobs/{jid}/frames/unmark", {"name": "c1", "frame": 0})[0] == 200
     code, page, _ = client.post(f"/api/jobs/{jid}/page", {"override": True})
     assert code == 202 and poll(client, jid, page["record"])["state"] == "done"
     deadline = time.time() + 10
@@ -355,11 +406,11 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
     assert client.post(f"/api/jobs/{jid}/nope")[0] == 404
     missing = sorted(r.name for r in routes.CORE if r.name not in HITS)
     assert not missing, f"routes no test reaches: {missing}"
-    # the 26 shared rows; each flow's list is walked and counted in its own test file (tests/test_pair_flow.py,
+    # the 27 shared rows; each flow's list is walked and counted in its own test file (tests/test_pair_flow.py,
     # tests/test_director_flow.py), with a spy of its own: this file's spy sees this file's requests only. Mutation:
     # a flow's row spliced after the fallbacks (it then never answers), or a shared row dropped by the split, turns
     # this red.
-    assert len(routes.CORE) == 26 and len(routes.FALLBACKS) == 2
+    assert len(routes.CORE) == 27 and len(routes.FALLBACKS) == 2
     spliced = [r for r in routes.CORE if r not in routes.FALLBACKS] + routes_pair.ROUTES + routes_director.ROUTES
     assert spliced + routes.FALLBACKS == routes.ROUTES
     assert routes.ROUTES[-2:] == routes.FALLBACKS and {r.method for r in routes.FALLBACKS} == {"GET", "POST"}

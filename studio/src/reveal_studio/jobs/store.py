@@ -104,6 +104,21 @@ def create_job(
     return create_loop_job(settings, folder, seq)
 
 
+def _job_dir(settings: Settings, flow: str, seq: str) -> tuple[str, Path]:
+    """The new job's id and its folder, made here: <flow>_<seq>_<stamp>, then _2, _3 while the folder exists (T84: two
+    jobs of one sequence made in one second shared an id, and one of them was lost)."""
+    base = f"{flow}_{seq}_{stamp()}"
+    jid, k = base, 1
+    while True:
+        d = studio_dir(settings) / jid
+        try:
+            d.mkdir(parents=True)
+            return jid, d
+        except FileExistsError:
+            k += 1
+            jid = f"{base}_{k}"
+
+
 def adopt_loop_job(settings: Settings, adopt: str, seq: str | None) -> Json:
     """A run folder made before the studio (benchmarks/runs/<date>/<run>) as a loop job: its page becomes round 1."""
     flow = "loop"
@@ -118,9 +133,7 @@ def adopt_loop_job(settings: Settings, adopt: str, seq: str | None) -> Json:
     prep = read_json(root / "in" / seq / "prep.json")
     if not prep:
         raise StudioError(f"{rel(root, settings.root)}/in/{seq}/prep.json not found: nothing to adopt", 404)
-    jid = f"{flow}_{seq}_{stamp()}"
-    d = studio_dir(settings) / jid
-    d.mkdir(parents=True)
+    jid, d = _job_dir(settings, flow, seq)
     inputs = [
         {
             "name": Path(s["source"]).name,
@@ -192,8 +205,7 @@ def create_loop_job(settings: Settings, folder: str | None, seq: str | None) -> 
     seq = seq or re.sub(r"[^a-z0-9]+", "_", src.name.lower()).strip("_")[:40] or "seq"
     if not NAME_RE.match(seq):
         raise StudioError("the sequence's name is letters, digits, dash and underscore", 400)
-    jid = f"{flow}_{seq}_{stamp()}"
-    d = studio_dir(settings) / jid
+    jid, d = _job_dir(settings, flow, seq)
     raw = d / "raw" / seq
     raw.mkdir(parents=True)
     inputs = []
@@ -206,7 +218,7 @@ def create_loop_job(settings: Settings, folder: str | None, seq: str | None) -> 
                 "path": str(p),
                 "sha256": sha256_file(p),
                 "bytes": p.stat().st_size,
-                "link": rel(link, settings.root),
+                "link": str(link.relative_to(settings.root)),  # rel() would resolve the link to the original
             }
         )
     job = {
@@ -270,9 +282,8 @@ def _link(settings: Settings, raw: Path, role: str, src: Path) -> Json:
 
 
 def _new_dir(settings: Settings, flow: str, seq: str) -> tuple[str, Path, Path]:
-    """The id, the job folder and its raw/<seq>/ folder, made (one-second ids: the known defect of ARCHITECTURE.md)."""
-    jid = f"{flow}_{seq}_{stamp()}"
-    d = studio_dir(settings) / jid
+    """The id, the job folder and its raw/<seq>/ folder, made."""
+    jid, d = _job_dir(settings, flow, seq)
     raw = d / "raw" / seq
     raw.mkdir(parents=True)
     return jid, d, raw

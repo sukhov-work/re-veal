@@ -26,7 +26,15 @@ from reveal_studio.media.pictures import frames_dir
 from reveal_studio.registry.pair import RELATION_LONG
 from reveal_studio.registry.schema import NAME_RE
 from reveal_studio.runner.argv import coerce
-from reveal_studio.views.base import TileContext, TileFn, attempt_note, base_render_view, file_url, skeptic_state
+from reveal_studio.views.base import (
+    TileContext,
+    TileFn,
+    attempt_note,
+    base_render_view,
+    done_wall,
+    file_url,
+    skeptic_state,
+)
 
 DEFAULT_FPS = 30
 """The playback rate when neither the terminal file nor the record names one: a pair's report.json keeps the
@@ -306,6 +314,7 @@ def tile_render(ctx: TileContext, v: Json, latest: Json | None) -> None:
         v["detail"] += f" · last attempt {v['last_attempt']}"
         v["reason"] = attempt_note(latest)
         v["state"] = "done"
+        v["wall_s"] = done_wall(ctx.by.get("render", []))
     if not latest and full:
         v["state"] = "done"
     pick = full or drafts
@@ -637,9 +646,10 @@ def build_pair_page(settings: Settings, d: Path, job: Json, stage: Json, knobs: 
         f"{started} the studio wrote {rel(page, settings.root)} (md5 {outputs[0]['md5']}) over"
         f" {', '.join(c['name'] for c in listed)}; round {n_round} opens on it\n"
     )
+    names = [c["name"] for c in listed]
+    # the round first, as Runner.finalize has it: a page record that reads done has its round (T134)
+    open_round(d, page, names, variants=variants, record=rid, override=knobs.get("override") or None)
     write_json(rec_dir / "stage.json", rec)
     (rec_dir / "done").write_text(now_iso())
-    names = [c["name"] for c in listed]
-    open_round(d, page, names, variants=variants, record=rid, override=knobs.get("override") or None)
     log(f"{job['id']} {rid}: the studio wrote the page over {names}")
     return rec

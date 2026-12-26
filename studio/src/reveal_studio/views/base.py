@@ -123,7 +123,7 @@ def base_tile(d: Path, s: Json, hist: list[Json]) -> Json:
 
 
 def skeptic_state(settings: Settings, req: Json) -> tuple[str, str]:
-    """The skeptic tile's state and detail for a two-photo flow's latest request: waiting, answered, or answered with
+    """The skeptic tile's state and detail for a job's latest skeptic request: waiting, answered, or answered with
     no verdict in the answer, which leaves every render unjudged and the page gated (critique B, minor 12: the tile
     read a green "answered" over three unjudged renders). The parenthesis keeps the chip's hint chip.answered."""
     if not req["answered"]:
@@ -146,6 +146,12 @@ def attempt_note(rec: Json) -> str:
     if not reason:
         return f"last attempt {state}"
     return f"last attempt: {reason}" if reason.startswith(state) else f"last attempt {state}: {reason}"
+
+
+def done_wall(hist: list[Json]) -> Any:
+    """The wall time of the stage's newest done record, for a tile that reads done beside an unfinished attempt (T92:
+    a render of 77.7 s read the 1.0 s of the cancelled one after it); None when no record finished (adopted renders)."""
+    return next((r.get("wall_s") for r in reversed(hist) if r["state"] == "done"), None)
 
 
 def is_draft(rec: Json) -> bool:

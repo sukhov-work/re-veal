@@ -4,7 +4,8 @@ The page and the CLI's help say the same thing. The sentences for the scripts' f
 scripts' own (loop_seq.py --help, plans/loops/SCHEMA.md); the bars are the playbook's (loops.md §6).
 
 This module holds the loop flow's rows (LOOP_HINTS: the 290 of 2026-11-05, the two still-count chips of phase B's
-slice and the four rows of the repaint leg). HINTS, the one table the page and the tests read, merges them with the pair's (hints_pair.py) and the
+slice, the four rows of the repaint leg, the three of the rife keys of 2026-12-24). HINTS, the one table the page and the
+tests read, merges them with the pair's (hints_pair.py) and the
 director's (hints_director.py); a key in two tables fails the import.
 """
 
@@ -64,7 +65,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         source="SCHEMA.md",
     ),
     "plan.timeline.ease": H(
-        "How frame i of N maps to t: linear; smooth (smoothstep); snap (smoothstep twice); accel (t²); accel3 (t³); decel (1 − (1 − t)²); sine (half a cosine). Per-segment eases on a chain stop at every still: use `through` with one profile instead.",
+        "How frame i of N maps to t: linear; smooth (smoothstep); snap (smoothstep twice); accel (t²); accel3 (t³); decel (1 − (1 − t)²); sine (half a cosine). The snap, rewind and morph methods read no ease. Per-segment eases on a chain stop at every still: use `through` with one profile instead. On a repaint leg `linear` avoids the stall that `smooth` leaves at the leg's first and last frames.",
         default="smooth",
         stage="render",
         source="SCHEMA.md",
@@ -77,6 +78,23 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
     "plan.timeline.local": H(
         'rife only: [{"box": [x0, y0, x1, y1] (canvas fractions), "ease": "snap", "feather": 0.01}]: inside each box the in-between is RIFE at the box\'s own ease of u, blended over a feathered edge (two RIFE calls per frame per box). A mouth that opens crosses its half-open state in about 3 frames under snap while the lean keeps sine.',
+        default=[],
+        stage="render",
+        source="SCHEMA.md",
+    ),
+    "plan.timeline.rife_scale": H(
+        "rife without `through` only: the scale RIFE estimates its flow at. Below 1 the flow comes from a coarser picture. Between two stills that differ much, 1 smears; 0.25 keeps the picture crisp but lets two outlines overlap.",
+        default=1.0,
+        stage="render",
+        source="SCHEMA.md",
+    ),
+    "plan.timeline.rife_scales": H(
+        "rife with `through` only: one flow scale per leg of the chain, each 1, 0.5 or 0.25. Without it every leg runs at 1.",
+        stage="render",
+        source="SCHEMA.md",
+    ),
+    "plan.timeline.leg_anchors": H(
+        "rife with `through` only: one entry per leg, null or matching points of the leg's two stills. A list holds 3 or more [ax, ay, bx, by] rows in prep-canvas px. RIFE then runs between the two stills warped toward each other along the points. An object holds the rows under `pairs`, beside `still` and the `soft` keys of SCHEMA.md.",
         stage="render",
         source="SCHEMA.md",
     ),
@@ -127,6 +145,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
     "plan.effects.parallax.ref": H(
         "The relative depth (0 far .. 1 near) of the plane that stays put (the halo's plane on the angel pair: 0.15). `ref_at` [fx, fy] reads it from frame 0's map instead.",
+        default=0.0,
         stage="render",
         source="SCHEMA.md",
     ),
@@ -135,7 +154,9 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         stage="render",
         source="SCHEMA.md",
     ),
-    "plan.effects.glow.gain": H("The bloom's strength at its peak (a3: 0.15).", stage="render", source="SCHEMA.md"),
+    "plan.effects.glow.gain": H(
+        "The bloom's strength at its peak (a3: 0.15).", default=0.15, stage="render", source="SCHEMA.md"
+    ),
     "plan.matte": H(
         "The change matte of a leg: `thr` the Lab distance above which a pixel counts as changed (on 2 px blurred copies), `grow` the dilation and `feather` the Gaussian feather, both as shares of the width; `min_share` the matte's floor. `all: true` runs a rife leg on the whole frame (a locked or far-field registration leaves the rest of the scene's drift as motion, and RIFE carries it).",
         default={"thr": 14, "grow": 0.015, "feather": 0.01, "min_share": 0.0005},
@@ -153,6 +174,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
     "plan.crop": H(
         "The centre share of the canvas that is output (the seasons plans use 0.75 on a 3600 px prep so a drifting picture never runs out of pixels).",
+        default=1.0,
         stage="render",
         source="SCHEMA.md",
     ),

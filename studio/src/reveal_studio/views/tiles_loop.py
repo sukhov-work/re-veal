@@ -14,7 +14,7 @@ from reveal_studio.fs import Json, md5_file, read_json, rel
 from reveal_studio.jobs.candidates import verdicts
 from reveal_studio.jobs.plans import frozen_plans
 from reveal_studio.jobs.store import job_root, prep_dir
-from reveal_studio.views.base import TileContext, TileFn, attempt_note
+from reveal_studio.views.base import TileContext, TileFn, attempt_note, done_wall, skeptic_state
 from reveal_studio.views.fits import fits_summary
 from reveal_studio.views.measures import measure_runs, probe_view
 
@@ -234,6 +234,7 @@ def tile_render(ctx: TileContext, v: Json, latest: Json | None) -> None:
         v["detail"] += f" · last attempt {v['last_attempt']}"
         v["reason"] = attempt_note(latest)
         v["state"] = "done"  # the tile says what the stage holds; the attempt is beside it
+        v["wall_s"] = done_wall(ctx.by.get("render", []))
     if not latest and full:
         v["state"] = "done"
     pick = full or drafts
@@ -246,9 +247,7 @@ def tile_render(ctx: TileContext, v: Json, latest: Json | None) -> None:
 def tile_skeptic(ctx: TileContext, v: Json, latest: Json | None) -> None:
     sk = [r for r in ctx.reqs if r["kind"] == "skeptic"]
     if sk:
-        last = sk[-1]
-        v["state"] = "answered" if last["answered"] else "waiting"
-        v["detail"] = f"{last['name']} · {last['age_s']} s old" if not last["answered"] else f"{last['name']} answered"
+        v["state"], v["detail"] = skeptic_state(ctx.settings, sk[-1])
         v["wall_s"] = None
     else:
         v["detail"] = "no request yet"

@@ -6,13 +6,15 @@ one that finished; `done` marks the record. A finished render is never overwritt
 registration moves the previous prep aside (in/<seq>_prev_<stamp>, keys.jpg copied forward), a rerun of the readers
 replaces its folder, and a new page keeps the previous one beside its record and under its round. After a restart a
 `running` or `cancelling` record whose process is gone is reconciled from its files (done, refused, cancelled) or
-marked lost, never left pending.
+marked lost, never left pending. A record names the server that runs it (`server_pid`, `server_started`): another
+server leaves it alone while that one lives, and takes it over once it is gone (backlog T88, T119).
 """
 
 from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import fcntl
 import fnmatch
 import os
 import shutil
@@ -34,6 +36,25 @@ from reveal_studio.registry.flows import identity_of
 from reveal_studio.runner.argv import ScriptFlags, argv_for, coerce
 
 __all__ = ["Runner", "progress_of"]
+
+
+UNKNOWN = "?"
+"""A process's start time when ps itself failed: the process is then taken for alive."""
+
+
+def started_at(pid: int) -> str:
+    """When the process started, to the second (ps, in the C locale and UTC, so every server reads the same text); ""
+    when no such process runs or it only waits to be reaped. A pid and its start name one process: a reused pid has
+    another start."""
+    env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
+    try:
+        out = subprocess.run(
+            ["ps", "-o", "stat=", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=5, env=env
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return UNKNOWN
+    stat, _, start = out.strip().partition(" ")
+    return "" if stat.startswith("Z") else " ".join(start.split())
 
 
 def script_of(rec: Json) -> str | None:
@@ -67,15 +88,18 @@ def _written_since(p: Path, term: str | None, rec: Json) -> bool:
 
 
 class Runner:
-    """Holds the children this process started (`procs`), the records re-attached after a restart (`watching`) and
-    the lock every record write takes (`state_lock`)."""
+    """Holds the children this process started (`procs`), the records re-attached after a restart (`watching`), the
+    records left to another live server (`left`, one log line each), the lock every record write takes (`state_lock`)
+    and this server's own name on its records (`me`: its pid and its start)."""
 
     def __init__(self, settings: Settings, flags: ScriptFlags) -> None:
         self.settings = settings
         self.flags = flags
         self.procs: dict[str, subprocess.Popen[bytes]] = {}
         self.watching: set[str] = set()
+        self.left: set[str] = set()
         self.state_lock = threading.Lock()
+        self.me = (os.getpid(), started_at(os.getpid()))
 
     progress_of = staticmethod(progress_of)
 
@@ -148,6 +172,8 @@ class Runner:
             "state": "running",
             "argv": argv,
             "pid": p.pid,
+            "server_pid": self.me[0],
+            "server_started": self.me[1],
             "started": now_iso(),
             "ended": None,
             "wall_s": None,
@@ -166,16 +192,18 @@ class Runner:
         if in_place:
             rec["in_place"] = True
             rec["previous"] = previous
+        self.procs[rid] = p  # before the record: a poll that reads a running record finds its child here
         write_json(rec_dir / "stage.json", rec)
-        self.procs[rid] = p
         threading.Thread(target=self._wait, args=(d, rid, p), daemon=True).start()
         log(f"{job['id']} {rid}: pid {p.pid}: {' '.join(argv)}")
         return rec
 
     def _wait(self, d: Path, rid: str, p: subprocess.Popen[bytes]) -> None:
         rc = p.wait()
-        self.procs.pop(rid, None)
-        self.finalize(d, rid, rc)
+        try:
+            self.finalize(d, rid, rc)
+        finally:  # after the record: a poll that found neither the child nor its process would write "lost"
+            self.procs.pop(rid, None)
 
     def finalize(self, d: Path, rid: str, rc: int | None) -> Json | None:
         """Writes the terminal state of a record from its exit code (None: unknown, after a restart) and its files."""
@@ -185,7 +213,10 @@ class Runner:
             rec: Json | None = read_json(rec_dir / "stage.json")
             if not rec or rec["state"] not in ("running", "cancelling"):
                 return rec
-            if rc is None and (rec_dir / "done").exists():
+            # started here, or claimed from a server that is gone: no other server writes this record
+            ours = self._owner(rec) == self.me
+            marked = (rec_dir / "done").exists()
+            if rc is None and marked and not ours:
                 return rec  # another server wrote the done marker and writes the record next (backlog T88)
             out_part = (root / rec["out_part"]) if rec.get("out_part") else None
             out_final = (root / rec["out_final"]) if rec.get("out_final") else None
@@ -198,6 +229,10 @@ class Runner:
                 # after a restart an in-place file was written by this run when it is newer than the record's start
                 # (Fable review F5): done, and a page opens its round; an older file is the previous run's
                 have = _written_since(out_final, term, rec)
+            moved = False
+            if rc is None and ours and not have and not in_place and out_final is not None:
+                # the server that ran it renamed the .part and stopped before it wrote the record: finished (T119)
+                have = moved = out_final.exists() and _written_since(out_final, term, rec)
             lines = [ln for ln in tail_lines(rec_dir / "log.txt", 60) if ln.strip()]
             failed_line = next((ln for ln in reversed(lines) if ln.startswith("FAILED:")), None)
             if rec["state"] == "cancelling":
@@ -210,12 +245,17 @@ class Runner:
                     and inside(out_part, self.settings.runs)
                 ):
                     _remove(out_part)
+                    rec["note"] = "the .part folder was removed"
             elif (rc == 0 or rc is None) and have and out_part is not None and out_final is not None:
-                if in_place:
-                    pass  # written in place: the previous file was copied beside the record before the run
+                if in_place or moved:
+                    pass  # written in place (the previous file was copied beside the record first), or already renamed
                 elif out_final.exists():
                     if rec["stage"] == "registration":
-                        prev = out_final.with_name(out_final.name + "_prev_" + stamp())
+                        prev = base = out_final.with_name(out_final.name + "_prev_" + stamp())
+                        k = 1
+                        while prev.exists():  # a rerun in the same second as the one before
+                            k += 1
+                            prev = base.with_name(f"{base.name}_{k}")
                         os.replace(out_final, prev)
                         if (prev / "keys.jpg").exists():  # the existing pages link in/<seq>/keys.jpg
                             shutil.copy2(prev / "keys.jpg", out_part / "keys.jpg")
@@ -231,7 +271,7 @@ class Runner:
                         shutil.rmtree(out_final)  # readers: derived files, replaced
                     else:
                         out_final.unlink()
-                if not in_place:
+                if not in_place and not moved:
                     os.replace(out_part, out_final)
                 rec["state"] = "done"
                 if rc is None:
@@ -251,7 +291,7 @@ class Runner:
                 ):  # a refusal's work folder (reveal.py align writes jobs/<id>/ under --out) goes, as a cancel's does
                     _remove(out_part)
                     rec["note"] = "the .part folder was removed"
-            elif rc is None and self._finished_elsewhere(rec_dir, rec, out_final, term, in_place):
+            elif rc is None and not ours and self._finished_elsewhere(rec_dir, rec, out_final, term, in_place):
                 return read_json(rec_dir / "stage.json") or rec  # that server's record stands; nothing is written here
             elif rc is None:
                 rec["state"] = "lost"
@@ -278,6 +318,15 @@ class Runner:
             except ValueError:
                 rec["wall_s"] = None
             rec["exit_code"] = rc
+            # a server that stopped between its marker and its record may have opened the page's round already
+            opened = marked and any(r.get("record") == rid for r in rounds(d))
+            if rec["state"] == "done" and not opened:
+                try:
+                    self.after_done(d, rec)
+                except Exception as e:  # a full disk: a page without a round is no finished page, and a rerun opens one
+                    (rec_dir / "done").unlink(missing_ok=True)
+                    rec["state"] = "failed"
+                    rec["reason"] = f"the page was written and its round did not open: {type(e).__name__}: {e}"
             write_json(rec_dir / "stage.json", rec)
         if (
             rec["state"] == "done" and out_final is not None
@@ -319,13 +368,12 @@ class Runner:
                 write_json(rec_dir / "stage.json", fresh)
             rec = fresh
         log(f"{d.name} {rid}: {rec['state']}" + (f" ({rec.get('reason')})" if rec.get("reason") else ""))
-        if rec["state"] == "done":
-            self.after_done(d, rec)
         return rec
 
     @staticmethod
     def _finished_elsewhere(rec_dir: Path, rec: Json, out_final: Path | None, term: str | None, in_place: bool) -> bool:
-        """Before a gone process's record is marked lost: whether another server finalizes it (the phase B drive's
+        """For a record that names no server (made before 2026-12-26; a named one goes by its owner, `reconcile`),
+        before a gone process's record is marked lost: whether another server finalizes it (the phase B drive's
         defect 2, backlog T88: two servers watched one render, and the second wrote "lost" 2 ms after the first wrote
         "done"; the state lock holds inside one process only). Its done marker, the terminal file it renamed into
         out_final after this record started, or a terminal state on disk says so."""
@@ -337,7 +385,9 @@ class Runner:
         return disk.get("state") not in (None, "running", "cancelling")
 
     def after_done(self, d: Path, rec: Json) -> None:
-        """What a finished stage adds to the job: a page opens a round (jobs/rounds.py: page.md5 beside the page)."""
+        """What a finished stage adds to the job: a page opens a round (jobs/rounds.py: page.md5 beside the page).
+        finalize calls it under the state lock before the record reads `done`, so a page that is done has its round
+        (T134); nothing here takes that lock."""
         if rec["stage"] != "page":
             return
         job: Json = read_json(d / "job.json")
@@ -373,11 +423,54 @@ class Runner:
         self.watching.discard(rid)
         self.finalize(d, rid, None)
 
+    @staticmethod
+    def _owner(rec: Json) -> tuple[int, str] | None:
+        """The server that runs the record, as `me` names one; None for a record made before 2026-12-26."""
+        pid = rec.get("server_pid")
+        return None if pid is None else (int(pid), str(rec.get("server_started")))
+
+    def _owned_elsewhere(self, rec: Json) -> bool:
+        """Whether another server that still lives runs the record: its pid runs and started when the record says."""
+        owner = self._owner(rec)
+        if owner is None or owner == self.me:
+            return False
+        now = started_at(owner[0])
+        return now != "" and (now == owner[1] or UNKNOWN in (now, owner[1]))
+
+    def _claim(self, d: Path, rid: str) -> Json | None:
+        """Writes this server's name on a running record whose own server is gone, and returns the record; None when it
+        is no longer running or another server took it first. The flock on the record's folder makes the check and the
+        write one step between servers (`state_lock` holds inside one process only)."""
+        rec_dir = d / "stages" / rid
+        with self.state_lock:
+            fd = os.open(rec_dir, os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                rec: Json | None = read_json(rec_dir / "stage.json")
+                if not rec or rec["state"] not in ("running", "cancelling") or self._owned_elsewhere(rec):
+                    return None
+                rec["server_pid"], rec["server_started"] = self.me
+                write_json(rec_dir / "stage.json", rec)
+                return rec
+            finally:
+                os.close(fd)  # which drops the lock
+
     def reconcile(self, d: Path, rec: Json) -> Json:
-        """A running record whose process this server did not start: alive → watched; gone → done from its files, else
-        lost."""
+        """A running record whose process this server did not start. Another live server runs it: left alone, since that
+        server writes its end. Else, once claimed: alive → watched; gone → done from its files, else lost."""
         if rec.get("state") not in ("running", "cancelling") or rec["id"] in self.procs:
             return rec
+        if self._owned_elsewhere(rec):
+            if f"{d.name}/{rec['id']}" not in self.left:
+                self.left.add(f"{d.name}/{rec['id']}")
+                log(f"{d.name} {rec['id']}: left to the studio server that runs it (pid {rec['server_pid']})")
+            return rec
+        if self._owner(rec) not in (None, self.me):
+            claimed = self._claim(d, rec["id"])
+            if claimed is None:
+                return read_json(d / "stages" / rec["id"] / "stage.json") or rec
+            log(f"{d.name} {rec['id']}: taken over from the server pid {rec['server_pid']}, which is gone")
+            rec = claimed
         if self.pid_alive(rec["pid"], rec):
             if rec["id"] not in self.watching:
                 self.watching.add(rec["id"])
@@ -395,7 +488,8 @@ class Runner:
                     self.reconcile(d, r)
                     n += 1
         if n:
-            log(f"reconciled {n} running record(s) at start")
+            left = f", {len(self.left)} of them left to the server that runs them" if self.left else ""
+            log(f"reconciled {n} running record(s) at start{left}")
         return n
 
     def cancel(self, d: Path, rid: str) -> Json:

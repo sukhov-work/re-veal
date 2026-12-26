@@ -31,7 +31,7 @@ from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import fixture_photos
 from reveal_studio.media.overlays import matte_dir, photo_of, step_series, table_dir
 from reveal_studio.registry.director import GLOBAL_KEYS, SET_KEYS, TRANSFORM_KEYS
-from reveal_studio.views.base import TileContext, TileFn, attempt_note, base_render_view, skeptic_state
+from reveal_studio.views.base import TileContext, TileFn, attempt_note, base_render_view, done_wall, skeptic_state
 
 DEFAULT_FPS = 30
 """The playback rate when neither the terminal file nor the record names one: director clips run at 30 fps
@@ -649,6 +649,7 @@ def tile_render(ctx: TileContext, v: Json, latest: Json | None) -> None:
         v["detail"] += f" · last attempt {v['last_attempt']}"
         v["reason"] = attempt_note(latest)
         v["state"] = "done"
+        v["wall_s"] = done_wall(ctx.by.get("render", []))
     if not latest and (full or drafts):
         v["state"] = "done"
     pick = full or drafts
@@ -758,6 +759,19 @@ def frame_tags(info: Json, n: int, end: list[float]) -> list[Json]:
         gen = any(b in chains for b in beats)
         out.append({"i": i, "tag": tag, "t": round(t, 3), "beats": beats, "end": in_end, "generated": gen})
     return out
+
+
+def generated_of(info: Json) -> Json:
+    """The frames of a render that show a keyframe chain's generated pixels, counted over frame_tags' marks, and their
+    share of the frames, under the loop's candidate keys (T118)."""
+    n = int(info.get("frames") or 0)
+    gen = sum(1 for t in frame_tags(info, n, [1.0, 1.0]) if t["generated"])  # the end effect generates nothing
+    return {"generated_frames": gen, "generated_share": round(gen / n, 3) if n else None}
+
+
+def candidate_keys(c: Json) -> Json:
+    """What the job view adds to a director candidate (it still holds its `dir`): the generated frames, their share."""
+    return generated_of(read_json(c["dir"] / "info.json") or {})
 
 
 def _measure(key: str, value: Any, unit: str, bar: Json | None = None, past: bool | None = None) -> Json:
@@ -892,6 +906,7 @@ def render_view(settings: Settings, d: Path, job: Json, kind: str, name: str) ->
     starts = [float(x["window"][0]) for x in info.get("layers") or [] if isinstance(x, dict) and x.get("window")]
     first_beat = round(min(starts) * (n - 1)) if starts and n > 1 else None
     own["frames_tags"] = frame_tags(info, n, _end_window(settings, rec, info))
+    own.update(generated_of(info))
     own["measures"] = measures(info, first_beat)
     own["series"] = series(info, step_series(d, c))
     own["provenance"] = provenance(rec, info)

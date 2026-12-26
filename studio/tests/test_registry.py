@@ -83,8 +83,9 @@ LOOP_ORDER_2026_11_05 = [
 ]
 # 290 rows on 2026-11-05 (85 at the port, 145 for the plan keys and the editor, 37 for the views, 23 for the fix
 # round), the two still-count chips of phase B's slice (chip.above_6, chip.above_10) and the four keys of its repaint
-# leg (plan.timeline.repaint.through, front, overlap, zone_erode).
-LOOP_HINT_COUNT = 296
+# leg (plan.timeline.repaint.through, front, overlap, zone_erode); on 2026-12-26 the three rife keys of 2026-12-24
+# (plan.timeline.rife_scale, rife_scales, leg_anchors; backlog T133).
+LOOP_HINT_COUNT = 299
 
 
 def test_the_loop_flow_has_its_stages_in_order() -> None:
@@ -269,17 +270,27 @@ def test_every_schema_entry_is_complete(entry: dict[str, Any]) -> None:
     if entry["choices"] is not None and entry["default"] is not None:
         assert entry["default"] in entry["choices"]
     h = HINTS[entry["hint"]]
-    if "default" in h:  # a sentence that states a default states the schema's
-        assert h["default"] == entry["default"], entry["hint"]
+    # the popover shows the schema's default wherever the schema has one (backlog T93: four rows had none). Mutation:
+    # `default` dropped from plan.crop's row
+    assert h.get("default") == entry["default"], entry["hint"]
     if entry["range"] is not None:  # SCHEMA.md states one range only: the slices' shadow, 0–1
         assert (entry["path"], entry["range"]) == ("timeline[method=slices].shadow", [0, 1])
 
 
 def test_the_schema_paths_are_unique_and_the_view_serves_them() -> None:
-    assert len(BY_PATH) == len(PLAN_SCHEMA) == 155  # 151 on 2026-11-05 and the repaint leg's 4 of phase B
+    # 151 on 2026-11-05, the repaint leg's 4 of phase B and the 3 rife keys of 2026-12-26 (T133)
+    assert len(BY_PATH) == len(PLAN_SCHEMA) == 158
     v = schema_view()
     assert (v["date"], v["source"]) == ("2026-11-05", "scripts/research/plans/loops/SCHEMA.md")
     assert v["entries"] is PLAN_SCHEMA and [g["group"] for g in v["groups"]] == list(GROUPS)
+
+
+def test_the_ease_hint_names_the_methods_that_read_no_ease_and_the_repaint_stall() -> None:
+    """Backlog T93 and T115: loop_seq.py passes no ease to frames_snap and none to a rewind, and frames_morph keeps
+    the tool's own; a repaint leg under smooth stalls at both ends. Mutation: either sentence removed."""
+    what = LOOP_HINTS["plan.timeline.ease"]["what"]
+    assert "The snap, rewind and morph methods read no ease." in what
+    assert "On a repaint leg `linear` avoids the stall that `smooth` leaves" in what
 
 
 def test_the_resolver_fills_an_absent_key_from_its_default() -> None:
@@ -347,12 +358,16 @@ def test_stage_def_finds_a_stage_and_refuses_an_unknown_one() -> None:
 
 @pytest.mark.integration
 def test_the_schema_covers_every_key_of_the_frozen_plans() -> None:
-    """Every key of the 49 frozen plans of the real tree is a schema entry or one of the listed undocumented keys."""
+    """Every key of the real tree's frozen plans is a schema entry or one of the listed undocumented keys. A key of
+    type json is edited as one value, so the keys inside it (a leg's `pairs`, `soft`, `still`) are not the schema's.
+    Mutation: the entry rife_scales or leg_anchors dropped (snowman_c3 and snowman_c4 hold both; T133)."""
     plans = sorted((REPO / "scripts/research/plans/loops").glob("*.json"))
     if not plans:
         pytest.skip("the real tree's frozen plans are absent")
     pairs = {(e["group"], e["key"]) for e in PLAN_SCHEMA}
+    as_json = {(e["group"], e["key"]) for e in PLAN_SCHEMA if e["type"] == "json"}
     gaps: set[str] = set()
+    whole = 0
     for p in plans:
         plan = json.loads(p.read_text())
         gaps |= {f"plan.{k}" for k in plan if k not in BY_PATH and k not in ("timeline", "effects")}
@@ -363,6 +378,9 @@ def test_the_schema_covers_every_key_of_the_frozen_plans() -> None:
             for k, v in st.items():
                 if not any((g, k) in pairs for g in groups) and k not in undocumented:
                     gaps.add(f"{groups[0]}.{k}")
+                if any((g, k) in as_json for g in groups):
+                    whole += 1
+                    continue
                 if isinstance(v, list) and v and isinstance(v[0], dict):  # local, sheets, objects: their items' keys
                     item_group = (element_groups(k, v[0], groups) or [k])[0]
                     gaps |= {f"{item_group}.{ik}" for item in v for ik in item if (item_group, ik) not in pairs}
@@ -370,6 +388,7 @@ def test_the_schema_covers_every_key_of_the_frozen_plans() -> None:
             groups = element_groups("effects", e, ["plan"])
             gaps |= {f"{groups[0]}.{k}" for k in e if not any((g, k) in pairs for g in groups)}
     assert not gaps, f"keys of the frozen plans the schema lacks: {sorted(gaps)}"
+    assert whole >= 2  # snowman_c3 and snowman_c4 are among the plans, so the json rule was exercised
 
 
 def test_the_loop_registers_a_panel_for_each_of_its_stages_in_flow_ui() -> None:
@@ -404,12 +423,16 @@ def _digest(obj: Any) -> str:
 # prep.windows_jpg under 40 words a sentence, plan.timeline.slide.mode and .fill split at their semicolons, chip.within
 # and chip.past bar without the inline "(loops.md §6)"; digest 9af43c6c9d8c8c39)
 # sentence) and the schema (151 to 155 entries, digest d9bdc86dd439f099 before); the stages and the rulings held.
+# 2026-12-26 moved the same two on purpose: the hints (294 to 297: the three rife keys of backlog T133; then the default
+# of plan.crop, plan.timeline.local, plan.effects.parallax.ref and plan.effects.glow.gain, T93, and two sentences of
+# plan.timeline.ease, T93 and T115; digest 9af43c6c9d8c8c39 before) and the schema (155 to 158 entries, the type json;
+# digest 28130182bcbb2232 before). The stages and the rulings held.
 LOOP_REGISTRY_2026_11_05 = {
     "stages": "83b7f497d40f9380",
-    "hints": "9af43c6c9d8c8c39",
-    "hint_count": 294,
-    "schema": "28130182bcbb2232",
-    "schema_rows": 155,
+    "hints": "3cbf68a5d3e4fb0f",
+    "hint_count": 297,
+    "schema": "ee1a36d257a03964",
+    "schema_rows": 158,
     "rulings": "b533b58ecedcb25e",
     "rulings_rows": 7,
 }

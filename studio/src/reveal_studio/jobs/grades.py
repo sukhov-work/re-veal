@@ -10,6 +10,7 @@ from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, now_iso, read_json, rel, stamp, write_json
 from reveal_studio.jobs.candidates import candidate, candidates, rounds
+from reveal_studio.registry.schema import NAME_RE
 
 REQUEST_KINDS = ("skeptic", "plan", "reading", "director", "keyframe")
 # The picks shape of the director rounds (benchmarks/runs/2026-10-17/director_r11/director_picks_11.json), checked as
@@ -166,4 +167,24 @@ def mark_frame(settings: Settings, d: Path, job: Json, body: Json) -> Json:
         "at": now_iso(),
     }
     write_json(f, obj)
+    return obj
+
+
+def unmark_frame(d: Path, body: Json) -> Json:
+    """Removes the mark `mark_frame` wrote for {kind, name, frame} and returns it; 404 when that frame has none. The
+    render is not looked up, so a mark whose render is gone can be removed too (T106)."""
+    kind: Any = body.get("kind", "full")
+    name: Any = body.get("name")
+    if kind not in ("full", "draft") or not isinstance(name, str) or not NAME_RE.match(name):
+        raise StudioError("a render is full|draft/<name>", 400)
+    try:
+        i = int(body.get("frame"))  # type: ignore[arg-type]  # 2026-12-26: a missing or odd value is the 400 below
+    except (TypeError, ValueError):
+        raise StudioError("frame is a number", 400) from None
+    f = d / "owner_frames" / f"{kind}_{name}_f{i:04d}.json"
+    if not f.is_file():
+        raise StudioError(f"frame {i} of the {kind} render {name} carries no mark", 404)
+    obj: Json = read_json(f) or {"kind": kind, "name": name, "frame": i}
+    f.unlink()
+    log(f"{d.name}: the mark on frame {i} of {kind} {name} removed")
     return obj

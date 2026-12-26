@@ -6,6 +6,7 @@ the base tile of views/base.py; the job view is the keys every flow shares plus 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from reveal_studio.config import Settings
@@ -27,6 +28,8 @@ TILES: dict[str, dict[str, TileFn]] = {"loop": tiles_loop.TILES, "pair": pair.TI
 """Each flow's tile functions by stage name; a stage without one shows its base tile."""
 EXTRAS: dict[str, ExtrasFn] = {"loop": tiles_loop.extras, "pair": pair.extras, "director": director.extras}
 """Each flow's own keys on the job view."""
+CANDIDATE_KEYS: dict[str, Callable[[Json], Json]] = {"director": director.candidate_keys}
+"""A flow's keys on each candidate of the job view that its terminal file does not hold as such."""
 
 
 def stage_views(runner: Runner, d: Path, job: Json) -> list[Json]:
@@ -114,7 +117,10 @@ def job_view(runner: Runner, d: Path, job: Json) -> Json:
     the flow's own keys (the loop's frozen plans; a pair's or a director's keys from its view module)."""
     settings = runner.settings
     cands = candidates(settings, d, job)
+    more = CANDIDATE_KEYS.get(job["flow"])
     for c in cands:
+        if more is not None:
+            c.update(more(c))
         c.pop("dir", None)
     page = job_root(settings, job) / "index.html"
     v: Json = {

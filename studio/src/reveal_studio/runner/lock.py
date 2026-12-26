@@ -1,6 +1,7 @@
 """One server per tree: the lock file names the port and pid of the server that holds it.
 
-Two servers on one tree would reconcile the same record twice; `--second` lets a review run another one knowingly.
+`--second` lets a review run another one knowingly: each server finishes the records it started, and takes over a
+record whose own server is gone (runner/process.py).
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ def take_lock(settings: Settings, second: bool) -> TextIO:
                 "stop it, or pass --second for a review server",
                 409,
             ) from None
-        log(f"a second server beside {who} (--second): a record can be reconciled by both")
+        log(f"a second server beside {who} (--second): each finishes the records it started")
         return fh
     fh.seek(0)
     fh.truncate()
