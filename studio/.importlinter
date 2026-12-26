@@ -6,7 +6,8 @@ include_external_packages = True
 # research script, nor anything that loads model weights; every heavy call is a subprocess of the main venv's python.
 # Phase B (2026-11-05) added the director flow's scripts and the research scripts they reach: director_render,
 # director_page, director_ui (the workbench phase B retires), chain_luma, layer_merge, matte_source, layered_probe,
-# nest_probe. Phase C (2026-12-26) added the align flow's two scripts: wall_pairs and fixture_import.
+# nest_probe. Phase C (2026-12-26) added the align flow's two scripts: wall_pairs and fixture_import. 2026-12-27 added
+# second_look, whose child is the claude program.
 [importlinter:contract:no-tool-or-script-import]
 name = no tool or script import
 type = forbidden
@@ -27,6 +28,7 @@ forbidden_modules =
     nest_probe
     wall_pairs
     fixture_import
+    second_look
     torch
     transformers
     kornia
