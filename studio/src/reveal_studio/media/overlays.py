@@ -27,6 +27,7 @@ from typing import Any
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, read_json, rel, sha256_file
+from reveal_studio.jobs.store import table_photo
 from reveal_studio.media.pictures import DECODE_LOCKS
 
 OVERLAY_LONG = 960
@@ -77,12 +78,14 @@ def photo_of(job: Json, side: str) -> Json:
 
 
 def table_dir(settings: Settings, job: Json, side: str) -> Path:
-    """<layers root>/<photo> of the job's photo A or B, the root the job recorded at its import."""
-    return _root_of(settings, job.get("layers_dir"), settings.layers_dir) / Path(photo_of(job, side)["path"]).stem
+    """<layers root>/<pair>_S or <pair>_F of the job's photo A or B, the root the job recorded at its import."""
+    photo_of(job, side)  # a side the job has no photo for is a 404
+    return _root_of(settings, job.get("layers_dir"), settings.layers_dir) / table_photo(job, side)
 
 
 def matte_dir(settings: Settings, job: Json, side: str) -> Path:
-    return _root_of(settings, job.get("mattes_dir"), settings.mattes_dir) / Path(photo_of(job, side)["path"]).stem
+    photo_of(job, side)
+    return _root_of(settings, job.get("mattes_dir"), settings.mattes_dir) / table_photo(job, side)
 
 
 def _write_png(dest: Path, img: Any) -> Path:

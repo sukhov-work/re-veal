@@ -23,6 +23,9 @@ ARGV_FLAGS = {
     "page": ["--notes"],
 }
 """The flags runner/argv_director.py writes beside the knobs' own (2026-11-05)."""
+OTHER_FLAGS = {"--photo-a", "--photo-b", "--frames"}
+"""2026-12-27: the two photos of a job by path (runner/argv_director.roots_flags) and the single frames of a preview
+(runner/preview.py)."""
 
 if not MAIN_PY.exists() or not (REPO / RENDER).is_file() or not (REPO / PAGE).is_file():
     pytest.skip(f"the main venv ({MAIN_PY}) or the director scripts are absent", allow_module_level=True)
@@ -50,10 +53,10 @@ def test_every_flag_of_a_stage_is_in_its_scripts_help(stage: str) -> None:
 
 def test_the_render_and_resolve_use_every_flag_of_the_renderer() -> None:
     """Every flag of director_render.py has a knob or an argv rule. Mutation: a renderer flag the studio never passes
-    (a new --frames) turns this red until the registry names it."""
+    turns this red until the registry or an argv rule names it."""
     h = help_of(str(MAIN_PY), RENDER, str(REPO))
     used = {str(k["flag"]) for st in ("resolve", "render") for k in stage_def("director", st)["knobs"] if k["flag"]}
-    used |= set(ARGV_FLAGS["resolve"]) | set(ARGV_FLAGS["render"])
+    used |= set(ARGV_FLAGS["resolve"]) | set(ARGV_FLAGS["render"]) | OTHER_FLAGS
     assert flags(h) - {"--help"} == used
 
 

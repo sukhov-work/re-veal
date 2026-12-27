@@ -14,14 +14,15 @@ function restoreForms(root,m){formFields(root).forEach(el=>{const k=formKey(el);
 // page and the grades are three parts of one panel (2026-12-26), so a move between them opens a part and rebuilds nothing.
 const JUDGE=['skeptic','page','grades'];
 function panelKey(n){return JUDGE.includes(n)?'judge':n;}
-function renderPanel(){const s=stageOf(S.stage);const p=$('#panel');if(!s){p.innerHTML='<div class="empty">This job\'s flow has no stage yet.</div>';S.panelStage=null;return;}const key=panelKey(S.stage),same=S.panelStage===key;const fk=same?focusKey(p):null;const keep=same?snapForms(p):{};S.panelStage=key;
+// In the editor "draw the open step" means its picture (editor.js edPanel): the forms stand in the right panel there.
+function renderPanel(){if(edOn()){edPanel();return;}const s=stageOf(S.stage);const p=$('#panel');if(!s){p.innerHTML='<div class="empty">This job\'s flow has no stage yet.</div>';S.panelStage=null;return;}const key=panelKey(S.stage),same=S.panelStage===key;const fk=same?focusKey(p):null;const keep=same?snapForms(p):{};S.panelStage=key;
  const panel=flowUI().panels[s.name];p.innerHTML=key==='judge'?judgePanel():(headInSide(s)?'':stageHead(s))+(panel?panel():plainPanel(s));restoreForms(p,keep);wirePanel();if(key==='judge')wireJudge();setMsg((S.msg||{}).text||'',(S.msg||{}).cls);
  if(fk&&!restoreFocus(p,fk))S.focusLater={k:fk,until:Date.now()+5000};}
 // The judge panel: the clips on the left, or the review page as built; on the right the three parts, the open stage's
 // part open and the others one line each with where they stand. The clip a grade is about is on screen beside its form.
 function judgePanel(){const v=S.view,ui=flowUI(),any=v.candidates.length>0,page=v.page.exists&&S.jview==='page';
  const left=page?'<div class="vhead jvhead">'+judgeSwitch()+'</div><iframe class="jpage" title="the review page" src="'+esc(v.page.url)+'"></iframe>':(any?'<div id="viewerWrap"></div>':'<div class="empty">Nothing to judge yet. A full render goes here first.</div>');
- return '<div class="judge"><div class="jleft">'+left+'</div><div class="jside">'+JUDGE.filter(n=>stageOf(n)).map(n=>{const s=stageOf(n),draw=ui.panels[n];return '<details class="jpart" data-part="'+n+'"'+(n===S.stage?' open':'')+'><summary data-hint="stage.'+n+'"><h2>'+esc(s.title)+'</h2> '+(s.stale?chip(staleWord(s.stale_after),'info','chip.stale'):wordChip(tileWord(s)))+(detailWords(s)?' <span class="muted small" title="'+esc(s.detail)+'">'+esc(detailWords(s))+'</span>':'')+'</summary><div class="jbody">'+(n==='skeptic'?lookBox(v)+lookVerdicts(v):'')+(draw?draw():plainPanel(s))+(s.latest?pageRecord(s):'')+'</div></details>';}).join('')+'</div></div>';}
+ return '<div class="judge"><div class="jleft">'+left+'</div><div class="jside">'+JUDGE.filter(n=>stageOf(n)).map(n=>{const s=stageOf(n),draw=ui.panels[n];return '<details class="jpart" data-part="'+n+'"'+(n===S.stage?' open':'')+'><summary data-hint="stage.'+n+'"><h2>'+esc(s.title)+'</h2> '+(s.stale?chip(staleWord(s.stale_after),'info','chip.stale'):wordChip(tileWord(s)))+(detailWords(s)?' <span class="muted small" title="'+esc(s.detail)+'">'+esc(detailWords(s))+'</span>':'')+'</summary><div class="jbody">'+(n==='skeptic'?lookBox(v)+lookVerdicts(v)+'<div data-props></div>':'')+(draw?draw():plainPanel(s))+(s.latest?pageRecord(s):'')+'</div></details>';}).join('')+'</div></div>';}
 // what the left side shows: the clips, or the review page once one is built
 function judgeSwitch(){return S.view.page.exists?seg([['clip','clips','control.judge_clips'],['page','review page','control.judge_page']],S.jview==='page'?'page':'clip','data-jview','what to look at'):'';}
 // the page stage's record, which the inspector shows for every other stage: here it folds under the page's own part
@@ -155,8 +156,12 @@ function wireLoop(){const v=S.view;
  if(renderHosts().includes(S.stage))showNewest(v.candidates.filter(c=>c.kind==='full'));
  wireReview(LOOP_REVIEW,'#skGo','#pgGo','.grSave','.grSkip');}
 // the render a panel opens on: the one shown before, else the newest of `first`, else the newest of all, which is the
-// draft while the next bar says that a draft is ready
-function showNewest(first){const v=S.view;if(S.cand){loadRender();return;}if(!v.candidates.length)return;const draft=(nextRow(v)||{}).key==='full';const c=(first&&first.length&&!draft?first:v.candidates).slice().sort((a,b)=>a.mtime<b.mtime?1:-1)[0];selectCand(c.kind,c.name);}
+// draft while the next bar says that a draft is ready. A preview or a part is no clip you asked for (live.js), so a job never
+// opens on one while it has another
+function showNewest(first){const v=S.view;if(S.cand){loadRender();return;}if(!v.candidates.length)return;const draft=(nextRow(v)||{}).key==='full',own=v.candidates.filter(c=>!pvLook(c)),on=(v.work||{}).on,held=on&&v.candidates.find(c=>c.kind+':'+c.name===on);
+ // the clip you went on from is the one you edit, so the job opens on it
+ if(held&&edOn()){selectCand(held.kind,held.name);return;}
+ const c=(first&&first.length&&!draft?first:own.length?own:v.candidates).slice().sort((a,b)=>a.mtime<b.mtime?1:-1)[0];selectCand(c.kind,c.name);}
 // The request, the page and the grade of a flow, called by the form's own button and by the next bar's amber one: a field
 // that is not on screen takes its default, so "build the page without it" is one press from any stage (ruling 33).
 function wireReview(R,ask,build,save,skip){const p=$('#panel'),on=(q,fn)=>p.querySelectorAll(q).forEach(b=>{b.onclick=()=>busy(b,()=>fn(b).catch(e=>setMsg(e.message,'bad')));});

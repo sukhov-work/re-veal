@@ -1,0 +1,85 @@
+/* timeline.css: the editor's timeline (timeline.js): a line of controls, then one row per track on one axis of frames. The
+   labels stand outside the strip that scrolls, so a zoom never moves them. A bar follows the plan's own bars (plan.css): the
+   raised face for a photo that rests, the violet line for frames a model drew, the amber ring for the one you chose. */
+.tl{flex:none;margin-top:8px;border:1px solid var(--line);border-radius:3px;background:var(--panel)}
+.tl-none{padding:10px 12px;font-size:.8125rem}
+.tl-bar{display:flex;align-items:center;gap:4px 8px;padding:4px 8px;border-bottom:1px solid var(--line)}
+.tl-bar .btn{padding:4px 9px}
+.tl-bar .btn.ghost{padding:4px 4px}
+.tl-bar #play{min-width:52px}
+.tl-bar #frameNo{min-width:112px}
+.tl-len{white-space:nowrap}
+.tl-ops{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+.tl-bar .seg button{padding:4px 9px}
+.tl-body{display:grid;grid-template-columns:58px minmax(0,1fr)}
+.tl-names{border-right:1px solid var(--line)}
+.tl-name .label{display:block;line-height:1}
+.tl-name{padding:4px 6px 4px 8px;color:var(--muted);border-bottom:1px solid var(--line);overflow:hidden}
+.tl-name:last-child,.tl-lane:last-of-type{border-bottom:0}
+.tl-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.tl-in{position:relative;min-width:100%;user-select:none;touch-action:none}
+.tl-lane{position:relative;background:var(--ground);border-bottom:1px solid var(--line);overflow:hidden;cursor:default}
+.tl-tick{position:absolute;top:2px;padding-left:3px;border-left:1px solid var(--line-strong);height:16px;font-size:.75rem;line-height:14px;color:var(--muted);pointer-events:none}
+/* the scrubber is the ruler itself: a real range input whose thumb is the playhead's grip */
+.tl-lane.ruler{overflow:visible}
+#edTime #scrub{position:absolute;left:0;top:0;width:calc(100%/1.05);height:20px;margin:0;padding:0;border:0;background:none;appearance:none;cursor:ew-resize}
+#edTime #scrub::-webkit-slider-runnable-track{height:20px;background:none}
+#edTime #scrub::-webkit-slider-thumb{appearance:none;width:9px;height:14px;margin-top:6px;background:var(--amber);border-radius:2px;border:0}
+#edTime #scrub::-moz-range-track{background:none}
+#edTime #scrub::-moz-range-thumb{width:9px;height:14px;background:var(--amber);border-radius:2px;border:0}
+#edTime #scrub:focus-visible{outline:none}
+#edTime #scrub:focus-visible::-webkit-slider-thumb{outline:2px solid var(--amber);outline-offset:2px}
+.tl-head{position:absolute;top:18px;bottom:0;width:0;border-left:1.5px solid var(--amber);margin-left:-.75px;pointer-events:none;z-index:4}
+
+.tl-it{position:absolute;display:flex;align-items:center;gap:6px;min-width:3px;padding:0 6px 0 3px;background:var(--panel);color:var(--text);border:1px solid var(--line-strong);border-radius:3px;font:500 .75rem/1.3 var(--sans);text-align:left;white-space:nowrap;overflow:hidden;cursor:grab;transition:border-color 150ms ease-out}
+.tl-it.fixed{cursor:pointer}
+.tl-it:hover{border-color:var(--muted)}
+.tl-it.hold{background:var(--raised)}
+.tl-it.gen{box-shadow:inset 0 0 0 1.5px var(--gen)}
+.tl-it img{height:calc(100% - 6px);width:auto;flex:none;pointer-events:none}
+.tl-it .tl-t{display:flex;gap:5px;min-width:0;overflow:hidden}
+.tl-it .tl-l{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tl-it .tl-n{flex:none;font-size:.75rem;color:var(--muted)}
+.tl-it.transition{padding:0 52px}
+.tl-it.transition img{display:none}
+.tl-it[aria-pressed="true"],.tl-mark[aria-pressed="true"]{outline:2px solid var(--amber);outline-offset:-1px;z-index:2}
+.tl-it.lit{border-color:var(--text);background:var(--raised)}
+.tl-it.held{cursor:grabbing;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tl-it.gen.held{box-shadow:inset 0 0 0 1.5px var(--gen),0 8px 24px rgba(0,0,0,.45)}
+/* the pace of a leg over its bar: a line with a dark edge, and on the chosen leg the points a hand can move */
+.tl-cv{position:absolute;left:0;right:0;top:6px;bottom:6px;pointer-events:none}
+.tl-cv svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tl-cv polyline{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.tl-cv .case{stroke:var(--ground);stroke-width:4;opacity:.7}
+.tl-cv .line{stroke:var(--muted);stroke-width:1.5}
+.tl-it[aria-pressed="true"] .tl-cv .line{stroke:var(--text)}
+/* the name stands where the line seldom comes: low, at the leg's end */
+.tl-it.pace .tl-t{position:relative;z-index:1;margin:0 4px 3px auto;align-self:flex-end}
+.tl-cp{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:var(--text);border:1px solid var(--ground);border-radius:2px;pointer-events:auto;cursor:grab;z-index:1}
+.tl-cp.on{background:var(--amber)}
+/* an end that takes a retime: a grip at the edge, under the pointer or on the chosen bar */
+.tl-it.tail::after,.tl-it.lead::before{content:'';position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;background:linear-gradient(90deg,transparent 2px,var(--muted) 2px,var(--muted) 3px,transparent 3px,transparent 5px,var(--muted) 5px,var(--muted) 6px,transparent 6px);opacity:0}
+.tl-it.tail::after{right:0}
+.tl-it.lead::before{left:0}
+.tl-it:hover::after,.tl-it:hover::before,.tl-it[aria-pressed="true"]::after,.tl-it[aria-pressed="true"]::before,.tl-it:focus-visible::after{opacity:1}
+.tl-cap{position:absolute;z-index:3;padding:0;border:1px solid var(--line-strong);border-radius:0;background:var(--raised);color:var(--text);font:500 .75rem/1.3 var(--sans);cursor:pointer}
+.tl-cap.start{margin-left:4px}
+.tl-cap.end{transform:translateX(calc(-100% - 10px))}
+.tl-cap img{height:100%;width:40px;object-fit:cover;display:block;pointer-events:none}
+.tl-cap[aria-pressed="true"]{outline:2px solid var(--amber)}
+.tl-mark{position:absolute;top:3px;width:9px;height:12px;margin-left:-4.5px;padding:0;border:0;border-radius:2px;background:var(--failed);cursor:pointer}
+.tl-mark.generated{background:var(--gen)}
+.tl-drop{position:absolute;top:0;bottom:0;width:0;border-left:3px solid var(--amber);margin-left:-1.5px;z-index:5;pointer-events:none}
+.tl-tip{position:fixed;z-index:41;background:var(--panel);border:1px solid var(--line-strong);border-radius:6px;padding:4px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:.8125rem;pointer-events:none;white-space:nowrap}
+.tl-dragging{cursor:grabbing}
+
+.tl-lane.measure svg{position:absolute;left:0;top:2px;width:100%;height:54px;display:block}
+.tl-lane.measure .v{fill:none;stroke:var(--text);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.tl-lane.measure .bar{stroke:var(--failed);stroke-dasharray:4 4;vector-effect:non-scaling-stroke;opacity:.8}
+.tl-lane.measure .jump{stroke:var(--failed);stroke-width:2;vector-effect:non-scaling-stroke}
+.tl-lane.measure .stall{fill:var(--failed);opacity:.22}
+.tl-lane.measure.lit{background:var(--panel)}
+.tl-lane.dim{opacity:.4}
+.tl-line,.tl-unit{position:absolute;font:400 .75rem/1 var(--mono);color:var(--failed);pointer-events:none}
+.tl-line{right:4px}
+.tl-unit{left:4px;top:3px;color:var(--muted)}

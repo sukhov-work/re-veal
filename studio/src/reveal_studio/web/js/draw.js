@@ -1,7 +1,8 @@
 // draw.js: the drawing tool on the viewer's picture (c_design.md, ruling 41): one shape at a time, a polygon or a box. It
 // knows no flow: whoever starts it names the pixels the picture stands for, and gets the corners back in those pixels.
-//   drawStart({key, kind: 'polygon' | 'box', space: [x, y, w, h], pts, say, why, save, hint, back, done(pts), after(),
+//   drawStart({key, kind: 'polygon' | 'box', space: [x, y, w, h], pts, say, why, save, hint, back, stack, done(pts), after(),
 //              cancel(), changed(pts)})
+// `stack` is the selector of the box the shape lies over; without it that is the viewer's own, #cmpStack.
 // `back` is the selector of the control that gets the focus when the drawing ends. `space` is the rectangle, in the pixels the caller wants back, that the picture on screen covers: a photo reduced by a
 // scale, or a crop with its corner. The tool lies over #cmpStack, so it follows the picture at fit, 1:1 and 2×, and its
 // flow calls drawOver() from its `over` (core.js) each time the viewer draws.
@@ -39,7 +40,7 @@ function dotPath(pts){return pts.map(p=>'M'+p[0]+' '+p[1]+'h0').join('');}
 function linePath(pts,close){return pts.length?'M'+pts.map(p=>p[0]+' '+p[1]).join('L')+(close?'Z':''):'';}
 function boxPts(a,b){return [[a[0],a[1]],[b[0],a[1]],[b[0],b[1]],[a[0],b[1]]];}
 function drawOver(){if(DRAW.on&&!(S.ask&&S.ask.draw))DRAW.on=null;  // the stage or the job was left: the shape goes with it
- const stack=$('#cmpStack'),o=DRAW.on;let s=$('#drawSvg');if(!stack||!o){if(s)s.remove();return;}
+ const o=DRAW.on,stack=$((o&&o.stack)||'#cmpStack');let s=$('#drawSvg');if(!stack||!o){if(s)s.remove();return;}
  if(!s){stack.insertAdjacentHTML('beforeend','<svg id="drawSvg" class="drawsvg" preserveAspectRatio="none" tabindex="0" role="application" data-hint="control.align_canvas"></svg>');s=$('#drawSvg');drawWire(s);}
  s.setAttribute('viewBox',o.space.join(' '));s.setAttribute('aria-label',(o.kind==='box'?'draw a box':'draw an outline')+': the arrows move the crosshair, Enter sets a corner, Backspace takes the last one back, Escape gives up');
  const box=o.kind==='box',c=DRAW.cur,pts=o.pts,open=box?pts.length===1:pts.length>0&&!DRAW.drag;const [x,y,w,h]=o.space;

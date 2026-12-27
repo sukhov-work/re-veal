@@ -3,9 +3,11 @@
 // or three buttons beside it, the open stage's own runs first, so a rerun is one press away. Each flow registers
 // next(view, page), a pure function that gives the row; this file draws it, runs it, and holds what the flows share: the
 // running and the failed row, the review rows, the runs of every stage, and the three checks (a still no fit held, a plan
-// with an empty required field, a plan written for another scene). The loop's own rows are at the end.
+// with an empty required field, a plan written for another scene). The first cut stands here too (2026-12-27): its start, the
+// recipe it took with the reason, the other recipes as small buttons, and the ways on from a stop. The loop's own rows are at
+// the end.
 'use strict';
-Object.assign(S,{ask:null,flight:null,nextActs:[],okPlans:new Set()});
+Object.assign(S,{ask:null,flight:null,nextActs:[],okPlans:new Set(),choice:null,choiceKey:null,choiceBusy:null,cutJob:null});
 const DRAFT_LONG=480;  // the draft's long edge when the draft knob holds none: GUIDE.md's, and the director's draft
 const RUN_SAY={registration:'Lining up the stills',readers:'Reading the stills',probe:'Trying the in-betweens',render:'Rendering',measure:'Measuring',page:'Building the review page',relation:'Reading how the photos relate',verdict:'Reveal is aligning the photos',resolve:'Checking the scene'};
 const RUN_VERB={registration:['line them up','line them up again'],readers:['read the stills','read the stills again'],probe:['try the in-betweens','try the in-betweens again'],measure:['measure it','measure again'],relation:['read the relation','read the relation again'],verdict:['run Reveal\'s verdict','run the verdict again'],resolve:['check the scene','check the scene again']};
@@ -19,7 +21,8 @@ function count(n,one,many){return n+' '+(n===1?one:(many||one+'s'));}
 function goneOn(jid){try{return (JSON.parse(localStorage.getItem('studio_goon')||'{}'))[jid]||[];}catch(e){return [];}}
 function goOn(key){try{const m=JSON.parse(localStorage.getItem('studio_goon')||'{}');const live=new Set(S.jobs.map(j=>j.id));Object.keys(m).forEach(k=>{if(!live.has(k))delete m[k];});(m[S.jid]=m[S.jid]||[]).push(key);localStorage.setItem('studio_goon',JSON.stringify(m));}catch(e){}}
 function pageFacts(v){v=v||S.view;return {stage:S.stage,goneOn:goneOn(v.job.id),unsaved:typeof peUnsaved==='function'?peUnsaved(v.job.id):0,plan:v.job.flow==='loop'?loopPlanRef(v):null};}
-function nextRow(v){const f=(FLOW_UI[v.job.flow]||{}).next;return f?f(v,pageFacts(v)):null;}
+// a flow's own row, behind the changes no clip holds yet and a chain the server runs (changes.js)
+function nextRow(v){const f=(FLOW_UI[v.job.flow]||{}).next;return cutRow(v,chainRow(v,workRow(v,f?f(v,pageFacts(v)):null)));}
 // a job opens on the stage its next step names, so the first amber button there can run
 function landingStage(v){const r=nextRow(v);const has=n=>v.stages.some(s=>s.name===n);return r&&has(r.stage)?r.stage:(has('render')?'render':(v.stages[0]||{}).name);}
 
@@ -65,11 +68,11 @@ function reviewRow(v,p){const R=(FLOW_UI[v.job.flow]||{}).review;if(!R)return nu
 const ANSWER_SAY=ANSWER_HOW.charAt(0).toUpperCase()+ANSWER_HOW.slice(1)+'.';
 const FULL_WHY='Play it, then render the full size: that one goes on the review page.';
 // a draft made since the last round was graded: the next round is under way, and its full render comes next
-function draftWaits(v){const last=v.rounds[v.rounds.length-1],c=newestClip(v);return !!(last&&(last.grade||last.ungraded_by_his_word)&&c&&c.kind==='draft'&&c.mtime>String(last.at).slice(0,19));}
+function draftWaits(v){const last=v.rounds[v.rounds.length-1],c=newestOwn(v);return !!(last&&(last.grade||last.ungraded_by_his_word)&&c&&c.kind==='draft'&&c.mtime>String(last.at).slice(0,19));}
 
 // ------------------------------------------------------------------ the runs, which the bar starts
-function changesOf(s){const K=knobState(S.view,s);return s.knobs.filter(k=>K[k.key]!==undefined&&JSON.stringify(K[k.key])!==JSON.stringify(knobBase(s,k))).length;}
-function knobsOf(s){const K=knobState(S.view,s),o={};s.knobs.forEach(k=>{o[k.key]=K[k.key]!==undefined?K[k.key]:knobBase(s,k);});return o;}
+function changesOf(s){return s.knobs.filter(k=>knobChanged(S.view,s,k)).length;}
+function knobsOf(s){const o={};s.knobs.forEach(k=>{o[k.key]=knobNow(S.view,s,k);});return o;}
 // the open stage's own buttons: a flow's `acts`, else one run button per script stage and two for a render
 function ownActs(s){if(!s||s.kind!=='script'||s.name==='page'||s.state==='running')return [];const own=flowUI().acts;const a=own?own(s):null;if(a)return a;return s.name==='render'?[draftAct(s),fullAct(s)]:[runAct(s)];}
 // the button that repeats a stage's last run: for a render, the draft or the full one, as the last run was
@@ -85,16 +88,71 @@ function fullAct(s){return {id:'runStage',label:'render full',hint:'control.rend
 function freeName(base,taken){let n=base,k=1;while(taken.includes(n))n=base+'_'+(++k);return n;}
 function renderName(k){if(k.name)return k.name;const v=S.view,kind=k.draft>0?'draft':'full',taken=v.candidates.filter(c=>c.kind===kind).map(c=>c.name);
  const base=flowUI().baseName?flowUI().baseName(k):'';return base&&taken.includes(base)?freeName(base,taken):'';}
-async function startRun(name,over){const v=S.view,s=stageOf(name);const knobs=Object.assign(knobsOf(s),over||{});
+async function startRun(name,over){const v=S.view,s=stageOf(name);if(v.job.flow!=='align'&&workWaits(v,name))return workStart(name,over,s);const knobs=Object.assign(knobsOf(s),over||{});
  if(name==='render'){if(v.job.flow==='loop'&&!await planReady(knobs.plan,()=>startRun(name,over)))return;knobs.name=renderName(knobs);}
  return postRun(name,knobs,()=>{delete knobState(v,s).name;});}
 async function postRun(name,knobs,done,refused){const v=S.view;let r;
  try{r=await api('/api/jobs/'+encodeURIComponent(v.job.id)+'/stages/'+encodeURIComponent(name)+'/run',{knobs});}
  catch(e){if(refused){refused(e);return null;}setMsg(e.extra&&e.extra.round?'Round '+e.extra.round+' waits for your grade: save your words, or leave it ungraded, before the next full render.':plainReason(e.message),'bad');return null;}
- if(done)done();if(S.jid!==v.job.id)return r;if(name==='render')S.follow={jid:v.job.id,rid:r.record};S.stage=name;S.sig=null;S.ask=null;setMsg(r.warnings&&r.warnings.length?'started'+runWarnings(r.warnings):'','ok');await openJob(v.job.id,true);loadJobs();return r;}
+ if(done)done();return runStarted(v,name,r);}
+// the page after a run has started, by either way (changes.js workStart is the other)
+async function runStarted(v,name,r){if(S.jid!==v.job.id)return r;if(name==='render')S.follow={jid:v.job.id,rid:r.record};S.stage=name;S.sig=null;S.ask=null;setMsg(r.warnings&&r.warnings.length?'started'+runWarnings(r.warnings):'','ok',runChips(r.warnings));await openJob(v.job.id,true);loadJobs();return r;}
 // the clip a run you started has made opens in the viewer when it is done, in place of the one shown before it
-function followRun(v){const f=S.follow;if(!f||f.jid!==v.job.id)return;const h=(stageIn(v,'render')||{history:[]}).history.find(x=>x.id===f.rid);if(!h||h.state==='running'||h.state==='cancelling')return;S.follow=null;const c=h.state==='done'&&newestClip(v);if(c){stopPlay();S.cand={kind:c.kind,name:c.name};S.frame=0;S.render=null;S.sig=null;}}
+function followRun(v){followCut(v);const f=S.follow;if(!f||f.jid!==v.job.id)return;const h=(stageIn(v,'render')||{history:[]}).history.find(x=>x.id===f.rid);if(!h||h.state==='running'||h.state==='cancelling')return;S.follow=null;const c=h.state==='done'&&newestClip(v);if(c){stopPlay();S.cand={kind:c.kind,name:c.name};S.frame=0;S.render=null;S.sig=null;}}
 function newestClip(v){return v.candidates.slice().sort((a,b)=>a.mtime<b.mtime?1:-1)[0]||null;}
+// The clips the bar speaks of: a preview of one setting and a part of a loop are looks (`work.looks`, jobs/work.py), and the
+// last frame of one leg says nothing of where the loop starts over. newestClip keeps them, since a run you started is followed.
+function ownClips(v){const no=(v.work||{}).looks||[];return v.candidates.filter(c=>!no.includes(c.kind+':'+c.name));}
+function newestOwn(v){return newestClip(Object.assign({},v,{candidates:ownClips(v)}));}
+
+// ------------------------------------------------------------------ the first cut: one press from a new job to a draft
+// The clip a first cut has made opens when the chain ends, whatever step the page stood on while it ran: the bar says "play it"
+function followCut(v){const c=chainOf(v);if(S.cutJob!==v.job.id||!c||c.state==='running')return;S.cutJob=null;const made=c.state==='done'&&newestOwn(v);if(made){stopPlay();Object.assign(S,{stage:'render',cand:{kind:made.kind,name:made.name},frame:0,render:null,sig:null});}}
+// Starts the chain on a job and says why it did not, or nothing. The bar then draws its steps (changes.js chainRow).
+async function startCut(jid){try{await api('/api/jobs/'+encodeURIComponent(jid)+'/chain',{kind:'first_cut'});S.choice=null;return '';}catch(e){return plainReason(e.message);}}
+async function cutHere(){const jid=S.jid;await workSync();const why=await startCut(jid);if(S.jid!==jid)return;S.ask=null;await openJob(jid,true);loadJobs();if(why)setMsg('The first cut did not start: '+why,'bad');}
+function cutAct(label,stays){return {id:'firstCut',label,hint:'control.first_cut',must:!!stays,run:cutHere};}
+// A change of technique (jobs/siblings.py): another flow opens a job of the same photos and makes its first cut; the same flow
+// puts the recipe's start values in as your next changes. `after` runs in the opened job in place of its first cut.
+async function takeTechnique(to,after){const v=S.view,jid=v.job.id;await workSync(v);const got=await api(jobUrl()+'/work/changes',{changes:[{target:'technique',to:{flow:to.flow,recipe:to.recipe||null}}],by:'owner'}),t=got.technique;S.choice=null;if(S.jid!==jid)return;
+ if(t.job===jid){workStored(jid,got);renderNext();return;}
+ const why=!after&&t.opened?await startCut(t.job):'';await loadJobs();await openJob(t.job);if(after)await after();
+ const left=t.marks.left.concat(t.marks.kept?['The marks you made in this job stay as they are.']:[],t.note||[]).join(' ');if(why||left)setMsg(why?'The first cut did not start: '+why:left,why?'bad':'ok');}
+// The ways on from a stop, by the names the chain gives (runner/first_cut.py `ways`). Each opens a part of the page another
+// script builds; without it the button is off and its hint says so. `typeof`, since an element's id is a name on the page too.
+const WAYS={
+ marks:()=>({id:'wayMarks',label:'mark what becomes what…',hint:typeof mkOpen==='function'?'way.marks':'way.marks_off',off:typeof mkOpen==='function'?'':wayOff('way.marks_off'),run:()=>mkOpen()}),
+ director:v=>({id:'wayDirector',label:'let the director plan it',hint:typeof lookPlan==='function'?'way.director':'way.director_off',off:typeof lookPlan==='function'?'':wayOff('way.director_off'),run:()=>v.job.flow==='director'?lookPlan():takeTechnique({flow:'director'},()=>lookPlan())}),
+ transition:()=>({id:'wayTransition',label:'make a transition of them',hint:'way.transition',run:()=>takeTechnique({flow:'pair'})}),
+ recipe:()=>{const x=((S.choice||{}).chips||[])[0];return {id:'wayRecipe',label:x?'make it: '+x.title:'make it that way',hint:'control.recipe_chip',off:x?'':'reading what fits',run:()=>takeTechnique(x)};},
+ outline:v=>({id:'wayOutline',label:'draw the outline…',hint:'way.outline',off:alBefore(v)?'':AL_NO_PIC,run:()=>{alPickMode('surface');alDrawSubject();}})};
+function wayOff(key){return ((S.reg||{}).hints[key]||{}).what||'';}
+// The bar's row where a first cut has a say: a stop that asks something offers the ways on, the first one that works in amber,
+// and the open stage's own runs stay away until you go on; a job with no clip yet offers the cut; a change that needs the stills lined up again too
+function cutRow(v,row){const c=chainOf(v);if(!row)return row;
+ if(c&&row.key==='chain:'+c.id&&c.kind==='first_cut'&&c.state==='failed'){const ways=(c.ways||[]).filter(w=>WAYS[w]).map(w=>WAYS[w](v)).sort((a,b)=>!!a.off-!!b.off);
+  if(ways.length)return Object.assign({},row,{asks:true,bad:false,chain:null,most:5,say:'The first cut needs a word from you.',act:ways.length&&!ways[0].off?ways[0]:cutAct('try it again'),also:ways.filter((w,i)=>i||w.off).concat(ways.length&&!ways[0].off?[cutAct('try it again')]:[],row.also.filter(a=>a.id==='goOn'))});
+  return Object.assign({},row,{wide:true});}  // a run that failed is a fault, and its reason stands whole
+ // The first cut made the clip of a before and after without the question the page asks between the two (align.js, the row
+ // al:narrow): a fit that passed on points in one part of the picture says nothing of a painted subject beside them
+ if(/^al:made/.test(row.key)&&c&&c.kind==='first_cut'&&!alSubject(v)&&!pageFacts(v).goneOn.includes('narrow:'+c.id)){const sum=v.align.inliers[alMode(v)];
+  if(sum&&sum.narrow)return {key:'cut:narrow:'+c.id,stage:'align',asks:true,most:4,say:'The clip is made, and one question is left.',why:'The fit passed its bar on points that span '+alPct(sum.spread)+' % of the picture. If one thing is repainted all over, draw its outline: the fit then rests on its surface.',act:WAYS.outline(v),also:[row.act,alCompareAct(v,null,'compare them'),{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn('narrow:'+c.id)}].filter(Boolean)};}
+ if(/^work:/.test(row.key)){const ps=workPending(v),n=((S.choice||{}).now||{}).title,own=ps.every(p=>p.by==='recipe')&&n?{say:'The next clip is made as "'+n+'".',why:count(ps.length,'start value waits','start values wait')+' for it. The clip you have stays.'}:{};
+  return Object.assign({},row,own,ps.some(p=>p.stage==='registration')?{act:cutAct('line them up again and render')}:{});}
+ if(!v.candidates.length&&!/^(running|fail|chain|held|unsaved)/.test(row.key)&&!(c&&c.state==='running'))return Object.assign({},row,{also:[cutAct('make a first cut',true)].concat(row.also||[])});
+ return row;}
+// What the clip was made with, from the server (GET …/choice), read again when a run, a chain or a change moved something
+function choiceKey(v){const c=chainOf(v);return [v.job.id,c&&c.id+c.state,(v.work||{}).pending,v.candidates.length].join('|');}
+async function readChoice(v){const k=choiceKey(v);if(S.choiceKey===k&&S.choice)return;if(S.choiceKey!==k)S.choice=null;if(S.choiceBusy===k)return;S.choiceBusy=k;let got;try{got=await api('/api/jobs/'+encodeURIComponent(v.job.id)+'/choice');}catch(e){got={now:null,chips:[]};}finally{S.choiceBusy=null;}
+ if(!S.view||choiceKey(S.view)!==k)return;S.choiceKey=k;S.choice=got;renderNext();}
+// The recipe's line under the bar's sentence, while the clip is being made: from the first round on the bar speaks of the round.
+// A preview or a part changes nothing here: the line is the first cut's, or that of the recipe you pressed since.
+function drawRecipe(v,r){const el=$('#nextRecipe'),c=S.choice&&S.choiceKey===choiceKey(v)?S.choice:null,on=!!c&&(c.now||c.note||c.chips.length)&&!S.ask&&!v.rounds.length&&!/^(running|fail|look|wait|ask|page)/.test(r.key);el.hidden=!on;if(!on){el.dataset.sig='';return;}
+ const sig=JSON.stringify(c);if(el.dataset.sig===sig)return;el.dataset.sig=sig;const fk=focusKey(el),n=c.now;
+ el.innerHTML=(n?'<span class="rwhy" title="'+esc(n.title+': '+n.why+'. '+(n.caution?n.caution+' ':'')+n.says)+'"><b>'+esc(n.title)+'</b> <span class="muted">'+esc(n.why)+'. '+esc(n.caution?n.caution+' ':'')+esc(n.says)+'</span></span>'+hintBtn('region.recipe'):c.note?'<span class="muted">'+esc(c.note)+'</span>':'')
+  +(c.chips.length?' <span class="muted">'+(n?'Or as':'Make it as')+'</span>'+c.chips.map((x,i)=>'<button class="btn ghost rchip" data-recipe="'+i+'" data-hint="control.recipe_chip" data-detail="'+esc([x.asks,x.why+'.',x.says,x.here?'':'Opens a job beside this one.'].filter(Boolean).join(' '))+'">'+esc(x.title)+'</button>').join(''):'');
+ restoreFocus(el,fk);}
+$('#nextRecipe').addEventListener('click',e=>{const b=e.target.closest('[data-recipe]'),x=b&&S.choice&&S.choice.chips[+b.dataset.recipe];if(x&&!S.flight)busy(b,()=>takeTechnique(x)).catch(q=>setMsg(plainReason(q.message),'bad'));});
 async function cancelRun(rid){await api(jobUrl()+'/stages/'+rid+'/cancel',{});await openJob(S.jid,true);loadJobs();}
 
 // ------------------------------------------------------------------ the checks
@@ -121,17 +179,17 @@ async function planReady(ref,again){if(!ref){setMsg('Choose a plan first.','bad'
 function dropAsk(){return {id:'dropAsk',label:'not now',hint:'control.next_not_now',run:()=>{S.ask=null;}};}
 
 // ------------------------------------------------------------------ going there
-function goStage(name,focus){if(S.stage!==name)selectStage(name);const el=focus&&document.querySelector(focus);if(el){el.scrollIntoView({block:'nearest'});focusQuiet(el);}}
+function goStage(name,focus){if(edOn()&&(name!=='skeptic'&&focus&&!document.querySelector(focus)))edLeave();if(S.stage!==name)selectStage(name);const el=focus&&document.querySelector(focus);if(el){el.scrollIntoView({block:'nearest'});focusQuiet(el);}}
 // a part of the inspector opened for the bar: its first field takes the focus, or the part itself scrolls into view
-function openFold(stage,part){S.fold[part]=true;if(S.stage!==stage)selectStage(stage);else renderInspector();const d=document.querySelector('[data-fold="'+part+'"]');if(!d)return;if(!d.open)d.open=true;if(part==='record'&&JUDGE.includes(stage)&&stageOf(stage).latest)loadRecord(stageOf(stage).latest);d.scrollIntoView({block:'nearest'});const f=d.querySelector(part==='settings'?'input,select':'summary');focusQuiet(f);}
+function openFold(stage,part){if(edOn()&&edFold(stage,part))return;S.fold[part]=true;if(S.stage!==stage)selectStage(stage);else renderInspector();const d=document.querySelector('[data-fold="'+part+'"]');if(!d)return;if(!d.open)d.open=true;if(part==='record'&&JUDGE.includes(stage)&&stageOf(stage).latest)loadRecord(stageOf(stage).latest);d.scrollIntoView({block:'nearest'});const f=d.querySelector(part==='settings'?'input,select':'summary');focusQuiet(f);}
 
 // ------------------------------------------------------------------ drawing the bar
 function barRow(){const v=S.view,own=ownActs(stageOf(S.stage));const r=S.ask||nextRow(v)||{key:'none',stage:S.stage,say:stageOf(S.stage)?stageOf(S.stage).title:'',why:''};
  const btns=[];const add=(a,amber)=>{if(a&&!btns.some(b=>b.id===a.id))btns.push(Object.assign({},a,{amber}));};
- add(r.act,true);if(!S.ask)own.forEach(a=>add(a,false));(r.also||[]).forEach(a=>add(a,false));
+ add(r.act,true);if(!S.ask&&!r.asks&&!(r.chain&&r.chain.state==='running'))own.forEach(a=>add(a,false));(r.also||[]).forEach(a=>add(a,false));
  // three buttons at most; a row's "go on", "cancel" or "build the page without it" stays, as a fourth beside a render's two,
  // and a row that asks for a way on may hold four
- const most=r.most||(btns.some(b=>b.must)&&own.length>1?4:3);while(btns.length>most){let i=btns.length-1;while(i>=0&&(btns[i].must||btns[i].amber))i--;if(i<0)break;btns.splice(i,1);}
+ const most=r.most||(edOn()?3:btns.some(b=>b.must)&&own.length>1?4:3);while(btns.length>most){let i=btns.length-1;while(i>=0&&(btns[i].must||btns[i].amber))i--;if(i<0)break;btns.splice(i,1);}
  return {r,btns};}
 // The bar redraws its text and its buttons apart, so a running count never rebuilds a button under the pointer; nothing is
 // redrawn while a press runs, so "working…" and the focus stay. A screen reader hears the row's sentence when the row
@@ -139,9 +197,12 @@ function barRow(){const v=S.view,own=ownActs(stageOf(S.stage));const r=S.ask||ne
 function renderNext(){const box=$('#next');if(!box||!S.view||S.flight)return;const {r,btns}=barRow();
  // what a press just did stays until the job moves on; an error stays until the next press
  if(r.key!==S.nextKey){S.nextKey=r.key;if(S.msg&&S.msg.text&&S.msg.cls!=='bad'&&Date.now()-S.msg.at>4000)setMsg('');}
- const tsig=[r.key,r.say,r.tail,r.why,r.progress].join('|'),bsig=JSON.stringify(btns.map(b=>[b.id,b.label,b.off,b.amber,b.href]));
+ if(!S.msg&&!$('#msg').hidden)setMsg('');  // another job's message: openJob drops the text and leaves it on the page
+ const cut=chainOf(S.view);if(cut&&cut.kind==='first_cut'&&cut.state==='running')S.cutJob=S.view.job.id;
+ readChoice(S.view);drawRecipe(S.view,r);box.classList.toggle('asks',!!(r.asks||r.wide));
+ const tsig=[r.key,r.say,r.tail,r.why,r.progress,r.chain?JSON.stringify(r.chain.steps):''].join('|'),bsig=JSON.stringify(btns.map(b=>[b.id,b.label,b.off,b.amber,b.href]));
  if(tsig!==S.nextText){S.nextText=tsig;$('#nextSay').innerHTML='<b>'+esc(r.say)+'</b>'+(r.tail?' <span class="data">'+esc(r.tail)+'</span>':'');$('#nextSay').title=r.say;const w=$('#nextWhy');w.textContent=r.why||'';w.title=r.why||'';box.classList.toggle('bad',!!r.bad);box.classList.toggle('run',r.key.startsWith('running'));const bar=$('#nextBar');bar.hidden=r.progress==null;if(r.progress!=null)bar.value=r.progress;
-  const live=r.key+(r.progress!=null?Math.floor(r.progress*4):'');if(live!==S.nextLive){S.nextLive=live;$('#nextLive').textContent=r.say+(r.progress!=null&&r.progress>=0.25?' '+Math.floor(r.progress*4)*25+' %':'');}}
+  drawSteps(r);const live=r.key+(r.progress!=null?Math.floor(r.progress*4):'');if(live!==S.nextLive){S.nextLive=live;$('#nextLive').textContent=r.say+(r.progress!=null&&r.progress>=0.25?' '+Math.floor(r.progress*4)*25+' %':'');}}
  S.nextActs=btns;if(bsig===S.nextBtns)return;S.nextBtns=bsig;const acts=$('#nextActs'),fk=focusKey(acts);
  acts.innerHTML=btns.map((b,i)=>b.href?'<a class="btn" id="'+esc(b.id)+'" href="'+esc(b.href)+'" target="_blank" data-hint="'+esc(b.hint)+'">'+esc(b.label)+'</a>':'<button class="btn'+(b.amber?' primary':'')+'" id="'+esc(b.id)+'" data-next="'+i+'" data-hint="'+esc(b.hint)+'"'+(b.off?' disabled title="'+esc(b.off)+'"':'')+'>'+esc(b.label)+'</button>').join('');
  if(fk&&!restoreFocus(acts,fk))focusQuiet($('#nextSay'));}
@@ -161,14 +222,14 @@ const SEAM_BAR=3;  // grey levels between the last frame and the first (loops.md
 function loopStands(v){const left=notLinedUp(v);if(left.length&&v.prep&&!goneOn(v.job.id).includes('identity:'+v.prep.date))return {t:left.length===1?'still '+left[0]+' not lined up':left.length+' stills not lined up',c:'bad',k:'chip.not_lined_up'};
  return seamDraft(v)?{t:'the draft jumps',c:'bad',k:'measure.seam_step'}:null;}
 // the newest clip when it is a draft that jumps where the loop starts over, and no full render came after its plan
-function seamDraft(v){const c=newestClip(v),plan=newestPlan(v),since=plan?v.candidates.filter(x=>x.mtime>=String(plan.at).slice(0,19)):v.candidates;return c&&c.kind==='draft'&&c.seam_step>SEAM_BAR&&(draftWaits(v)||!since.some(x=>x.kind==='full'))?c:null;}
+function seamDraft(v){const c=newestOwn(v),plan=newestPlan(v),own=ownClips(v),since=plan?own.filter(x=>x.mtime>=String(plan.at).slice(0,19)):own;return c&&c.kind==='draft'&&c.seam_step>SEAM_BAR&&(draftWaits(v)||!since.some(x=>x.kind==='full'))?c:null;}
 function loopNext(v,p){const st=n=>stageIn(v,n),n=stillCount(v);const busy=runningRow(v)||failedRow(v,p,loopFailure);if(busy)return busy;
  if(!v.prep)return {key:'lineup',stage:'registration',say:'Line up the '+n+' stills.',why:'Each one is fitted onto the same view, so only what changed moves.',act:runAct(st('registration')),also:[settingsAct('registration')]};
  const left=notLinedUp(v),lk='identity:'+v.prep.date;
  if(left.length&&!p.goneOn.includes(lk))return {key:lk,stage:'registration',bad:true,say:(left.length===1?'Still '+left[0]+' was not lined up; it is used as it is.':'Stills '+left.join(', ')+' were not lined up; they are used as they are.'),why:'No fit held, so a shift between the photos will show in the loop.',act:{id:'nextCompare',label:'compare them',hint:'control.next_compare',run:()=>{S.vw.registration={cmp:'wipe',a:'k'+(v.prep.reference||0),b:'k'+left[0],wipe:50,onion:50,ab:'A'};S.stage==='registration'?renderViewer():selectStage('registration');}},also:[settingsAct('registration','change the settings'),{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn(lk)}]};
  if(p.unsaved)return {key:'unsaved',stage:'plan',say:count(p.unsaved,'change is','changes are')+' not saved.',why:'A render reads a saved plan only.',act:{id:'nextSave',label:'save as a new plan',hint:'control.save_plan',run:()=>{peFor(S.jid);return peSave();}},also:[{id:'nextUndo',label:'undo',hint:'control.plan_undo',run:()=>{peFor(S.jid);peUndo();}}]};
  if(!v.plans.length&&!v.candidates.length)return {key:'plan',stage:'plan',say:'Make a first plan for these '+n+' stills.',why:n===2?'Holds of 12 frames with 8 in-betweens each way: a start to change.':'One motion through every still, back to the first: a start to change.',act:{id:'starterGo',label:'make a first plan',hint:'control.starter_plan',run:makeStarter},also:[{id:'pickPlan',label:'start from another plan',hint:'control.plan_load',run:()=>goStage('plan','#peFrom')}]};
- const plan=newestPlan(v),since=plan?v.candidates.filter(c=>c.mtime>=String(plan.at).slice(0,19)):v.candidates,r=st('render');
+ const plan=newestPlan(v),since=ownClips(v).filter(c=>!plan||c.mtime>=String(plan.at).slice(0,19)),r=st('render');
  if(plan&&!planTried(v,plan))return {key:'draft:'+plan.name,stage:'render',say:'Look at a quick draft of '+String(p.plan).split(':')[1]+'.',why:'A draft is small and stays off the review page.',act:draftAct(r),also:[fullAct(r)]};
  const last=v.rounds[v.rounds.length-1],open=last&&!last.grade&&!last.ungraded_by_his_word;
  // a draft that jumps where the loop starts over is named with its measure, and the plan is changed before a full render

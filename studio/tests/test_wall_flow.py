@@ -551,8 +551,10 @@ def test_the_skeptics_request_names_the_completed_exports(
     answer(d, made["name"], {"finish_f200": {"verdict": "READY", "judged_md5": q["candidates"][1]["md5_mp4"]}})
     t = tiles(runner, d, j)["skeptic"]
     assert (t["state"], t["verdicts"]["finish_f200"]["verdict"]) == ("answered", "READY")
-    # the other flows' request keeps its shape
-    assert set(q["candidates"][0]) == {"name", "path", "md5_mp4", "frames", "canvas", "plan_sha256", "mp4", "field"}
+    # the other flows' request keeps its shape; since 2026-12-27 a row says its kind, its run, its settings and its plan
+    made_by = {"kind", "record", "knobs", "plan"}
+    row = {"name", "path", "md5_mp4", "frames", "canvas", "plan_sha256", "mp4", "field"} | made_by
+    assert set(q["candidates"][0]) == row and q["candidates"][0]["plan"] is None
 
 
 # ---------------------------------------------------------------- over HTTP

@@ -36,8 +36,9 @@ DIRECTOR_STAGES: list[dict[str, Any]] = [
         "kind": "builtin",
         "optional": False,
         "terminal": None,
-        # studio; facts: layered_probe.py:152-157 (find_pair), D:420-423, SCHEMA.md:6-8 and 92-96
-        "what": "The pair's two photos as the renderer reads them: the first fixtures/<pair>_S.* and fixtures/<pair>_F.* in name order, linked under raw/<pair>/ with a sha256 each. The layer tables and the mattes of both photos are located and counted.",
+        # studio; facts: layered_probe.py:152-157 (find_pair), D:420-423, SCHEMA.md:6-8 and 92-96; 2026-12-27: two photos
+        # by path (--photo-a, --photo-b) and their tables from the marks (marks_to_layers.py)
+        "what": "The two photos as the renderer reads them: a fixture pair by its name, or two photos you picked, linked under raw/<pair>/. The renderer finds the things of a photo in its layer table. A fixture has one; for your own photos your marks make it.",
         "knobs": [],
     },
     VERDICT_STAGE,

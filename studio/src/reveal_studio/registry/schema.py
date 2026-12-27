@@ -8,7 +8,8 @@ One entry per key a plan can hold, in the order the plan editor's forms show the
   (rife.local, sheets.sheet, sheets.object) or an effect kind (effect.breath).
 - `type`: int, float, str, bool, list (`item` names the element: a scalar type, or the group of an object's keys),
   box (x0, y0, x1, y1), point (x, y), object (a JSON object edited as text) or json (any JSON value edited as text:
-  a chain's `leg_anchors` holds nulls, lists of rows and objects, which no form of the editor takes apart).
+  a chain's `leg_anchors` holds nulls, lists of rows and objects, which no form of the editor takes apart, and a leg's
+  `curve` a list of points, whose rules stand in jobs/changes.py).
 - `default`: the value an absent key takes. `default_from` says where it was read: "SCHEMA.md" where SCHEMA.md states
   it (its "the code's default is X" included), "loop_seq.py" where only the code's literal default exists (SCHEMA.md
   does not document the slide, rise and snap keys at all), null when an absent key has no single value (a required
@@ -165,6 +166,7 @@ PLAN_SCHEMA: list[Entry] = [
     _e("transition", "n", "int", 0, C, units="frames"),
     _e("transition", "method", "str", "rife", C, choices=METHODS),
     _e("transition", "ease", "str", "smooth", C, choices=EASES),
+    _e("transition", "curve", "json"),
     # a chain (rife or dissolve with `through`)
     _e("chain", "through", "list", item="int", units="stills"),
     _e("chain", "weights", "list", item="float"),

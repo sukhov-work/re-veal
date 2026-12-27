@@ -4,7 +4,7 @@ The page and the CLI's help say the same thing. The sentences for the scripts' f
 scripts' own (loop_seq.py --help, plans/loops/SCHEMA.md); the bars are the playbook's (loops.md §6).
 
 This module holds the loop flow's rows (LOOP_HINTS: the 290 of 2026-11-05, the two still-count chips of phase B's
-slice, the four rows of the repaint leg, the three of the rife keys of 2026-12-24). HINTS, the one table the page and the
+slice, the four rows of the repaint leg, the three of the rife keys of 2026-12-24, a leg's `curve` of 2026-12-27). HINTS, the one table the page and the
 tests read, merges them with the pair's (hints_pair.py) and the
 director's (hints_director.py); a key in two tables fails the import.
 """
@@ -16,8 +16,13 @@ from typing import Any
 from reveal_studio.registry.entries import H, merge_hints
 from reveal_studio.registry.hints_align import HINTS as ALIGN_HINTS
 from reveal_studio.registry.hints_director import HINTS as DIRECTOR_HINTS
+from reveal_studio.registry.hints_editor import HINTS as EDITOR_HINTS
+from reveal_studio.registry.hints_look import HINTS as LOOK_HINTS
+from reveal_studio.registry.hints_marks import HINTS as MARKS_HINTS
 from reveal_studio.registry.hints_pair import HINTS as PAIR_HINTS
+from reveal_studio.registry.hints_pick import HINTS as PICK_HINTS
 from reveal_studio.registry.hints_shell import HINTS as SHELL_HINTS
+from reveal_studio.registry.hints_start import HINTS as START_HINTS
 
 LOOP_HINTS: dict[str, dict[str, Any]] = {
     # the plan's keys (SCHEMA.md)
@@ -71,6 +76,11 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         default="smooth",
         stage="render",
         source="SCHEMA.md",
+    ),
+    "plan.timeline.curve": H(
+        "The leg's own pace, in place of its `ease`: a list of points [u, t]. u is the share of the leg's frames, t is how far the change has come. Both run from 0 to 1; u rises and t never falls. Straight lines join the points, and two points with the same t are a hold. A chain takes one curve over all of its legs. The snap, cut, rewind, morph and slices methods take none.",
+        stage="render",
+        source="loop_seq.py",
     ),
     "plan.timeline.margin": H(
         "rife only: t runs over [margin, 1 − margin], so no in-between hugs a still (an in-between within 4 % of a still reads as a stop). The code's default is 0; the angel plans set 0.04.",
@@ -1206,4 +1216,15 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
 }
 
-HINTS: dict[str, dict[str, Any]] = merge_hints(LOOP_HINTS, PAIR_HINTS, DIRECTOR_HINTS, SHELL_HINTS, ALIGN_HINTS)
+HINTS: dict[str, dict[str, Any]] = merge_hints(
+    LOOP_HINTS,
+    PAIR_HINTS,
+    DIRECTOR_HINTS,
+    SHELL_HINTS,
+    ALIGN_HINTS,
+    PICK_HINTS,
+    EDITOR_HINTS,
+    MARKS_HINTS,
+    LOOK_HINTS,
+    START_HINTS,
+)

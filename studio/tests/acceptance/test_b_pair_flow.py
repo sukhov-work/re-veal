@@ -2,10 +2,11 @@
 fixtures/MANIFEST.md), through a `reveal-studio serve` subprocess on a free port with a tmp lock against the real tree.
 
 It makes one new pair job under benchmarks/runs/<today>/studio/ (gitignored) and writes into no other job: the
-relation twice (class B, saliency-panzoom, 0 inliers, a median displacement of 24.71 px, the mp4 md5
-25c0f77ce05ce8ed53580bb36da24acb and the strip md5 8bd77a4dbbd9763ccd1fd95ca9cdddef, b_pair_research.md Part 1; the
-rerun reproduces both and says unchanged), Reveal's verdict refused with its FAILED: reason, a 480 draft of the morph
-preset at 1 s (the relation's own spec, so its mp4 md5 is the relation's), a full render at 1920 and a second one under
+relation twice (since 2026-12-27 at 1920 px and three frames: class B, saliency-panzoom, 6 inliers, a median
+displacement of 121.92 px, the mp4 md5 57532b1f0d28d7b80373b0d3e6e9c450 and the strip md5
+dcf3b071e42bb705831ddc335c091287, equal in three runs of that day; the rerun reproduces both and says unchanged),
+Reveal's verdict refused with its FAILED: reason, a 480 draft of the morph preset at 1 s (the read the relation was
+until then, so its two md5s are the ones of b_pair_research.md Part 1), a full render at 1920 and a second one under
 another name with the same md5 (harness check 33), the render view's frames, tags, step series and bars, a skeptic
 request the test answers itself, the page behind the gate with an override, a grade in the picks shape, and a server
 restart during a render that the new server re-attaches. The acceptance driver of phase B added the fixture list and
@@ -45,8 +46,10 @@ PHOTOS = {
     "fixtures/mismatch_3_F.jpg": "bd04d1e782ce2f842e912203f513019d1304deb90d6af3a96d35d02a41d617ed",
 }
 TRANSITIONS_MD5 = "7ef5dcae070c223e360c9c2e533df6c1"
-RELATION_MP4 = "25c0f77ce05ce8ed53580bb36da24acb"
-RELATION_STRIP = "8bd77a4dbbd9763ccd1fd95ca9cdddef"
+RELATION_MP4 = "57532b1f0d28d7b80373b0d3e6e9c450"
+RELATION_STRIP = "dcf3b071e42bb705831ddc335c091287"
+DRAFT_MP4 = "25c0f77ce05ce8ed53580bb36da24acb"  # 480 px, 1 s: the relation's until 2026-12-27
+DRAFT_STRIP = "8bd77a4dbbd9763ccd1fd95ca9cdddef"
 
 
 @pytest.fixture
@@ -105,15 +108,15 @@ def test_the_pair_flow_on_mismatch_3(settings: Settings, tmp_path: Path) -> None
         assert (mine["A"]["name"], mine["B"]["name"]) == (f"{PAIR}_S.jpg", f"{PAIR}_F.jpg")
         assert (mine["A"]["bytes"], mine["B"]["bytes"]) == tuple(p.stat().st_size for p in photos)
 
-        # the relation; red if its argv drifts from --max-long 480 --seconds 1, the view reads another file, or the
+        # the relation; red if its argv drifts from --max-long 1920 --seconds 0.1, the view reads another file, or the
         # runner hashes another script than the record's argv[1]
         rec, _ = run(client, jid, "relation", {})
         assert rec["state"] == "done", rec.get("reason")
         assert rec["argv"][1:3] == ["transitions.py", "pair"] and rec["argv"][-4:] == [
             "--max-long",
-            "480",
+            "1920",
             "--seconds",
-            "1",
+            "0.1",
         ]
         assert (out_md5(rec, "transition.mp4"), out_md5(rec, "strip.jpg")) == (RELATION_MP4, RELATION_STRIP)
         assert rec["script_md5"] == TRANSITIONS_MD5
@@ -122,17 +125,17 @@ def test_the_pair_flow_on_mismatch_3(settings: Settings, tmp_path: Path) -> None
         assert code == 200 and (p["class"], p["method"], p["sparse_inliers"], p["median_disp_px"]) == (
             "B",
             "saliency-panzoom",
-            0,
-            24.71,
+            6,
+            121.92,
         )
         assert (p["canvas"], v["n_frames"], v["md5_mp4"], v["md5_strip"]) == (
-            [480, 360],
-            30,
+            [1920, 1440],
+            3,
             RELATION_MP4,
             RELATION_STRIP,
         )
         first = rec
-        lines.append(f"relation {rec['id']} {rec['wall_s']} s: class B, 0 inliers, 24.71 px, mp4 {RELATION_MP4}")
+        lines.append(f"relation {rec['id']} {rec['wall_s']} s: class B, 6 inliers, 121.92 px, mp4 {RELATION_MP4}")
 
         # the rerun reproduces both md5s and says unchanged; red if the identity names report.json (its clock keys
         # differ run to run) or the run is not deterministic
@@ -141,7 +144,7 @@ def test_the_pair_flow_on_mismatch_3(settings: Settings, tmp_path: Path) -> None
         assert (out_md5(rec, "transition.mp4"), out_md5(rec, "strip.jpg")) == (RELATION_MP4, RELATION_STRIP)
         assert rec.get("unchanged_from") == first["id"]
         assert out_md5(rec, "report.json") != out_md5(first, "report.json")
-        for i in (0, 29):  # A and B from the relation's decoded frames: cv2 reads no HEIC, so the studio shows these
+        for i in (0, 2):  # A and B from the relation's decoded frames: cv2 reads no HEIC, so the studio shows these
             code, jpg, _ = client.get(f"/api/jobs/{jid}/relation/frame/{i}")
             assert code == 200 and jpg[:2] == b"\xff\xd8", i
         lines.append(f"relation rerun {rec['id']} {rec['wall_s']} s: the same two md5s, unchanged from {first['id']}")
@@ -155,14 +158,16 @@ def test_the_pair_flow_on_mismatch_3(settings: Settings, tmp_path: Path) -> None
         assert not (d / "verdict" / "metrics.json").exists()
         lines.append(f"verdict {rec['id']} {rec['wall_s']} s: refused, {rec['reason']}")
 
-        # a 480 draft of the morph preset at 1 s: the relation's own spec, so the same mp4; red if the render's argv
+        # a 480 draft of the morph preset at 1 s: the md5s recorded since phase B; red if the render's argv
         # adds a second --max-long or a knob's default drifts from the CLI's
         rec, _ = run(client, jid, "render", {"name": "morph480", "draft": 480, "preset": "morph", "seconds": 1})
         assert rec["state"] == "done", rec.get("reason")
         assert rec["argv"].count("--max-long") == 1 and rec["argv"][rec["argv"].index("--max-long") + 1] == "480"
-        assert (out_md5(rec, "transition.mp4"), out_md5(rec, "strip.jpg")) == (RELATION_MP4, RELATION_STRIP)
-        assert (d / "drafts" / PAIR / "morph480" / "report.json").is_file()
-        lines.append(f"draft morph480 {rec['id']} {rec['wall_s']} s: mp4 {RELATION_MP4}, the relation's")
+        assert (out_md5(rec, "transition.mp4"), out_md5(rec, "strip.jpg")) == (DRAFT_MP4, DRAFT_STRIP)
+        # the draft finds none of the six points the relation read at 1920 px: why the relation is no longer read small
+        small = read_json(d / "drafts" / PAIR / "morph480" / "report.json")
+        assert (small["class"], small["sparse_inliers"], p["sparse_inliers"]) == ("B", 0, 6)
+        lines.append(f"draft morph480 {rec['id']} {rec['wall_s']} s: mp4 {DRAFT_MP4}")
 
         # the full render at 1920 and a second one under another name: one md5 (harness check 33); red if the full
         # render's long edge is not max_long's, or a finished render can be overwritten

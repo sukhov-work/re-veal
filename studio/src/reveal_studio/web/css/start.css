@@ -1,0 +1,21 @@
+/* start.css (2026-12-27): what the file dialog brought into a form of the start screen, and the recipe's line in the next bar.
+   DESIGN.md holds: no new colour, font or shadow; a small picture has the frame of a tile's thumbnail. */
+.newform .pickfield{flex:0 1 300px}
+.newform .pickfield[hidden]{display:none}
+.picked{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;min-width:0;outline-offset:2px;border:1px solid transparent;border-radius:3px}
+.picked>.data{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.picked .pick-typed{width:100%}
+.picks{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.picks:empty{display:none}
+.picks img{height:72px;width:auto;max-width:140px;object-fit:cover;border:1px solid var(--line);border-radius:3px;background:var(--ground)}
+.picks img:nth-child(n+2),.picks img:first-child:not(:last-child){height:48px}
+/* the recipe in the bar: its name, why it was taken, how you graded it; the other recipes as plain small buttons */
+.next:has(.nextrecipe:not([hidden])){flex-wrap:wrap;row-gap:2px}
+.nextrecipe{flex:1 1 100%;font-size:.75rem;line-height:1.5;border-top:1px solid var(--line);padding-top:3px}
+.nextrecipe[hidden]{display:none}
+.nextrecipe .rchip{padding:0 7px;font-size:.75rem;line-height:1.5;margin-left:4px;border-color:var(--line)}
+/* a stop says its whole sentence over its buttons: it is what you act on */
+.next.asks{flex-wrap:wrap;row-gap:6px}
+.next.asks .nextsay{flex:1 1 100%}
+.next.asks .nextacts{flex-wrap:wrap}
+.next.asks #nextSay,.next.asks #nextWhy{white-space:normal;max-width:100ch}

@@ -17,6 +17,7 @@ from pathlib import Path
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, rel
+from reveal_studio.jobs.marks_space import anchors_for_run
 from reveal_studio.jobs.store import job_root
 from reveal_studio.registry.pair import RELATION_LONG, RELATION_SECONDS, RESERVED_NAMES
 from reveal_studio.registry.schema import NAME_RE
@@ -86,6 +87,9 @@ def argv_render(
     draft, max_long = int(knobs.get("draft") or 0), int(knobs.get("max_long") or 0)
     if draft < 0 or max_long < 0:
         raise StudioError("draft and max_long are 0 or a long edge in px", 400)
+    # the marks' points are in the photos' own pixels: laid on this run's canvas; a string typed for it stays as it is
+    anchors = anchors_for_run(str(knobs.get("anchors") or ""), job, draft or max_long, str(knobs.get("canvas") or ""))
+    knobs = {**knobs, "anchors": anchors}
     base = (root / "drafts" / seq) if draft else (root / seq)
     out_final, out_part = base / name, base / (name + ".part")
     argv = [

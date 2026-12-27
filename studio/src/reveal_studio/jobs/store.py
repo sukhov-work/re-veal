@@ -1,5 +1,6 @@
 """Where jobs live and how one is found, read, or made: a loop job from a folder of stills or an adopted run folder,
-a pair or an align job from a fixture pair or two photos, a director job from a pair that a director plan names.
+a pair or an align job from a fixture pair or two photos, a director job from a pair that a director plan names or from
+two photos (2026-12-27).
 
   benchmarks/runs/<date>/studio/<job_id>/
     job.json                 {id, flow, created, ui_version, root, seq, inputs: [{name, path, sha256, bytes}], adopted}
@@ -14,11 +15,16 @@ a pair or an align job from a fixture pair or two photos, a director job from a 
     owner_frames/            frames he marked
     annotations.json         the shapes he drew on an align job's photos (jobs/annotations.py)
     align/<mode>/            an align job's alignments, one folder per mode; its exports sit under <pair>/<name>/
+    marks/                   what he painted on the photos (jobs/marks.py)
+    tables/<key>/            a director job's layer tables made from those marks, one folder per state of them and never
+                             written again; tables/current is a link to the newest (runner/tables.py)
     cache/                   thumbnails and decoded frames (derived; safe to delete)
 The run folder `root` (the job folder itself, or an adopted run folder) keeps `loop_seq.py page`'s layout:
 in/<seq>/ the prep, <seq>/<name>/ the full renders, drafts/<seq>/<name>/ the drafts, index.html and page.md5.
 A director job's root is its run/ folder, the folder director_page.py reads; its job.json also names the layer and
-matte roots, the layer table and the matte count of each photo, and the helper files the pair's plans name.
+matte roots, the layer table and the matte count of each photo, and the helper files the pair's plans name. One made
+from two photos has `fixture` null, no plan and no table yet: both come from his marks, and its roots are
+under tables/current.
 """
 
 from __future__ import annotations
@@ -93,8 +99,8 @@ def create_job(
 ) -> Json:
     """A new job of an enabled flow (POST /api/jobs): a loop job from a folder of developed JPGs or an adopted run
     folder, a pair or an align job from a fixture pair or two photos, a director job from a pair a director plan
-    names. A flow that is registered but not enabled is refused here; its creator below is what its builder and the
-    tests call."""
+    names or from two photos. A flow that is registered but not enabled is refused here; its creator below is what
+    its builder and the tests call."""
     if flow not in FLOWS:
         off = [f for f in ALL_FLOWS if f not in FLOWS]
         later = f" ({' and '.join(off)} {'is' if len(off) == 1 else 'are'} registered but not built yet)" if off else ""
@@ -102,7 +108,7 @@ def create_job(
     if flow in RESERVED:
         return create_pair_job(settings, fixture=fixture, a=a, b=b, seq=seq, flow=flow)
     if flow == "director":
-        return create_director_job(settings, pair or fixture)
+        return create_director_job(settings, pair or fixture, a, b, seq)
     if adopt:
         return adopt_loop_job(settings, adopt, seq)
     return create_loop_job(settings, folder, seq)
@@ -402,19 +408,97 @@ def _mattes(mattes: Path, photo: str, ids: list[int] | None) -> Json:
     return {"count": len(have), "missing": None if ids is None else [i for i in ids if i not in have]}
 
 
-def create_director_job(settings: Settings, pair: str | None) -> Json:
-    """A director job for a fixture pair that a director plan names: the two photos linked as records (the renderer
-    reads fixtures/ by the plan's pair), the layer table and the matte count of each photo, and the helper files the
-    pair's plans name, hashed. A pair without a plan is refused before any folder is made."""
+TABLES = "tables"
+"""A director job's folder of layer tables made from his marks (runner/tables.py)."""
+TABLE_SIDE = {"A": "S", "B": "F"}
+
+
+def table_photo(job: Json, side: str) -> str:
+    """The name of photo A or B in the layer tables and the mattes: `<pair>_S` or `<pair>_F`, as director_render.py
+    builds it from the plan's pair. A fixture photo's own stem is the same word."""
+    return f"{job['pair']}_{TABLE_SIDE[side]}"
+
+
+def by_path(job: Json) -> bool:
+    """Whether a director job was made from two photos he picked: no fixture pair, no catalogued table, no frozen
+    plan. A job made before 2026-12-27 has no `fixture` key and is a catalogued one."""
+    return "fixture" in job and job["fixture"] is None
+
+
+def photo_tables(settings: Settings, job: Json) -> tuple[Json, Json]:
+    """The layer table and the matte count of each photo. A catalogued job recorded them at its import. A job by path
+    gets its tables from his marks, so they are read from disk now."""
+    if not by_path(job):
+        return job.get("tables") or {}, job.get("mattes") or {}
+    layers, mattes = settings.root / job["layers_dir"], settings.root / job["mattes_dir"]
+    tables: Json = {}
+    counts: Json = {}
+    for side in TABLE_SIDE:
+        photo = table_photo(job, side)
+        tables[side], ids = _table(settings, layers, photo)
+        counts[side] = _mattes(mattes, photo, ids)
+    return tables, counts
+
+
+def _director_by_path(settings: Settings, a: str | None, b: str | None, seq: str | None) -> Json:
+    """A director job for two photos wherever they lie. Its pair is a name of its own: the frozen plans of a catalogued
+    pair number the things of that pair's own tables, so its name is refused here."""
+    for given, role in ((a, "A"), (b, "B")):
+        if not given:
+            raise StudioError(f"photo {role} is not chosen yet", 400, {"field": role.lower()})
+    photos = (_photo(settings, str(a), "A", "director"), _photo(settings, str(b), "B", "director"))
+    pair = seq or slug(f"{photos[0].stem}_{photos[1].stem}", "pair")
+    if not NAME_RE.match(pair):
+        raise StudioError("the pair's name is letters, digits, dash and underscore, 60 at most", 400, {"field": "seq"})
+    if director_plans_of(settings, pair):
+        raise StudioError(
+            f"{pair} is a catalogued pair with plans of its own: choose another name", 400, {"field": "seq"}
+        )
+    jid, d, raw = _new_dir(settings, "director", pair)
+    (d / "run").mkdir()
+    current = f"{rel(d, settings.root)}/{TABLES}/current"  # a link that runner/tables.py makes with the first tables
+    job: Json = {
+        "id": jid,
+        "flow": "director",
+        "created": now_iso(),
+        "ui_version": settings.ui_version,
+        "root": rel(d / "run", settings.root),
+        "seq": pair,
+        "pair": pair,
+        "inputs": [_link(settings, raw, "A", photos[0]), _link(settings, raw, "B", photos[1])],
+        "fixture": None,
+        "layers_dir": f"{current}/layers",
+        "mattes_dir": f"{current}/mattes",
+        "tables": {"A": None, "B": None},
+        "mattes": {"A": {"count": 0, "missing": None}, "B": {"count": 0, "missing": None}},
+        "helpers": [],
+        "adopted": False,
+    }
+    write_json(d / "job.json", job)
+    log(f"job {jid}: photos {photos[0].name} and {photos[1].name}, no plan and no table yet")
+    return job
+
+
+def create_director_job(
+    settings: Settings, pair: str | None = None, a: str | None = None, b: str | None = None, seq: str | None = None
+) -> Json:
+    """A director job from two photos `a` and `b`, or for a fixture pair that a director plan names: the two photos
+    linked as records (the renderer reads fixtures/ by the plan's pair), the layer table and the matte count of each
+    photo, and the helper files the pair's plans name, hashed. A pair without a plan is refused before any folder is
+    made."""
+    if not pair and (a or b):
+        return _director_by_path(settings, a, b, seq)
     if not pair:
-        raise StudioError("choose a pair: a director job starts from a fixture pair that a plan names", 400)
+        raise StudioError(
+            "choose a pair: a director job starts from a fixture pair that a plan names, or two photos", 400
+        )
     if not NAME_RE.match(pair):
         raise StudioError("a director job names its pair: letters, digits, dash and underscore", 400)
     plans = director_plans_of(settings, pair)
     if not plans:
         raise StudioError(
             f"no plan under {rel(settings.director_plans, settings.root)}/ names the pair {pair}: "
-            "a director job renders a plan",
+            "a director job renders a plan; choose its two photos in place of the name to make one from your marks",
             400,
         )
     photos = fixture_photos(settings, pair)
@@ -439,6 +523,7 @@ def create_director_job(settings: Settings, pair: str | None) -> Json:
         "seq": pair,
         "pair": pair,
         "inputs": inputs,
+        "fixture": pair,
         "layers_dir": rel(settings.layers_dir, settings.root),
         "mattes_dir": rel(settings.mattes_dir, settings.root),
         "tables": tables,

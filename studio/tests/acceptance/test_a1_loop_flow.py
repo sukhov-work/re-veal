@@ -339,11 +339,12 @@ def test_the_a1_loop_flow_on_the_angel_stills(settings: Settings, tmp_path: Path
         assert filecmp.cmp(d / "rounds" / "1" / "index.html", d / "index.html", shallow=False)
         lines.append(f"page {rec['id']}: index.html {page_md5}, round 1 opened with the override")
 
-        # check 11: the round gate; red if start_stage lets a full render pass an ungraded round
+        # check 11: a full render starts over an ungraded round and its record says so (a 409 until 2026-12-27); red if
+        # start_stage refuses it again, or writes the record without the warning
         a3 = {"plan": "frozen:angel_a3", "name": "a3", "draft": 0}
-        code, body, _ = client.post(f"/api/jobs/{jid}/stages/render/run", {"knobs": a3})
-        assert code == 409 and body["round"] == 1, body
-        assert body["error"].startswith("round 1 has no grade text")
+        t0 = time.time()
+        rec = cancel_soon(client, jid, start(client, jid, "render", a3), d / "angel" / "a3.part", t0)
+        assert rec["warnings"][-1] == {"text": "round 1 has no grade yet", "key": "chip.ungraded", "round": 1}
         grade = "acceptance test: the grade text"
         code, rnd, _ = client.post(f"/api/jobs/{jid}/picks", {"round": 1, "text": grade})
         assert code == 200, rnd

@@ -527,20 +527,25 @@ def test_a_poll_beside_the_wait_thread_never_calls_a_failed_stage_lost(
     wait_for(lambda: (d.name, rec["id"]) not in runner.procs)  # and the child is dropped once the record is written
 
 
-def test_the_round_gate_holds_the_first_full_render_until_the_grade(
+def test_a_full_render_starts_over_an_ungraded_round_and_says_so(
     settings: Settings, runner: Runner, registered: tuple[Path, Json]
 ) -> None:
+    """Until 2026-12-27 this was a 409 (decision 5 of the editor's design note: "i have to tediouslty rank each round").
+    Mutation: the refusal put back turns the first run red; the draft's early return dropped from ungraded_round gives
+    the draft a warning; the rounds read without the ungraded mark gives the last run one."""
     d, j = registered
     write_json(
         d / "rounds" / "1" / "round.json",
         {"n": 1, "page_md5": "p", "candidates": [], "grade": None, "ungraded_by_his_word": None},
     )
-    with pytest.raises(StudioError, match="round 1 has no grade text") as e:
-        runner.start_stage(d, j, stage_def("loop", "render"), RENDER)
-    assert (e.value.code, e.value.extra) == (409, {"round": 1})
-    assert run(runner, d, j, "render", {**RENDER, "draft": 480})["state"] == "done"  # a draft is never gated
+    full = run(runner, d, j, "render", RENDER)
+    assert full["state"] == "done"
+    assert full["warnings"] == [{"text": "round 1 has no grade yet", "key": "chip.ungraded", "round": 1}]
+    draft = run(runner, d, j, "render", {**RENDER, "draft": 480})
+    assert (draft["state"], draft["warnings"]) == ("done", [])
     save_grade(d, {"round": 1, "ungraded_by_his_word": True, "words": "skip it"})
-    assert run(runner, d, j, "render", RENDER)["state"] == "done"
+    after = run(runner, d, j, "render", {**RENDER, "name": "c2"})
+    assert (after["state"], after["warnings"]) == ("done", [])
 
 
 def test_a_render_with_the_same_mp4_says_unchanged(

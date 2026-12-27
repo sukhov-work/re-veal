@@ -32,19 +32,29 @@ FAKE_TABLE = {
     "director_render.py": "scripts/research/director_render.py",
     "director_page.py": "scripts/research/director_page.py",
     "wall_pairs.py": "scripts/research/wall_pairs.py",
+    "marks_to_layers.py": "scripts/research/marks_to_layers.py",
+    "join_clips.py": "scripts/research/join_clips.py",
 }
 """Each fake under tests/fakes/ and where make_root copies it in a tmp root, when the fake's file exists (the flow
 builders add theirs). The fake reveal.py replaces the root's marker stub: it is still a file, so the root holds."""
 IMPORT_SCRIPT = "scripts/research/fixture_import.py"
 """The real script, copied into the tmp root: it writes into the fixtures/ of the root it sits in, so it needs no fake
 (phase C, 2026-12-26)."""
-LOOK_FILES = ("scripts/research/second_look.py", "scripts/research/second_look_brief.md")
-"""The real script of the second look and its brief, copied too: only its child, the `claude` program, is faked
-(tests/fakes/claude.py, the fixture `with_claude`; 2026-12-27)."""
+LOOK_FILES = (
+    "scripts/research/second_look.py",
+    "scripts/research/second_look_brief.md",
+    "scripts/research/director_plan_brief.md",
+    "scripts/research/director_changes.md",
+    "scripts/research/plans/SCHEMA.md",
+)
+"""The real script of the second look, its briefs and the grammar one of them holds, copied too: only its child, the
+`claude` program, is faked (tests/fakes/claude.py, the fixture `with_claude`; 2026-12-27)."""
+SELECT_SCRIPT = "scripts/research/select_region.py"
+"""The real script of the marks' selections, copied too: it needs cv2 and numpy, which this venv holds (2026-12-27)."""
 FAKE = FAKES / "loop_seq.py"
 REPO = Path(__file__).resolve().parents[2]
-"""The real repo root (the integration tests read it; the unit tests read IMPORT_SCRIPT and LOOK_FILES of it and nothing
-else)."""
+"""The real repo root (the integration tests read it; the unit tests read IMPORT_SCRIPT, LOOK_FILES and SELECT_SCRIPT
+of it and nothing else)."""
 
 FROZEN_PLAN: Json = {
     "seq": "tiny",
@@ -109,7 +119,7 @@ def make_root(base: Path) -> Path:
         if (FAKES / name).is_file():
             (r / dest).parent.mkdir(parents=True, exist_ok=True)
             (r / dest).write_text((FAKES / name).read_text())
-    for real in (IMPORT_SCRIPT, *LOOK_FILES):
+    for real in (IMPORT_SCRIPT, *LOOK_FILES, SELECT_SCRIPT):
         (r / real).write_text((REPO / real).read_text())
     py = r / ".venv/bin/python"
     py.parent.mkdir(parents=True)

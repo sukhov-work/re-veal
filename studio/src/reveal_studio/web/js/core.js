@@ -69,8 +69,9 @@ function focusQuiet(el){if(!el||document.activeElement===el)return;quietFocus=tr
 // disabled button would drop it); its label comes back when it is still on the page, since a rebuild draws a new one.
 async function busy(btn,fn){if(!btn||btn.dataset.busy)return;const t=btn.textContent;btn.dataset.busy='1';btn.setAttribute('aria-busy','true');btn.textContent='working…';
  try{return await fn();}finally{if(btn.isConnected){btn.textContent=t;delete btn.dataset.busy;btn.removeAttribute('aria-busy');}}}
-// One message line under the next bar, outside every region a poll redraws; the frame beside it takes its new height.
-function setMsg(text,cls){S.msg={text,cls,at:S.msg&&S.msg.text===text?S.msg.at:Date.now()};const m=$('#msg');if(!m)return;const was=m.hidden;m.className='msg '+(cls||'');m.textContent=text;m.hidden=!text;if(was!==m.hidden)sizeFrame();}
+// One message line under the next bar, outside every region a poll redraws; the frame beside it takes its new height. `chips`
+// is HTML after the sentence (a run's warnings, plan.js runChips); a redraw that sets the same sentence keeps them.
+function setMsg(text,cls,chips){const same=!!S.msg&&S.msg.text===text;if(chips===undefined&&same&&text)chips=S.msg.chips;S.msg={text,cls,chips:chips||'',at:same?S.msg.at:Date.now()};const m=$('#msg');if(!m)return;const was=m.hidden;m.className='msg '+(cls||'');m.textContent=text;if(chips)m.insertAdjacentHTML('beforeend',' '+chips);m.hidden=!text;if(was!==m.hidden)sizeFrame();}
 // hints: one popover, from the registry's table. Its title is the control's own words; the key, the stage that reads it and
 // the source are the session's, so they show with a press on the "?" or with Option held (the critique of 2026-12-26, 16).
 const pop=$('#pop');
@@ -97,7 +98,8 @@ function hideHint(){hintAt=null;pop.style.display='none';}
 // A "?" or a chip opens its hint at once on hover; a control opens it after 600 ms of hover, or at once on
 // keyboard focus; a key other than Tab hides it, so a scrubber or a field in use is not covered.
 let hoverT=0,pressedAt=null;
-document.addEventListener('mouseover',e=>{const b=e.target.closest('.hint,[data-hint]');clearTimeout(hoverT);if(!b||(pressedAt&&pressedAt.x===e.clientX&&pressedAt.y===e.clientY))return;pressedAt=null;if(b.matches('.hint,.chip')||!b.matches('button,input,select,textarea,a,label,summary,[tabindex]'))showHint(b);else hoverT=setTimeout(()=>showHint(b),600);});
+document.addEventListener('mouseover',e=>{const b=e.target.closest('.hint,[data-hint]');clearTimeout(hoverT);// a hint would cover the timeline under a pointer that is always over a bar: there it opens from the keyboard and the labels
+ if(!b||b.closest('.tl-lane')||(pressedAt&&pressedAt.x===e.clientX&&pressedAt.y===e.clientY))return;pressedAt=null;if(b.matches('.hint,.chip')||!b.matches('button,input,select,textarea,a,label,summary,[tabindex]'))showHint(b);else hoverT=setTimeout(()=>showHint(b),600);});
 document.addEventListener('mouseout',e=>{if(e.target.closest('.hint,[data-hint]')){clearTimeout(hoverT);hideHint();}});
 // a press on a control closes its hint and stops the one that hover had started: it covered the form the press opened
 // (critique of 2026-12-26, friction 13); and a control that lands under a pointer that has not moved since opens none

@@ -1,6 +1,6 @@
 // pair.js: the pair flow's page entries (builder P, phase B), registered in FLOW_UI.pair at the end as core.js describes
 // an entry: the panels of the import, the relation, Reveal's verdict, the render, the skeptic, the page and the grades;
-// the new-job form in the rail (a fixture pair or two paths); the candidate row; the viewer's sources; the plots on the
+// the new-job form on the start screen (a fixture pair or two picked photos); the candidate row; the viewer's sources; the plots on the
 // shared axis (the decoded step series with the report's flicker numbers); the inspector's measures. The shared
 // helpers are core.js's, panels.js's (candList, gateMessage, hostGrid, wireCands), plan.js's (the page's variants)
 // and viewer.js's (renderViewer, xOf, plotW, svgText and the plot colours).
@@ -21,7 +21,7 @@ function pairFigure(url,cap,label){return '<figure><img src="'+esc(url)+'" alt="
 // ------------------------------------------------------------------ the panels
 function pairImport(){const v=S.view,r=pairRel(),by=pairInputs();let h='';
  h+='<table><tr><th>photo</th><th>file</th><th>sha256</th><th class="num">bytes</th><th>link</th></tr>'+['A','B'].map(k=>{const i=by[k]||{};return '<tr><td>'+k+(k==='A'?', the start':', the finish')+'</td><td>'+esc(i.name)+'</td><td class="data">'+esc((i.sha256||'').slice(0,16))+'…</td><td class="num">'+esc(i.bytes)+'</td><td class="data muted">'+esc(i.link)+'</td></tr>';}).join('')+'</table>';
- h+='<p class="muted">'+(v.job.fixture?'The fixture pair '+esc(v.job.fixture)+' from fixtures/.':'Two photos given by path.')+' They are read where they are and never changed.</p>';
+ h+='<p class="muted">'+(v.job.fixture?'The fixture pair '+esc(v.job.fixture)+' from fixtures/.':'Two photos of your own.')+' They are read where they are and never changed.</p>';
  if(r.exists)h+='<div class="pair-ab">'+pairFigure(r.a_url,'A · frame 0 of the relation')+pairFigure(r.b_url,'B · frame '+(r.n_frames-1)+' of the relation')+'</div><p class="muted">The cover-cropped canvas at '+r.long+' px '+hintBtn('relation.frames')+'</p>';
  else h+=pairPhotos();
  return h;}
@@ -31,11 +31,11 @@ function pairPhotos(){return photoFigures(S.view,PAIR_WORDS);}
 function classWords(c){return c==='A'?'one scene: it morphs':c==='B'?'two scenes: it pans':'';}
 function pairRelation(){const r=pairRel(),s=stageOf('relation');let h='';
  if(!r.exists)return (s.state==='running'||!s.reason?'':'<div class="msg bad">'+esc(plainReason(s.reason))+'</div>')+pairPhotos();
- const p=r.report||{},pan=p.pan_fraction;let m='<div class="pair-facts">'+chip('class '+p.class+' at '+r.long+' px','info','relation.class_at_480')+' <span class="muted">'+esc(classWords(p.class))+'</span>'+(r.differs&&r.differs.length?' '+chip('class differs: '+r.differs.map(c=>c.name).join(', '),'bad','relation.class_differs'):'')+'</div>';
+ const p=r.report||{},pan=p.pan_fraction;let m='<div class="pair-facts">'+chip('class '+p.class+' at '+r.long+' px','info','relation.class_read')+' <span class="muted">'+esc(classWords(p.class))+'</span>'+(r.differs&&r.differs.length?' '+chip('class differs: '+r.differs.map(c=>c.name).join(', '),'bad','relation.class_differs'):'')+'</div>';
  m+='<table class="pair-table">'+pairRow('method',esc(p.method),'','report.method')+pairRow('inliers',pairNum(p.sparse_inliers),'','report.sparse_inliers')+pairRow('median displacement',pairNum(p.median_disp_px,2),'px','report.median_disp_px')+pairRow('certainty',pairNum(p.mean_certainty,3),'','report.mean_certainty')+(pan?pairRow('pan A / B',pan.map(x=>pairNum(x,2)).join(' / '),'','report.pan_fraction'):'')+pairRow('canvas',esc((p.canvas||[]).join('×')),'px','report.canvas')+pairRow('frames',pairNum(p.n_frames)+' at '+pairNum((p.spec||{}).fps),'fps','report.n_frames')+pairRow('wall time',esc(fmtS(r.wall_s)),'','relation.wall')+pairRow('report total',pairNum(p.total_s,2),'s','report.timing')+'</table>';
  m+='<div class="pair-strip">'+pairFigure(r.strip_url,'strip.jpg, the first tile A and the last B',"the relation's strip").replace('</figcaption>',hintBtn('relation.strip')+'</figcaption>')+'</div>';
  m+='<p class="data muted">mp4 md5 '+esc(r.md5_mp4||'')+' · strip md5 '+esc(r.md5_strip||'')+hintBtn('relation.md5')+(r.unchanged_from?' '+chip('unchanged from '+r.unchanged_from,'ok','relation.md5'):'')+'</p>';
- m+='<h3>Quality basket '+hintBtn('report.basket')+'</h3>'+pairBasket(r.bars);
+ if((r.bars||[]).length)m+='<h3>Quality basket '+hintBtn('report.basket')+'</h3>'+pairBasket(r.bars);  // none for a read of three frames
  if(s.last_attempt)m+='<p class="muted">'+esc(s.reason||'')+'</p>';
  return h+hostGrid(m);}
 function pairVerdict(){const x=pairVer(),s=stageOf('verdict');let h='';
@@ -110,17 +110,16 @@ function pairRecord(r){const p=r.report||{};let h='<section><h3>Provenance</h3><
  return h;}
 
 // ------------------------------------------------------------------ the new-job form on the start screen
-function pairFormHTML(){return '<div id="pairForm" class="newform" hidden><div class="field"><label class="label" for="pairFixture">a pair from fixtures/</label><select id="pairFixture" data-hint="control.pair_fixture"><option value="">two photos by path</option></select></div>'
- +'<div class="field wide"><label class="label" for="pairA">photo A, the start</label><input id="pairA" data-hint="control.pair_photo_a" placeholder="/Users/…/before.jpg" autocomplete="off" spellcheck="false"></div>'
- +'<div class="field wide"><label class="label" for="pairB">photo B, the finish</label><input id="pairB" data-hint="control.pair_photo_b" placeholder="/Users/…/after.jpg" autocomplete="off" spellcheck="false"></div>'
+function pairFormHTML(){return '<div id="pairForm" class="newform" hidden><div class="field"><label class="label" for="pairFixture">a pair from fixtures/</label><select id="pairFixture" data-hint="control.pair_fixture"><option value="">two photos of your own</option></select></div>'
+ +pickField('pairA','photo A, the start','control.photo_a')+pickField('pairB','photo B, the finish','control.photo_b')
  +'<div class="field"><label class="label" for="pairName">name <span class="muted">(empty takes the files\')</span></label><input id="pairName" data-hint="control.pair_name" autocomplete="off" spellcheck="false"></div>'
- +'<div class="acts"><button class="btn primary" id="pairGo" data-hint="control.pair_create">start the transition</button><button class="btn ghost" id="pairCancel" data-hint="control.pair_new_job">cancel</button></div><div id="pairErr" class="formerr" role="alert"></div></div>';}
+ +'<div class="acts"><button class="btn primary" id="pairGo" data-hint="control.first_cut">make a first cut</button><button class="btn ghost" id="pairOpen" data-hint="control.first_cut_open">only open it</button><button class="btn ghost" id="pairCancel" data-hint="control.pair_new_job">cancel</button></div><div id="pairErr" class="formerr" role="alert"></div></div>';}
 async function pairFixtures(){const sel=$('#pairFixture');if(!sel||sel.dataset.loaded)return;try{const fx=await api('/api/fixtures');sel.insertAdjacentHTML('beforeend',fx.map(f=>'<option value="'+esc(f.name)+'">'+esc(f.name+' · '+f.A.name+' → '+f.B.name)+'</option>').join(''));sel.dataset.loaded='1';}catch(e){$('#pairErr').textContent=e.message;}}
-function pairFormSync(){const fx=$('#pairFixture').value;['#pairA','#pairB'].forEach(q=>{$(q).disabled=!!fx;});}
+function pairFormSync(){document.querySelectorAll('#pairForm .pickfield').forEach(x=>{x.hidden=!!$('#pairFixture').value;});}
 function openPairForm(){let f=$('#pairForm');if(!f){$('#flowForms').insertAdjacentHTML('beforeend',pairFormHTML());f=$('#pairForm');
-  $('#pairFixture').onchange=pairFormSync;$('#pairCancel').onclick=()=>closeForms(true);
-  $('#pairGo').onclick=()=>busy($('#pairGo'),()=>{const fx=$('#pairFixture').value,name=$('#pairName').value.trim(),a=$('#pairA').value.trim(),b=$('#pairB').value.trim();if(!fx&&(!a||!b)){formErr($('#pairErr'),a?'Photo B, the finish, is missing.':'Photo A, the start, is missing.',a?'#pairB':'#pairA');return null;}const body=fx?{flow:'pair',fixture:fx}:{flow:'pair',a,b};if(name)body.seq=name;return makeJob($('#pairErr'),body,fx?null:['pair',[a,b]],{a:'#pairA',b:'#pairB',seq:'#pairName'});});}
- pairFixtures();openForm('pair',f,$('#pairFixture').value?'#pairFixture':'#pairA');}
+  ['pairA','pairB'].forEach(id=>pickInto(id,[]));$('#pairFixture').onchange=pairFormSync;$('#pairCancel').onclick=()=>closeForms(true);
+  wireStart('#pairGo','#pairOpen',quiet=>{const fx=$('#pairFixture').value,name=$('#pairName').value.trim(),a=pickedPath('pairA'),b=pickedPath('pairB');if(!fx&&(!a||!b)){formErr($('#pairErr'),a?'Photo B, the finish, is not chosen yet.':'Photo A, the start, is not chosen yet.',a?'#pairB':'#pairA');return null;}const body=fx?{flow:'pair',fixture:fx}:{flow:'pair',a,b};if(name)body.seq=name;return makeJob($('#pairErr'),body,fx?null:['pair',[a,b]],{a:'#pairA',b:'#pairB',seq:'#pairName'},quiet);});}
+ pairFixtures();openForm('pair',f,$('#pairFixture').value?'#pairFixture':'#pairA [data-pick]');}
 
 // ------------------------------------------------------------------ the wiring after a panel is drawn
 // the picks file of each graded round, fetched once per job and file (S.pairPicks keys them by job id and path)

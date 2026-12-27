@@ -23,7 +23,7 @@ from reveal_studio.jobs.rounds import open_round
 from reveal_studio.jobs.store import fixture_photos, job_root
 from reveal_studio.media.pair import step_series
 from reveal_studio.media.pictures import frames_dir
-from reveal_studio.registry.pair import RELATION_LONG
+from reveal_studio.registry.pair import RELATION_FRAMES, RELATION_LONG
 from reveal_studio.registry.schema import NAME_RE
 from reveal_studio.runner.argv import coerce
 from reveal_studio.views.base import (
@@ -140,8 +140,9 @@ def relation_frames(settings: Settings, d: Path, job: Json, view: Json | None = 
 
 def relation_view(settings: Settings, d: Path, job: Json) -> Json:
     """GET /api/jobs/<id>/relation and the job view's `relation`: the latest record's state and reason, the report's
-    numbers (its class labelled at 480 px), the basket's bars, the strip and mp4 URLs, the URLs of the decoded frames
-    0 (A) and n-1 (B), the two md5s and the renders whose class differs. Nothing here decodes: the frame route does."""
+    numbers (its class labelled with the size it was read at), the basket's bars, the strip and mp4 URLs, the URLs
+    of the decoded frames 0 (A) and n-1 (B), the two md5s and the renders whose class differs. Nothing here decodes:
+    the frame route does."""
     root = job_root(settings, job)
     latest, done = _latest(d, "relation")
     rep = read_json(root / "relation" / "report.json")
@@ -158,13 +159,14 @@ def relation_view(settings: Settings, d: Path, job: Json) -> Json:
     }
     if not isinstance(rep, dict):
         return v
+    v["long"] = int((rep.get("spec") or {}).get("max_long_edge") or RELATION_LONG)  # 480 in a job of before 2026-12-27
     n = int(rep.get("n_frames") or 0)
     md5 = _md5_of(d, done, root / "relation" / "transition.mp4")
     q = f"?m={(md5 or 'x')[:8]}"  # a rerun with another mp4 gets other URLs: the frame route's answer is cacheable
     v.update(
         {
             "report": {k: x for k, x in rep.items() if k != "outputs"},
-            "bars": bars(rep),
+            "bars": bars(rep) if n > RELATION_FRAMES else [],
             "n_frames": n,
             "strip_url": f"{base}/file/relation/strip.jpg",
             "mp4_url": f"{base}/file/relation/transition.mp4",
@@ -269,7 +271,7 @@ def tile_relation(ctx: TileContext, v: Json, latest: Json | None) -> None:
         return
     r = rv["report"]
     v["detail"] = (
-        f"class {r.get('class')} at {RELATION_LONG} px · {r.get('method')} · {r.get('sparse_inliers')} inliers"
+        f"class {r.get('class')} at {rv['long']} px · {r.get('method')} · {r.get('sparse_inliers')} inliers"
         f" · {r.get('median_disp_px')} px"
     )
     v["thumb"] = rv["mid_url"]
@@ -508,7 +510,7 @@ def _cand_html(c: Json, seq: str, note: str, rel_class: Any) -> str:
     verdict = f"{vd['verdict']} on md5 {str(vd.get('judged_md5') or '')[:8]}" if vd else "unjudged"
     cls = rep.get("class")
     differs = (
-        f" <span class=warn>(the relation at {RELATION_LONG} px read class {_e(rel_class)})</span>"
+        f" <span class=warn>(the relation read class {_e(rel_class)})</span>"
         if rel_class and cls and cls != rel_class
         else ""
     )
@@ -557,14 +559,14 @@ def page_html(
     title = knobs.get("title") or f"{seq}: round {n_round}"
     rep = rv.get("report") or {}
     last = max(0, int(rv.get("n_frames") or 1) - 1)
-    where = f"frame {{}} of the relation at {RELATION_LONG} px" if rv["exists"] else "frame {} of " + listed[0]["name"]
+    where = f"frame {{}} of the relation at {rv['long']} px" if rv["exists"] else "frame {} of " + listed[0]["name"]
     ab = "".join(
         f"<figure><img src='{pic}' alt='{role}'><figcaption>{role} · {_e((by.get(role) or {}).get('name'))} ·"
         f" {_e(where.format(i))}</figcaption></figure>"
         for role, pic, i in (("A", PAGE_A, 0), ("B", PAGE_B, last if rv["exists"] else "n-1"))
     )
     relation = (
-        f"<p>The relation at {RELATION_LONG} px: class {_e(rep.get('class'))} · {_e(rep.get('method'))} ·"
+        f"<p>The relation at {rv['long']} px: class {_e(rep.get('class'))} · {_e(rep.get('method'))} ·"
         f" {_e(rep.get('sparse_inliers'))} inliers · median displacement {_e(rep.get('median_disp_px'))} px.</p>"
         if rv["exists"]
         else "<p class=muted>No relation was run for this pair.</p>"

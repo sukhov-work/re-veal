@@ -1,0 +1,88 @@
+/* marks.css: painting on the photos (js/marks.js; 2026-12-27). The mode takes the picture's place in the editor and nothing
+   else moves. The eight colours come from the server (registry/marks.py) in --c and lie on the photos, on their swatches and
+   on nothing else; every swatch and every region carries its number, so no colour stands alone. Amber stays the shape being
+   drawn (draw.js) and the next bar's button. */
+.jobhead #mkOpen{flex:none;display:none}
+.editor .jobhead #mkOpen{display:inline-block}
+.jobhead #mkOpen[aria-pressed="true"]{background:var(--ground);box-shadow:inset 0 -2px 0 var(--amber)}
+#mkWrap{display:none}
+.shell.editor.marking #panel{display:none}
+.shell.editor.marking #mkWrap{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+
+/* the tools: one line, two where the window is narrow */
+.mk-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0 4px}
+.mk-bar .seg button{padding:5px 9px;white-space:nowrap}
+.mk-take{display:inline-flex;align-items:center;gap:6px}
+.mk-size{display:inline-flex;align-items:center;gap:6px}
+.mk-size input{width:84px;accent-color:var(--amber)}
+.mk-size .data{min-width:44px;font-size:.75rem}
+.mk-acts{margin-left:auto;display:inline-flex;gap:4px}
+.mk-colours{display:inline-flex;gap:4px}
+.mk-sw{width:24px;height:24px;padding:0;border:1px solid var(--ground);border-radius:3px;background:var(--c);color:var(--ground);font:600 .75rem/1 var(--mono);cursor:pointer}
+.mk-sw[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:1px}
+.mk-sw:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+/* the answer to each stroke: its line keeps its height, so no picture moves when it speaks */
+.mk-say{flex:none;min-height:24px;padding:2px 0 4px;font-size:.8125rem;line-height:1.4}
+.mk-say.bad{color:var(--failed)}
+.mk-dot{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+
+/* the pictures: whole photos, side by side or one over the other */
+.mk-pics{flex:1 1 0;min-height:0;display:flex;gap:12px;align-items:flex-start;justify-content:center;overflow:hidden}
+.mk-pics.col{flex-direction:column;align-items:center;justify-content:flex-start}
+.mk-fig{margin:0;min-width:0;flex:none}
+.mk-fig figcaption{height:26px;display:flex;align-items:center;gap:8px;font-size:.75rem;white-space:nowrap;overflow:hidden}
+.mk-fig figcaption .muted{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.mk-fig figcaption .btn{margin-left:auto;flex:none}
+.mk-none{padding:16px 0}
+.mk-stack{position:relative;overflow:hidden;background:var(--ground);cursor:crosshair;touch-action:none;user-select:none}
+.mk-stack[data-tool="brush"],.mk-stack[data-tool="not"]{cursor:none}
+.mk-stack[data-tool="erase"],.mk-stack[data-tool="whole"]{cursor:pointer}
+.mk-stack:focus{outline:none}
+.mk-stack.tabbed{outline:2px solid var(--amber);outline-offset:-2px}
+.mk-stack img{display:block;width:100%;height:100%}
+.mk-fills,.mk-tags,.mk-svg,.mk-fill{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mk-svg path,.mk-svg circle{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.mk-svg .mk-out{fill:rgba(20,22,24,.66)}
+.mk-svg .case{stroke:rgba(20,22,24,.75);stroke-width:4}
+.mk-svg .line{stroke:var(--c);stroke-width:2}
+.mk-svg .hot .line{stroke-width:3.5}
+.mk-svg .stale .line{stroke-dasharray:5 5}
+/* the region: its mask, holes included; a browser that cannot paint through a grey picture gets the outline filled */
+.mk-svg .mk-fillpath{fill:var(--c);fill-opacity:.3;stroke:none}
+.mk-fill{display:none}
+@supports (mask-mode:luminance){
+ .mk-svg .mk-fillpath{fill:none}
+ .mk-fill{display:block;background:var(--c);opacity:.32;mask-image:var(--m);mask-mode:luminance;mask-size:100% 100%;mask-repeat:no-repeat}
+ .mk-fill.hot{opacity:.55}
+}
+/* a stroke has the brush's true width; sent and not answered yet, it is dimmed; "not this" is dark with the colour's edge */
+.mk-svg .mk-paint{stroke:var(--c);opacity:.6;vector-effect:none}
+.mk-svg .mk-paint.not{stroke:rgb(20,22,24);opacity:.7}
+.mk-svg .mk-paint.shape{stroke-width:2;vector-effect:non-scaling-stroke;opacity:1}
+.mk-svg .mk-paint.sent{opacity:.32}
+.mk-svg .mk-ring{stroke:var(--text);stroke-width:1.5}
+.mk-tag{position:absolute;transform:translate(-50%,-50%);padding:1px 5px;border-radius:3px;background:var(--c);color:var(--ground);font:600 .75rem/1.3 var(--sans);white-space:nowrap}
+.mk-tag.over{transform:translate(-50%,calc(-100% - 3px))}
+
+/* the right panel: one row a thing, then what the marks would set */
+.mk-list,.mk-set ul{list-style:none;margin:0 0 12px;padding:0}
+.mk-list li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.mk-list li.hot,.mk-list li:hover{background:var(--raised);box-shadow:-8px 0 0 var(--raised),8px 0 0 var(--raised)}
+.mk-list .mk-label{width:100%;font-family:var(--sans)}
+.mk-list select{grid-column:2/-1;min-width:0;font-family:var(--sans)}
+.mk-list .mk-where{grid-column:2/-1;font-size:.75rem}
+.mk-list .mk-where .data{font-size:.75rem}
+.mk-list .mk-plan{grid-column:2/-1;margin:0}
+.mk-set li{padding:6px 0;border-top:1px solid var(--line);font-size:.8125rem;overflow-wrap:anywhere}
+.mk-set li .data{font-size:.75rem}
+.mk-set li p{margin:2px 0 0}
+.mk-set>p{margin:0 0 8px}
+/* a painted frame on the timeline is a mark with a hollow middle beside the plain ones */
+.tl-mark.painted{background:none;border:2px solid var(--failed)}
+@media (max-width:1280px){
+ .mk-bar{gap:6px 8px}
+ .mk-bar .seg button{padding:5px 7px}
+ .mk-take .label,.mk-size .label{display:none}
+ .mk-size input{width:64px}
+}

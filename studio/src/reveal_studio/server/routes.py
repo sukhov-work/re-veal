@@ -4,7 +4,7 @@ The first row whose method and regex match the path answers. Every job route loa
 refused (400) or unknown (404) before the route's own checks; the two fallback rows load the job and then answer
 404 "no such route", as the research script did. `GET /static/<path>` serves the page's assets from `web/`.
 
-CORE holds the 28 rows every flow shares, the two fallbacks among them. ROUTES is what `match` walks: the shared rows,
+CORE holds the 29 rows every flow shares, the two fallbacks among them. ROUTES is what `match` walks: the shared rows,
 then each flow's list (routes_pair.py, routes_director.py, routes_align.py), then the two fallbacks, so a flow's row
 answers before a fallback. `match` filters by method first, so the GET fallback's place among the POST rows is moot.
 """
@@ -18,13 +18,25 @@ from typing import TYPE_CHECKING
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, inside, read_json
 from reveal_studio.jobs.candidates import candidate
-from reveal_studio.jobs.grades import mark_frame, save_grade, unmark_frame, write_request
+from reveal_studio.jobs.grades import mark_frame, save_grade, unmark_frame
 from reveal_studio.jobs.plans import resolve_plan, save_plan
 from reveal_studio.jobs.records import record_dir
 from reveal_studio.jobs.store import create_job, job_dirs, load_job
 from reveal_studio.media.pictures import frames_dir, photo_picture, thumb_path
 from reveal_studio.registry.flows import stage_def
-from reveal_studio.server import routes_align, routes_director, routes_pair
+from reveal_studio.runner.improve import ask
+from reveal_studio.server import (
+    routes_align,
+    routes_director,
+    routes_edit,
+    routes_marks,
+    routes_pair,
+    routes_preview,
+    routes_proposals,
+    routes_start,
+    routes_timeline,
+)
+from reveal_studio.server.pick import pick_paths
 from reveal_studio.server.route import JOB, Route, RouteFn, _r
 from reveal_studio.views.job import job_row, job_view, record_view
 from reveal_studio.views.models import models_view, open_requests, registry_view
@@ -159,6 +171,10 @@ def post_job(h: Handler, m: re.Match[str], body: Json) -> None:
     h._send(201, {"id": job["id"], "job": job})
 
 
+def post_pick(h: Handler, m: re.Match[str], body: Json) -> None:
+    h._send(200, pick_paths(h.app.settings, body.get("kind"), body.get("multiple", False), body.get("prompt_key")))
+
+
 def post_run(h: Handler, m: re.Match[str], body: Json) -> None:
     d, job = load_job(h.app.settings, m.group(1))
     stage = stage_def(job["flow"], m.group(2))
@@ -192,7 +208,7 @@ def post_plan(h: Handler, m: re.Match[str], body: Json) -> None:
 
 def post_request(h: Handler, m: re.Match[str], body: Json) -> None:
     d, job = load_job(h.app.settings, m.group(1))
-    h._send(201, write_request(h.app.settings, d, job, m.group(2), body))
+    h._send(201, ask(h.app.runner, d, job, m.group(2), body))
 
 
 def post_page(h: Handler, m: re.Match[str], body: Json) -> None:
@@ -236,6 +252,7 @@ CORE: list[Route] = [
     _r("GET", JOB + r"/plans/([^/]+)$", get_job_plan),
     _r("GET", JOB + r"(/.*)?$", job_route_unknown),
     _r("POST", r"^/api/jobs$", post_job),
+    _r("POST", r"^/api/pick$", post_pick),
     _r("POST", JOB + r"/stages/([^/]+)/run$", post_run),
     _r("POST", JOB + r"/stages/([^/]+)/cancel$", post_cancel),
     _r("POST", JOB + r"/plans$", post_plan),
@@ -248,8 +265,17 @@ CORE: list[Route] = [
 ]
 FALLBACKS: list[Route] = [r for r in CORE if r.fn is job_route_unknown]
 """The GET and the POST fallback of a job's routes: a 404 after the job is loaded."""
-FLOW_ROUTES: list[Route] = routes_pair.ROUTES + routes_director.ROUTES + routes_align.ROUTES
-ROUTES: list[Route] = [r for r in CORE if r not in FALLBACKS] + FLOW_ROUTES + FALLBACKS
+FLOW_ROUTES: list[Route] = (
+    routes_pair.ROUTES
+    + routes_director.ROUTES
+    + routes_align.ROUTES
+    + routes_timeline.ROUTES
+    + routes_marks.ROUTES
+    + routes_preview.ROUTES
+    + routes_proposals.ROUTES
+    + routes_start.ROUTES
+)
+ROUTES: list[Route] = [r for r in CORE if r not in FALLBACKS] + routes_edit.ROUTES + FLOW_ROUTES + FALLBACKS
 
 
 def match(method: str, path: str) -> tuple[Route, re.Match[str]] | None:

@@ -54,11 +54,11 @@ def command(tmp_path_factory: pytest.TempPathFactory) -> list[str]:
 
 
 def test_the_real_program_knows_every_flag_and_value(command: list[str]) -> None:
-    """Mutation: a flag the program does not list (--max-turns, which it takes and does not name), or a renamed
-    permission mode."""
+    """Thirteen since the budget's (2026-12-27). Mutation: a flag the program does not list (--max-turns, which it takes
+    and does not name), or a renamed permission mode."""
     text = printed(str(CLAUDE), "--help")
     flags = [a for a in command[1:] if re.fullmatch(r"--?[a-zA-Z][a-zA-Z-]*", a)]
-    assert len(flags) == 12
+    assert len(flags) == 13 and "--max-budget-usd" in flags
     unknown = [f for f in flags if not re.search(rf"(?<![\w-]){re.escape(f)}(?![\w-])", text)]
     assert unknown == []
     said = " ".join(text.split())
@@ -67,9 +67,13 @@ def test_the_real_program_knows_every_flag_and_value(command: list[str]) -> None
 
 
 def test_the_stages_flags_are_the_scripts(command: list[str]) -> None:
-    """Mutation: a flag renamed in the script or in the registry, or another model by default."""
+    """The last four name a director job's scene (runner/argv_common.py). Mutation: a flag renamed in the script or in
+    the registry, or another model or cap by default."""
     options = help_options(printed(str(MAIN_PY), SCRIPT, "--help"))
-    model = next(k for k in LOOK_STAGE["knobs"] if k["key"] == "model")
-    assert set(options) - {"--help"} == {"--request", "--out", "--claude", model["flag"], "--print-command"}
+    model, usd = (next(k for k in LOOK_STAGE["knobs"] if k["key"] == key) for key in ("model", "usd"))
+    own = {"--request", "--out", "--claude", model["flag"], usd["flag"], "--print-command"}
+    scene = {"--layers-dir", "--mattes-dir", "--photo-a", "--photo-b"}
+    assert set(options) - {"--help"} == own | scene
+    assert command[command.index("--max-budget-usd") + 1] == f"{usd['default']:g}"
     assert command[command.index("--model") + 1] == model["default"]
     assert Path(command[0]) == Path(str(CLAUDE))

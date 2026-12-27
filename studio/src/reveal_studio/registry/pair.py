@@ -1,8 +1,8 @@
 """The pair transition flow (phase B): two photos animated from one into the other by transitions.py.
 
 The stages and their sentences are the entries of .claude/claude-docs/research/2026-11-05/b_pair_research.md, Part 1:
-the import, Reveal's verdict (the branch shared with the director flow, registry/common.py), the relation (a 480 px,
-one-second read of the pair's class), the render, the skeptic, the page the studio writes and the grades. A knob's
+the import, Reveal's verdict (the branch shared with the director flow, registry/common.py), the relation (a 1920 px
+read of the pair's class, three frames long), the render, the skeptic, the page the studio writes and the grades. A knob's
 sentence is `transitions.py pair --help`'s where the help has one; its range is TransitionSpec.clamp's where clamp
 states one (transitions.py:205-216), else null.
 
@@ -24,10 +24,14 @@ from typing import Any
 from reveal_studio.registry.common import VERDICT_STAGE
 from reveal_studio.registry.entries import K
 
-RELATION_LONG = 480
-"""The relation's long edge: the workbench's (scripts/research/director_ui.py:446) and STUDIO.md §2's."""
-RELATION_SECONDS = 1
-"""The relation's length in seconds."""
+RELATION_LONG = 1920
+"""The relation's long edge since 2026-12-27 (decision 11 of the day's design note): at 480 px, the workbench's, three
+of 21 pairs read as unrelated that hold 70 to 1,186 matched points at 1920."""
+RELATION_SECONDS = 0.1
+"""The relation's length in seconds: the shortest the tool takes, three frames. The read is what the run is for, and at
+this length it costs what the one-second read at 480 px did (1.8 s against 1.7 to 2.2 s on three pairs, 2026-12-27)."""
+RELATION_FRAMES = 3
+"""A clip of so few frames has no quality to judge: each of its steps is half of the whole change."""
 PRESETS = ["morph", "dissolve", "flow-dissolve", "snap-morph", "iris", "wipe", "luma"]
 """transitions.py's PRESETS, in its order (transitions.py:245-254; `pair --help` lists the same seven)."""
 
@@ -38,7 +42,7 @@ PAIR_STAGES: list[dict[str, Any]] = [
         "kind": "builtin",
         "optional": False,
         "terminal": None,
-        "what": "Two photos read in place: A, the start (BEFORE), and B, the finish (AFTER). Each is a symlink under raw/<pair>/ that keeps its extension, with a sha256. Pick a fixture pair by name or give two paths; the originals are never copied or modified.",
+        "what": "Two photos read in place: A, the start (BEFORE), and B, the finish (AFTER). Each is a symlink under raw/<pair>/ that keeps its extension, with a sha256. Pick a fixture pair by name or choose two photos in the file dialog; the originals are never copied or modified.",
         "knobs": [],
     },
     VERDICT_STAGE,
@@ -51,7 +55,7 @@ PAIR_STAGES: list[dict[str, Any]] = [
         "script": "transitions",
         "terminal": "report.json",
         "identity": ["transition.mp4", "strip.jpg"],
-        "what": "A one-second transition at 480 px, read for the relation it reports. Class A: a sane homography with 30 or more SIFT inliers, so the photos morph along a dense flow. Class B: each photo zooms and pans about its salient blob. Writes transition.mp4, strip.jpg and report.json; a rerun replaces the folder.",
+        "what": "Three frames of a transition at 1920 px, read for the relation it reports. Class A: a sane homography with 30 or more SIFT inliers, so the photos morph along a dense flow. Class B: each photo zooms and pans about its salient blob. Writes transition.mp4, strip.jpg and report.json; a rerun replaces the folder.",
         "knobs": [],
     },
     {

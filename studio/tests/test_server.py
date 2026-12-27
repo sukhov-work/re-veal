@@ -21,7 +21,18 @@ from reveal_studio.jobs import store
 from reveal_studio.jobs.store import create_director_job, create_pair_job
 from reveal_studio.registry.flows import ALL_FLOWS, stage_order
 from reveal_studio.registry.hints import HINTS
-from reveal_studio.server import routes, routes_align, routes_director, routes_pair
+from reveal_studio.server import (
+    routes,
+    routes_align,
+    routes_director,
+    routes_edit,
+    routes_marks,
+    routes_pair,
+    routes_preview,
+    routes_proposals,
+    routes_start,
+    routes_timeline,
+)
 from reveal_studio.server.app import App, StudioServer
 
 from .conftest import HELPER, Client, wait_for
@@ -93,11 +104,17 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "graph",
         "next",  # 2026-12-26: the next bar and the start screen, before the flows that register rows in them
         "look",  # 2026-12-27: the second look as a run
+        "pick",  # 2026-12-27: the file dialog, before the scripts whose forms use it
         "home",
         "pair",
         "director",
         "draw",  # 2026-12-26: the drawing tool, then the align flow that starts it
         "align",
+        "changes",  # 2026-12-27: the changes no run holds yet, a changed setting's preview, the timeline, the editor
+        "live",
+        "timeline",
+        "editor",
+        "marks",  # 2026-12-27: painting on the photos, over the editor's picture
         "boot",
     ]
     assert re.findall(r'href="/static/css/([a-z]+)\.css"', page) == [
@@ -109,6 +126,11 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "pair",
         "director",
         "align",  # 2026-12-26: the align flow's panels and the shapes over a photo
+        "editor",  # 2026-12-27
+        "timeline",
+        "look",  # 2026-12-27: the director's proposals, a card each
+        "marks",
+        "start",  # 2026-12-27: the picked photos of a form, the recipe in the bar
     ]
     for asset, ctype in (
         ("js/core.js", "text/javascript; charset=utf-8"),
@@ -412,15 +434,22 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
     assert code == 202
     assert client.post(f"/api/jobs/{jid}/stages/{slow['record']}/cancel")[0] == 200
     assert client.post(f"/api/jobs/{jid}/nope")[0] == 404
+    assert client.post("/api/pick", {"kind": "nothing"})[0] == 400  # refused before any dialog; tests/test_pick.py
     missing = sorted(r.name for r in routes.CORE if r.name not in HITS)
     assert not missing, f"routes no test reaches: {missing}"
-    # the 28 shared rows (27 until the photo row of 2026-12-26); each flow's list is walked and counted in its own test
-    # file (tests/test_pair_flow.py, tests/test_director_flow.py, tests/test_server_align.py), with a spy of its own:
-    # this file's spy sees this file's requests only. Mutation: a flow's row spliced after the fallbacks (it then never
-    # answers), or a shared row dropped by the split, turns this red.
-    assert len(routes.CORE) == 28 and len(routes.FALLBACKS) == 2
+    # the 29 shared rows (27 until the photo row of 2026-12-26, 28 until the file dialog of 2026-12-27); each flow's
+    # list is walked and counted in its own test file (tests/test_pair_flow.py, tests/test_director_flow.py,
+    # tests/test_server_align.py), with a spy of its own: this file's spy sees this file's requests only. Mutation: a
+    # flow's row spliced after the fallbacks (it then never answers), or a shared row dropped by the split, turns this
+    # red.
+    assert len(routes.CORE) == 29 and len(routes.FALLBACKS) == 2
     spliced = [r for r in routes.CORE if r not in routes.FALLBACKS]
-    spliced += routes_pair.ROUTES + routes_director.ROUTES + routes_align.ROUTES
+    spliced += routes_edit.ROUTES  # 2026-12-27: walked and counted in tests/test_work.py
+    spliced += routes_pair.ROUTES + routes_director.ROUTES + routes_align.ROUTES + routes_timeline.ROUTES
+    spliced += routes_marks.ROUTES  # 2026-12-27: walked and counted in tests/test_marks.py
+    spliced += routes_preview.ROUTES  # 2026-12-27: its one row is walked in tests/test_routes_preview.py
+    spliced += routes_proposals.ROUTES  # 2026-12-27: walked and counted in tests/test_proposals.py
+    spliced += routes_start.ROUTES  # 2026-12-27: walked in tests/test_pick.py and tests/test_first_cut.py
     assert spliced + routes.FALLBACKS == routes.ROUTES
     assert routes.ROUTES[-2:] == routes.FALLBACKS and {r.method for r in routes.FALLBACKS} == {"GET", "POST"}
 

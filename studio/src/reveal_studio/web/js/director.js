@@ -28,7 +28,8 @@ function pyJson(v){if(Array.isArray(v))return '['+v.map(pyJson).join(', ')+']';i
 function dSec(x){const n=+x;return Number.isInteger(n)?n.toFixed(1):String(n);}
 function dRound(name){const m=/_r(\d+)$/.exec(name||'');return m?+m[1]:8;}
 function dFrozen(){return (S.view.frozen_plans||[]).slice().sort((a,b)=>dRound(a.name)-dRound(b.name));}
-function dDefaultRef(){const fp=dFrozen();return fp.length?fp[fp.length-1].ref:null;}
+// the newest frozen plan of the pair; a job made from two picked photos has none, so its newest saved plan
+function dDefaultRef(){const fp=dFrozen();if(fp.length)return fp[fp.length-1].ref;const own=(S.view.plans||[]).slice().sort((a,b)=>String(a.at).localeCompare(String(b.at)));return own.length?own[own.length-1].ref:null;}
 function dConcept(st){return st.pv?(st.pv.concepts.find(c=>c.id===st.cid)||st.pv.concepts[0]||null):null;}
 function dAllSet(st){const k=dClone(st.set);(st.extra||'').split('\n').forEach(line=>{const m=D_KEY_RE.exec(line.trim());if(!m)return;try{k[m[1]]=JSON.parse(m[2]);}catch(e){k[m[1]]=m[2];}});return k;}
 function dBadLines(st){return (st.extra||'').split('\n').map(x=>x.trim()).filter(x=>x&&!D_KEY_RE.test(x));}
@@ -36,7 +37,7 @@ async function dLoadPlan(st,ref){const [kind,name]=ref.split(':');const url=kind
 function dEnsurePlan(st){if(st.pv||st.loading)return;const ref=st.ref||dDefaultRef();if(!ref)return;st.loading=dLoadPlan(st,ref).then(()=>{st.loading=null;dRedraw();}).catch(e=>{st.loading=null;st.err=e.message;dRedraw();});}
 // the panel's body, redrawn in place (the panel head and its message stay)
 function dBody(stage,fn){return ()=>'<div id="dBody" data-stage="'+esc(stage)+'">'+fn()+'</div>';}
-function dRedraw(){const b=$('#dBody');if(!b||!S.view||S.view.job.flow!=='director')return;const fn=DIR_BODIES[b.dataset.stage];if(!fn)return;const fk=focusKey(b);b.innerHTML=fn();dWire();restoreFocus(b,fk);if(D_SET.includes(S.stage)&&!typing($('#inspector')))renderInspector();renderNext();}
+function dRedraw(){if(S.view&&S.view.job.flow==='director')workSync();if(edOn()){if(S.view.job.flow==='director'){renderInspector();renderNext();}return;}const b=$('#dBody');if(!b||!S.view||S.view.job.flow!=='director')return;const fn=DIR_BODIES[b.dataset.stage];if(!fn)return;const fk=focusKey(b);b.innerHTML=fn();dWire();restoreFocus(b,fk);if(D_SET.includes(S.stage)&&!typing($('#inspector')))renderInspector();renderNext();}
 // the settings' command follows a keystroke in place, so the field being typed in is never rebuilt
 const D_SET=['resolve','render'];
 function dSyncIns(){const n=$('#dNextCmd'),s=S.view&&stageOf(S.stage);if(n&&s)n.textContent=dSentCommand(s);}
@@ -47,7 +48,7 @@ function dPlanPick(st){const v=S.view;const opts=dFrozen().map(p=>({ref:p.ref,la
 // ---------------------------------------------------------------- import: the photos, the overlays, the element tables
 function dImport(){const v=S.view,dv=v.director,st=dSt();let h='';
  h+='<table><tr><th>photo '+hintBtn('director.photos')+'</th><th>file</th><th>sha256</th><th class="num">bytes</th><th class="num">elements</th><th class="num">mattes</th><th>elements without a matte</th></tr>'+['A','B'].map(s=>{const p=dv.photos[s],t=dv.tables[s]||{},m=dv.mattes[s]||{};return '<tr><td><span class="label d-side '+s.toLowerCase()+'">'+s+'</span></td><td>'+esc(p.name)+'</td><td class="data">'+esc(p.sha256.slice(0,16))+'…</td><td class="num">'+esc(p.bytes)+'</td><td class="num">'+esc(t.elements!=null?t.elements:'—')+'</td><td class="num">'+esc(m.count||0)+'</td><td class="data">'+(m.missing==null?'no layer table':(m.missing.length?dIds(m.missing):'none'))+'</td></tr>';}).join('')+'</table>';
- h+='<h3 style="margin-top:16px">Overlays '+hintBtn('control.director_overlay')+'</h3><div class="d-ovctl">'+['A','B'].map(s=>'<span class="label">'+s+'</span>'+['elements','disparity'].map(k=>'<label><input type="checkbox" class="dOv" data-side="'+s+'" data-kind="'+k+'"'+(st.ov[s][k]?' checked':'')+' data-hint="control.director_overlay"> '+k+'</label>').join('')).join('')+'<label><input type="checkbox" id="dBoth"'+(st.both?' checked':'')+' data-hint="control.director_both"> both photos together</label><label class="label muted">opacity <input type="range" id="dOp" min="0" max="100" value="'+esc(st.op)+'" data-hint="control.director_opacity" aria-label="overlay opacity"></label></div>';
+ h+='<h3 style="margin-top:16px">Overlays '+hintBtn('control.director_overlay')+'</h3><div class="d-ovctl">'+['A','B'].map(s=>'<span class="label">'+s+'</span>'+['elements','disparity'].map(k=>'<label><input type="checkbox" class="dOv" data-side="'+s+'" data-kind="'+k+'"'+(st.ov[s][k]?' checked':'')+(k==='disparity'&&!dv.photos[s].disparity?' disabled':'')+' data-hint="control.director_overlay"> '+k+'</label>').join('')).join('')+'<label><input type="checkbox" id="dBoth"'+(st.both?' checked':'')+' data-hint="control.director_both"> both photos together</label><label class="label muted">opacity <input type="range" id="dOp" min="0" max="100" value="'+esc(st.op)+'" data-hint="control.director_opacity" aria-label="overlay opacity"></label></div>';
  h+='<div class="d-stacks">'+['A','B'].map(s=>dStack(s)).join('')+'</div>';
  h+='<div class="d-tables">'+['A','B'].map(s=>dElements(s)).join('')+dOverlap()+'</div>';
  return h;}
@@ -55,9 +56,10 @@ function dImport(){const v=S.view,dv=v.director,st=dSt();let h='';
 function dIds(ids){return '<span title="'+esc(ids.join(', '))+'">'+esc(ids.slice(0,8).join(', '))+'</span>'+(ids.length>8?' <details class="ids"><summary data-hint="director.photos">'+(ids.length-8)+' more</summary>'+esc(ids.slice(8).join(', '))+'</details>':'');}
 function dOvUrl(side,kind){const dv=S.view.director;return dv.overlay_url+side+'/'+kind+'.png?v='+dEnc(dv.overlay_v[side]||'');}
 function dStack(side){const v=S.view,dv=v.director,st=dSt(),p=dv.photos[side];const op=st.op/100;
- const base=p.readable?dOvUrl(side,'base'):(v.resolve?v.resolve.urls['canvas_'+side]:'');
+ // before his first marks a job by path has no layer table, so no canvas to crop to: the whole photo stands there
+ const base=!dv.tables[side]?'/api/jobs/'+dEnc(v.job.id)+'/photo/'+(side==='A'?0:1)+'.jpg':p.readable?dOvUrl(side,'base'):(v.resolve?v.resolve.urls['canvas_'+side]:'');
  if(!base)return '<figure class="d-stack"><div class="empty">cv2 reads no '+esc(p.name.split('.').pop())+': resolve the plan to see canvas_'+side+'.png</div></figure>';
- const ov=k=>dv.photos[side].npz&&st.ov[side][k]?'<img class="ov" src="'+esc(dOvUrl(side,k))+'" alt="" style="opacity:'+op+'">':'';
+ const ov=k=>dv.photos[side].npz&&(k!=='disparity'||p.disparity)&&st.ov[side][k]?'<img class="ov" src="'+esc(dOvUrl(side,k))+'" alt="" style="opacity:'+op+'">':'';
  const m=st.matte[side];const mt=m!=null?'<img class="ov" src="'+esc(dOvUrl(side,'matte_'+m))+'" alt="" style="opacity:'+op+'">':'';
  return '<figure class="d-stack '+side.toLowerCase()+'"><div class="d-pic"><img src="'+esc(base)+'" alt="'+esc(side+': '+p.name)+'">'+ov('elements')+ov('disparity')+mt+'</div><figcaption>'+esc(side)+' · '+esc(p.name)+(m!=null?' · matte of element '+esc(m)+(dElementHasMatte(side,m)?'':' (no el_'+esc(m)+'.png: the hard mask, the fallback)'):'')+(p.npz?'':' · no layers.npz: no element or disparity overlay')+'</figcaption></figure>';}
 function dElementHasMatte(side,id){const e=(S.view.director.elements[side]||[]).find(x=>x.id===id);return !!(e&&e.matte);}
@@ -177,11 +179,11 @@ function dSettings(s){if(!D_SET.includes(s.name))return null;const st=dSt(),keys
    :f('dSec','length',st.sec,'control.director_seconds','s')+f('dFps','rate',st.fps,'control.director_fps','fps')+f('dFull','full size',st.full,'control.director_full','px')+f('dTag','tag',st.tag,'control.director_tag','','named for you'))+'</div>'
   +'<p class="muted d-setline">'+(keys.length?count(keys.length,'change')+' to the plan '+hintBtn('control.director_set')+': <span class="data">'+esc(keys.join(', '))+'</span>':'The plan as written. '+hintBtn('control.director_set'))+'</p>'
   +'<details class="more" data-fold="command"'+(S.fold.command?' open':'')+'><summary data-hint="control.director_command">the command it sends</summary><div class="label muted sub">'+(s.name==='resolve'?'the next scene check':'the next 480 draft')+' '+hintBtn('control.director_command')+'</div><div class="cmd" id="dNextCmd">'+esc(dSentCommand(s))+'</div></details>';}
-function dWireSettings(){const st=dSt();dWirePick(st);[['dTag','tag'],['dSec','sec'],['dFps','fps'],['dFull','full']].forEach(([id,k])=>{const el=$('#'+id);if(el)el.oninput=()=>{st[k]=el.value;dSyncIns();};});
+function dWireSettings(){const st=dSt();dWirePick(st);[['dTag','tag'],['dSec','sec'],['dFps','fps'],['dFull','full']].forEach(([id,k])=>{const el=$('#'+id);if(el){el.oninput=()=>{st[k]=el.value;dSyncIns();};el.onchange=()=>workSync();}});
  const rl=$('#dRLong');if(rl)rl.onchange=()=>{st.rlong=parseInt(rl.value,10);dSyncIns();};}
 // The runs, which the next bar starts. An empty tag takes the next free one when a render holds the plan's plain name.
 function dTagFor(st,draft){if(st.tag)return st.tag;const c=dConcept(st),ref=st.ref||dDefaultRef();if(!ref)return '';const cid=c?c.id:((S.view.frozen_plans.find(p=>p.ref===ref)||{}).concepts||[])[0];const base=ref.split(':')[1]+'_'+cid,taken=S.view.candidates.filter(x=>x.kind===(draft?'draft':'full')).map(x=>x.name);if(!taken.includes(base))return '';let k=2;while(taken.includes(base+'-v'+k))k++;return 'v'+k;}
-function dRun(draft){const st=dSt(),k=dRenderKnobs(st,draft);k.name=dTagFor(st,draft);return postRun('render',k);}
+function dRun(draft){if(workWaits(S.view,'render'))return workStart('render',{draft:draft?480:0});const st=dSt(),k=dRenderKnobs(st,draft);k.name=dTagFor(st,draft);return postRun('render',k);}
 function dActs(s){const st=dSt(),off=st.ref||dDefaultRef()?'':'no plan names this pair';
  if(s.name==='verdict')return [{id:'dVerdictRun',label:RUN_VERB.verdict[s.latest?1:0],hint:'control.pair_verdict_run',run:()=>postRun('verdict',{})}];
  if(s.name==='resolve')return [{id:'dResolveGo',label:RUN_VERB.resolve[s.latest?1:0],hint:'control.director_resolve',off,run:()=>postRun('resolve',dResolveKnobs(st))}];
@@ -196,7 +198,7 @@ function dRender(){const v=S.view,st=dSt();dEnsurePlan(st);
  if(!v.candidates.length)return (stageOf('render').state==='running'?'<p class="muted">'+RENDERS_HERE+'</p>':'')+pairPhotos();
  return '<div id="viewerWrap"><div class="viewer"><div class="framewrap"><div class="frame" id="frameBox"></div></div><div class="vside" id="vside">'+stageHead(stageOf('render'),true)+candList()+'</div></div></div>';}
 function dWirePick(st){const pl=$('#dPlan');if(pl)pl.onchange=async()=>{dSnap(st);st.ref=pl.value;st.pv=null;st.set={};st.cid=null;try{await dLoadPlan(st,pl.value);}catch(e){st.err=e.message;}dRedraw();renderInspector();};
- const cs=$('#dConcept');if(cs)cs.onchange=()=>{dSnap(st);st.cid=cs.value;st.set={};dRedraw();renderInspector();};}
+ const cs=$('#dConcept');if(cs)cs.onchange=()=>{dSnap(st);st.cid=cs.value;st.set={};workSync();dRedraw();renderInspector();};}
 function dWireSide(){const rr=$('#dReRender');if(rr)rr.onclick=()=>busy(rr,()=>{const st=dSt(),k=dClone(S.render.record_knobs);k.name=dTagFor(st,S.render.kind==='draft');return postRun('render',k);});}
 function dRenderKnobs(st,draft){const c=dConcept(st);return {plan:st.ref||dDefaultRef(),concept:c?c.id:'',name:st.tag,draft:draft?480:0,max_long:parseInt(st.full,10)||1920,seconds:parseFloat(st.sec),fps:parseInt(st.fps,10),set:dAllSet(st)};}
 // ---------------------------------------------------------------- page and grades
@@ -243,6 +245,10 @@ function dPicks(st,n){const v=S.view,r=v.rounds.find(x=>x.n===n),g=dGr(st,n),cli
  const best={};[...new Set(r.candidates.map(nm=>dSplit(nm).stem))].forEach(sm=>{best[sm]=g.best[sm]||'none';});
  return {round:n,picks:{date:new Date().toISOString(),page:(stageOf('page').latest_knobs||{}).key||(v.job.id+'_r'+n),best,clips},text:g.text};}
 // ---------------------------------------------------------------- the wiring of every panel of this file
+// the --set rows, in the plan panel and in the editor's properties
+function dWireSet(p){const st=dSt();
+ p.querySelectorAll('.dSetOn').forEach(el=>el.onchange=()=>{dSnap(st);const key=el.dataset.set;if(!el.checked){delete st.set[key];}else{const val=$('#'+el.dataset.row);const x=val?dReadSet(val):null;st.set[key]=x;}dRedraw();});
+ p.querySelectorAll('.dSetVal').forEach(el=>el.onchange=()=>{dSnap(st);st.set[el.dataset.set]=dReadSet(el);dRedraw();});}
 function dWire(){const v=S.view,st=dSt();const p=$('#panel');
  if(S.stage==='plan')dWirePick(st);const any=$('#dAny');if(any)any.ontoggle=()=>{st.any=any.open;};
  // import
@@ -257,9 +263,8 @@ function dWire(){const v=S.view,st=dSt();const p=$('#panel');
  p.querySelectorAll('.d-bar').forEach(b=>{b.onpointerdown=dDragStart;b.onkeydown=e=>dBarKey(e,b);});
  p.querySelectorAll('.dMute').forEach(b=>b.onchange=()=>{dSnap(st);const k=b.dataset.name+'.skip';if(b.checked)st.set[k]=true;else delete st.set[k];dRedraw();});
  p.querySelectorAll('.dSolo').forEach(b=>b.onchange=()=>{dSnap(st);c.beats.forEach(x=>{if(b.checked&&x.name!==b.dataset.name)st.set[x.name+'.skip']=true;else delete st.set[x.name+'.skip'];});dRedraw();});
+ dWireSet(p);
  p.querySelectorAll('.dKnob').forEach(el=>el.onchange=()=>{const k=c.knobs[+el.id.slice(2)];let x;if(el.type==='checkbox')x=el.checked;else if(el.getAttribute('inputmode')==='decimal'){x=parseFloat(el.value);if(isNaN(x))x=k.default;}else{try{x=JSON.parse(el.value);}catch(e){x=el.value;}}dSnap(st);dSetKey(st,k.set_key,k.base,dSetPath(dEff(st,k.set_key,k.base),k.path,x));dRedraw();});
- p.querySelectorAll('.dSetOn').forEach(el=>el.onchange=()=>{dSnap(st);const key=el.dataset.set;if(!el.checked){delete st.set[key];}else{const val=$('#'+el.dataset.row);const x=val?dReadSet(val):null;st.set[key]=x;}dRedraw();});
- p.querySelectorAll('.dSetVal').forEach(el=>el.onchange=()=>{dSnap(st);st.set[el.dataset.set]=dReadSet(el);dRedraw();});
  const ex=$('#dExtra');if(ex){ex.onfocus=()=>{ex.dataset.was=st.extra;};ex.oninput=()=>{st.extra=ex.value;const cm=$('#dCmd');if(cm)cm.textContent=dCommand(st,true);};ex.onchange=()=>{const now=st.extra;st.extra=ex.dataset.was||'';dSnap(st);st.extra=now;dRedraw();};}
  const lr=$('#dLastRound');if(lr)lr.onclick=()=>{const l=c&&c.last_round;if(!l)return;dSnap(st);Object.entries(l.knobs||{}).forEach(([k,x])=>{st.set[k]=x;});setMsg('loaded '+Object.keys(l.knobs||{}).length+' knobs from '+l.from,'ok');dRedraw();};
  // "clear all knobs" asks first, in the row: "no" holds the focus, Escape answers no (critique B, P2 8)
@@ -284,9 +289,19 @@ const D_REVIEW={hints:{ask:'control.request_skeptic',build:'control.director_pag
  again:v=>({say:'Change the plan, then look at a draft.',act:dActs(stageIn(v,'render'))[0]}),
  save:async n=>{const g=dGr(dSt(),n);if(!g.touched){setMsg(g.seeded?'These are your picks of round '+g.from+'. Change one or type your words, then save.':'Tick a box, choose the best or type your words first.','bad');const el=document.querySelector('.dgText[data-round="'+n+'"]');if(el)el.focus();return null;}return sendReview('/picks',dPicks(dSt(),n),()=>'Round '+n+' is graded: the picks file is saved, with your words as you typed them.');},
  skip:n=>sendReview('/picks',{round:n,ungraded_by_his_word:true},()=>skippedSays(n))};
+// a job made from two picked photos starts without a plan: his marks make the first one, by rule (jobs/marks_plan.py)
+function dNoPlan(v){const m=v.director.painted.marked;return {key:'noplan',stage:'plan',say:m?'Make the first plan from your marks.':'Mark what becomes what on the two photos.',why:m?'It is made by rule. When your marks do not decide one, it says why.':'Paint most of photo A and the window it should sit in on photo B, in one colour. Two suns or lamps work too.',act:dMarksAct(v)};}
+function dMarksAct(v){return {id:'dFromMarks',label:'make a plan from your marks',hint:'control.director_from_marks',off:v.director.painted.marked?'':'you have marked nothing yet',run:dFromMarks};}
+async function dFromMarks(){const id=S.view.job.id,r=await api('/api/jobs/'+dEnc(id)+'/director/plan_from_marks',{});if(!S.view||S.view.job.id!==id)return;
+ const st=dSt();dSnap(st);st.set={};st.pv=null;st.cid=null;st.ref=r.ref;S.sig=null;await openJob(id,true);
+ setMsg([r.why].concat(r.notes,[r.words],r.left.map(x=>'Not in the plan: '+x.name+', '+x.why+'.')).join(' '));}
+// single frames of the clip as it is set now, without a draft: [{frame, url, made}] (POST director/frames; runner/preview.py).
+// The server reads the stored changes, so a caller waits for its change to be saved first. A question a newer one overtook
+// rejects with extra.superseded, which a caller drops.
+async function dPreviewFrames(frames){return (await api('/api/jobs/'+dEnc(S.view.job.id)+'/director/frames',{frames})).frames;}
 // the next bar's rows: a draft first (the scene check beside it), the full render, then the review rows (next.js)
 function dNext(v,p){const now=runningRow(v)||failedRow(v,p);if(now)return now;const s=stageIn(v,'render'),[draft,full]=dActs(s);
- if(!v.frozen_plans.length&&!v.plans.length)return {key:'noplan',stage:'plan',say:'No plan names this pair yet.',why:'A Claude session writes one; the job can render once the plan names this pair.'};
+ if(!v.frozen_plans.length&&!v.plans.length)return dNoPlan(v);
  const c=dConcept(dSt()),cid=c?c.id:((v.frozen_plans[v.frozen_plans.length-1]||{}).concepts||[''])[0];
  if(!v.candidates.length)return {key:'draft',stage:'render',say:'Look at a quick draft'+(cid?' of '+cid:'')+'.',why:c?dFirst(c.idea):'A draft is small and stays off the review page.',act:draft,also:dActs(stageIn(v,'resolve'))};
  if(draftWaits(v)||!v.candidates.some(x=>x.kind==='full'))return {key:'full',stage:'render',say:'The draft is ready.',why:FULL_WHY,act:full,also:[{id:'editPlan',label:'change the plan',hint:'control.next_fix',run:()=>goStage('plan')}]};
@@ -360,9 +375,11 @@ function dRecord(r){const pv=r.provenance||{};let h='<section><h3>Provenance</h3
 // ---------------------------------------------------------------- the new-job form: a pair a plan names
 // its own form under #flowForms, so the pair's form there survives it, and closeForms() first (critique B, minor 1)
 async function dNewJob(){let f=$('#dNewForm');
- if(!f){$('#flowForms').insertAdjacentHTML('beforeend','<div id="dNewForm" class="newform" hidden><div class="field wide"><label class="label" for="dPair">a photo pair with a plan</label><select id="dPair" data-hint="control.director_pair"><option value="">loading…</option></select><div id="dPairInfo" class="muted small"></div></div><div class="acts"><button class="btn primary" id="dNewGo" data-hint="control.director_new_job">start the clip</button><button class="btn ghost" id="dNewCancel" data-hint="control.director_new_job">cancel</button></div><div id="dNewErr" class="formerr" role="alert"></div></div>');
+ if(!f){$('#flowForms').insertAdjacentHTML('beforeend','<div id="dNewForm" class="newform" hidden><div class="field wide"><label class="label" for="dPair">a photo pair with a plan</label><select id="dPair" data-hint="control.director_pair"><option value="">loading…</option></select><div id="dPairInfo" class="muted small"></div></div><div class="field"><span class="label">or photo A of your own '+hintBtn('control.director_photos')+'</span><div id="dPa" tabindex="-1"></div></div><div class="field"><span class="label">and photo B</span><div id="dPb" tabindex="-1"></div></div><div class="acts"><button class="btn primary" id="dNewGo" data-hint="control.first_cut">make a first cut</button><button class="btn ghost" id="dNewCancel" data-hint="control.director_new_job">cancel</button></div><div id="dNewErr" class="formerr" role="alert"></div></div>');
   f=$('#dNewForm');$('#dNewCancel').onclick=()=>closeForms(true);
-  const go=$('#dNewGo');go.onclick=()=>busy(go,()=>makeJob($('#dNewErr'),{flow:'director',pair:$('#dPair').value},null,{fixture:'#dPair'}));}
+  [['#dPa','photo A','prompt.photo_a'],['#dPb','photo B','prompt.photo_b']].forEach(([q,w,prompt])=>drawPicked($(q),[],{kind:'photo',prompt,label:'choose '+w+'…',aria:w,onpick:()=>clearErr($(q))}));
+  // two photos of his own win over the pair in the list; one alone is refused at the field that is empty
+  const go=$('#dNewGo');go.onclick=()=>busy(go,()=>{const a=$('#dPa').picked[0]||'',b=$('#dPb').picked[0]||'';return makeJob($('#dNewErr'),a||b?{flow:'director',a,b}:{flow:'director',pair:$('#dPair').value},null,{fixture:'#dPair',a:'#dPa',b:'#dPb'});});}
  openForm('director',f,'#dPair');const sel=$('#dPair');if(sel.dataset.loaded)return;
  let pairs=[];try{pairs=await api('/api/pairs');}catch(e){$('#dNewErr').textContent=e.message;return;}
  const ph=p=>p.photos?['A','B'].map(s=>{const x=p.photos[s];return s+' '+x.file+(x.layers?' · '+x.elements+' elements, '+x.mattes+' mattes':' · no layer table');}).join('; '):(p.missing||'photos missing');
@@ -372,7 +389,7 @@ const DIR_BODIES={import:dImport,verdict:dVerdict,resolve:dResolve,plan:dPlan,re
 Object.assign(flowEntry('director'),{
  panels:Object.assign(Object.fromEntries(Object.entries(DIR_BODIES).map(([k,f])=>[k,dBody(k,f)])),{skeptic:panelSkeptic,page:dPage,grades:dGrades}),
  wire:dWire,sources:dSources,candRow:dCandRow,plots:dPlots,measures:dMeasures,record:dRecord,newJob:dNewJob,inputsWord:'photos',hosts:['render'],
- start:{order:3,title:'Direct a planned clip',takes:'a photo pair that a written plan names',word:'directed clip'},
+ start:{order:3,title:'Direct a planned clip',takes:'a photo pair with a plan, or two photos you mark',word:'directed clip'},
  groups:[['Prepare',['import','resolve']],['Make',['plan','render']],['Judge',['skeptic','page','grades']]],next:dNext,acts:dActs,review:D_REVIEW,
  settings:dSettings,wireSettings:dWireSettings,runKnobs:dRunKnobs,candActs:dCandActs,wireSide:dWireSide,
  graph:{hosts:['render'],cost:{resolve:'A new folder under resolve/; nothing goes stale',render:'A new 480 draft under the tag the render panel holds',verdict:'The verdict folder is replaced'}}});

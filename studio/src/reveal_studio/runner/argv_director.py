@@ -12,9 +12,16 @@ stages (Reveal's verdict) never reach this module: runner.argv.argv_for routes t
 
 Before the script starts: the concept is checked against the plan (director_render.py renders the first concept for an
 unknown name, D:2095), a `--set` key that reaches no frame is refused (registry/director.set_key_problem), and fewer
-than 3 frames are refused (the measures index steps[1], D:2052). The layer and matte roots come from the settings on
-every resolve and render. The record keeps the plan's full sha256 (info.json keeps 16 characters) and the md5 of
-transitions.py, which the renderer imports.
+than 3 frames are refused (the measures index steps[1], D:2052). The plan's pair is the job's. The layer and matte roots
+are the ones the job recorded, or the tables made from his marks when the job or the plan needs them (`roots_of`, which
+makes them first when the marks are newer; runner/tables.py). A job made from two picked photos passes both files
+(`--photo-a`, `--photo-b`); a catalogued one passes neither, since the renderer finds them in fixtures/ by the pair's
+name. The record keeps the plan's full sha256 (info.json keeps 16 characters) and the md5 of transitions.py, which the
+renderer imports.
+
+A plan's render folder carries the name its line of saved plans began with: a frozen plan's stem, or, for a plan made in
+the job, that first plan's own name (2026-12-27). director_page.py reads plans from scripts/research/plans/ only, so the
+page stage is refused while a full render of the second kind stands in run/ (backlog T110).
 """
 
 from __future__ import annotations
@@ -22,6 +29,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -30,10 +38,11 @@ from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, inside, md5_file, read_json, rel, sha256_file, write_json
 from reveal_studio.jobs.candidates import candidates, rounds
 from reveal_studio.jobs.plans import resolve_plan
-from reveal_studio.jobs.store import job_root
+from reveal_studio.jobs.store import by_path, job_root
 from reveal_studio.registry.director import set_key_problem
 from reveal_studio.registry.schema import NAME_RE
 from reveal_studio.runner.argv import Argv, ScriptFlags, flags_of, script_rel
+from reveal_studio.runner.tables import Tables, shared_roots, tables_for
 
 TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*$")
 """A render's tag: letters, digits and dashes, no underscore (director_page.py:44 splits the folder at its last
@@ -50,6 +59,13 @@ def director_plan(settings: Settings, d: Path, ref: Any) -> tuple[Path, Json]:
     if not isinstance(plan, dict) or not isinstance(plan.get("concepts"), list) or not plan["concepts"]:
         raise StudioError(f"{rel(path, settings.root)} holds no concepts", 400)
     return path, plan
+
+
+def check_pair(plan: Json, job: Json) -> None:
+    """Refuses (400) a plan of another pair: the renderer names the tables, and a catalogued pair's photos, by the
+    plan's pair, so such a plan would render other photos into this job."""
+    if plan.get("pair") != job.get("pair"):
+        raise StudioError(f"the plan is for the pair {plan.get('pair')}, this job is {job.get('pair')}", 400)
 
 
 def concept_of(plan: Json, path: Path, name: Any) -> Json:
@@ -78,31 +94,53 @@ def check_set(knobs: Json, concept: Json) -> None:
 
 
 def frozen_stem(settings: Settings, path: Path) -> str:
-    """The frozen stem a render folder carries: a frozen plan's own; a plan saved in the job, its source's, because
-    director_page.py reads the plan by the folder's stem from scripts/research/plans/ only (P:18, P:58-65)."""
+    """The stem a render folder carries. A frozen plan's is its own. A plan saved in the job follows `provenance.from`
+    from plan to plan: to the frozen plan it began with, because director_page.py reads the plan by that stem
+    (P:18, P:58-65), else to the first plan made in the job, whose name every later version then keeps."""
     frozen = settings.director_plans.resolve()
-    if path.resolve().parent == frozen:
-        return path.stem
-    src = ((read_json(path) or {}).get("provenance") or {}).get("from")
-    if isinstance(src, str) and src:
-        p = settings.root / src
-        if p.resolve().parent == frozen and p.is_file():
-            return p.stem
-    raise StudioError(
-        "a plan saved in this job renders under its source's frozen stem (director_page.py reads "
-        "scripts/research/plans/<stem>.json); this plan's provenance names no frozen director plan",
-        400,
-    )
+    here, seen = path, {path.resolve()}
+    while here.resolve().parent != frozen:
+        src = ((read_json(here) or {}).get("provenance") or {}).get("from")
+        up = settings.root / src if isinstance(src, str) and src else None
+        if up is None or not up.is_file() or up.resolve() in seen:
+            break
+        here = up
+        seen.add(up.resolve())
+    if here.resolve().parent != frozen and (frozen / f"{here.stem}.json").is_file():
+        raise StudioError(
+            f"the plan {here.stem} has the name of a frozen plan and does not come from it: the review page would show "
+            "the frozen one. Save it under another name",
+            400,
+        )
+    return here.stem
 
 
-def roots_flags(settings: Settings) -> list[str]:
-    """--layers-dir and --mattes-dir from the settings, on every resolve and render (D:2089-2092)."""
-    return [
-        "--layers-dir",
-        rel(settings.layers_dir, settings.root),
-        "--mattes-dir",
-        rel(settings.mattes_dir, settings.root),
-    ]
+@dataclass(frozen=True)
+class Roots:
+    """What a resolve, a render or a preview reads beside the plan: the layer tables, the mattes, and the two photos
+    when the renderer cannot find them by the pair's name. `tables` is set when they came from his marks."""
+
+    layers: Path
+    mattes: Path
+    photos: tuple[str, str] | None
+    tables: Tables | None
+
+
+def roots_of(settings: Settings, d: Path, job: Json, concept: Json, table: Json) -> Roots:
+    """The roots for one concept with one `--set` table. The tables of his marks are made here when they changed."""
+    photos = None
+    if by_path(job):
+        by = {i["role"]: i for i in job["inputs"]}
+        photos = (str(by["A"].get("link") or by["A"]["path"]), str(by["B"].get("link") or by["B"]["path"]))
+    own = tables_for(settings, d, job, concept, table)
+    layers, mattes = (own.layers, own.mattes) if own else shared_roots(settings, job)
+    return Roots(layers, mattes, photos, own)
+
+
+def roots_flags(settings: Settings, roots: Roots) -> list[str]:
+    """--layers-dir and --mattes-dir on every resolve and render (D:2089-2092), and the photos of a job by path."""
+    out = ["--layers-dir", rel(roots.layers, settings.root), "--mattes-dir", rel(roots.mattes, settings.root)]
+    return out + (["--photo-a", roots.photos[0], "--photo-b", roots.photos[1]] if roots.photos else [])
 
 
 def set_flags(stage: Json, knobs: Json) -> list[str]:
@@ -115,9 +153,9 @@ def _photo(job: Json, role: str) -> Json | None:
     return next((i for i in job.get("inputs") or [] if i.get("role") == role), None)
 
 
-def read_inputs(settings: Settings, job: Json, plan_path: Path, concept: Json) -> list[Json]:
-    """What a resolve or a render reads: the plan (full sha256), transitions.py (md5), the two photos as the renderer
-    finds them under fixtures/ and the helper pictures the concept names."""
+def read_inputs(settings: Settings, job: Json, plan_path: Path, concept: Json, roots: Roots) -> list[Json]:
+    """What a resolve or a render reads: the plan (full sha256), transitions.py (md5), the two photos, the helper
+    pictures the concept names, and the tables of his marks with the argv that made them."""
     out: list[Json] = [{"path": rel(plan_path, settings.root), "sha256": sha256_file(plan_path)}]
     if settings.transitions.is_file():
         out.append({"path": rel(settings.transitions, settings.root), "md5": md5_file(settings.transitions)})
@@ -129,6 +167,8 @@ def read_inputs(settings: Settings, job: Json, plan_path: Path, concept: Json) -
         p = settings.root / h
         if p.is_file():
             out.append({"path": h, "sha256": sha256_file(p), "helper": True})
+    if roots.tables:
+        out.append(roots.tables.as_input(settings.root))
     return out
 
 
@@ -149,10 +189,12 @@ def argv_resolve(
     settings: Settings, flags: ScriptFlags, stage: Json, d: Path, job: Json, knobs: Json, rec_dir: Path
 ) -> Argv:
     plan_path, plan = director_plan(settings, d, knobs.get("plan"))
+    check_pair(plan, job)
     concept = concept_of(plan, plan_path, knobs.get("concept"))
     check_set(knobs, concept)
     tag = rec_dir.name.replace(f"_{stage['name']}", "", 1)
     out_final, out_part = d / "resolve" / tag, d / "resolve" / (tag + ".part")
+    roots = roots_of(settings, d, job, concept, knobs.get("set") or {})
     argv = [
         str(settings.python),
         script_rel(settings, stage["script"]),
@@ -164,13 +206,13 @@ def argv_resolve(
         "--max-long",
         str(int(knobs.get("max_long") or 1920)),
         *set_flags(stage, knobs),
-        *roots_flags(settings),
+        *roots_flags(settings, roots),
     ]
-    return argv, out_final, out_part, read_inputs(settings, job, plan_path, concept)
+    return argv, out_final, out_part, read_inputs(settings, job, plan_path, concept, roots)
 
 
 def render_folder(settings: Settings, plan_path: Path, concept: Json, tag: Any) -> str:
-    """<frozen stem>_<concept>[-<tag>]: the name director_page.py reads the plan and the concept back from."""
+    """<stem>_<concept>[-<tag>]: the name director_page.py reads the plan and the concept back from."""
     cid = str(concept.get("id"))
     if not CONCEPT_RE.match(cid):
         raise StudioError(
@@ -191,6 +233,7 @@ def argv_render(
     settings: Settings, flags: ScriptFlags, stage: Json, d: Path, job: Json, knobs: Json, rec_dir: Path
 ) -> Argv:
     plan_path, plan = director_plan(settings, d, knobs.get("plan"))
+    check_pair(plan, job)
     concept = concept_of(plan, plan_path, knobs.get("concept"))
     check_set(knobs, concept)
     seconds, fps = float(knobs.get("seconds", 3.0)), int(knobs.get("fps", 30))
@@ -204,6 +247,7 @@ def argv_render(
     name = render_folder(settings, plan_path, concept, knobs.get("name"))
     base = (d / "drafts") if draft > 0 else job_root(settings, job)
     out_final, out_part = base / name, base / (name + ".part")
+    roots = roots_of(settings, d, job, concept, knobs.get("set") or {})
     argv = [
         str(settings.python),
         script_rel(settings, stage["script"]),
@@ -219,9 +263,9 @@ def argv_render(
         str(fps),
         *set_flags(stage, knobs),
         "--progress",
-        *roots_flags(settings),
+        *roots_flags(settings, roots),
     ]
-    return argv, out_final, out_part, read_inputs(settings, job, plan_path, concept)
+    return argv, out_final, out_part, read_inputs(settings, job, plan_path, concept, roots)
 
 
 def page_notes(d: Path, names: list[str], given: Any) -> Json:
@@ -258,6 +302,12 @@ def argv_page(
     root = job_root(settings, job)
     full = [c for c in candidates(settings, d, job) if c["kind"] == "full"]
     names = [c["name"] for c in full]
+    # director_page.py lists every folder of run/ and opens scripts/research/plans/<stem>.json for each
+    own = [n for n in names if not (settings.director_plans / f"{n.rpartition('_')[0]}.json").is_file()]
+    if own:
+        raise StudioError(
+            f"the page script reads frozen plans only, and {', '.join(own)} came from a plan made in this job", 409
+        )
     write_json(rec_dir / "notes.json", page_notes(d, names, knobs.get("notes") or {}))
     n = len(rounds(d)) + 1
     argv = [

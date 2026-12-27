@@ -14,12 +14,23 @@ owner_pid=""
 if [ -f "$ROOT/benchmarks/runs/studio.lock" ]; then
   owner_pid="$(awk '{for(i=1;i<=NF;i++) if($i=="pid") print $(i+1)}' "$ROOT/benchmarks/runs/studio.lock")"
 fi
+# The owner's server may run under a wrapper (`uv run reveal-studio serve` from `make -C studio run`):
+# the wrapper is its parent, and ending the parent ends his server. Every ancestor of his pid is kept.
+owner_chain=" "
+if [ -n "$owner_pid" ]; then
+  p="$owner_pid"
+  while [ -n "$p" ] && [ "$p" != "1" ] && [ "$p" != "0" ]; do
+    owner_chain="$owner_chain$p "
+    p="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')"
+  done
+fi
+is_owner() { case "$owner_chain" in *" $1 "*) return 0;; esac; return 1; }
 me=$$
 found=0
 while IFS= read -r line; do
   pid="$(echo "$line" | awk '{print $1}')"
   [ "$pid" = "$me" ] && continue
-  [ -n "$owner_pid" ] && [ "$pid" = "$owner_pid" ] && { echo "kept   $line   (the owner's studio server, port $OWNER_PORT)"; continue; }
+  is_owner "$pid" && { echo "kept   $line   (the owner's studio server or its wrapper, port $OWNER_PORT)"; continue; }
   if echo "$line" | grep -qE "reveal-studio serve|reveal_studio" && echo "$line" | grep -qE -- "--port $OWNER_PORT( |$)"; then
     echo "kept   $line   (a studio server on the owner's port $OWNER_PORT)"; continue
   fi
@@ -34,7 +45,7 @@ if [ "${1:-}" = "--stop" ] && [ "$found" -gt 0 ]; then
   sleep 5
   ps -axo pid=,command= | grep -E "$PATTERN" | grep -vE "session_sweep|grep -E" | while IFS= read -r line; do
     pid="$(echo "$line" | awk '{print $1}')"
-    [ -n "$owner_pid" ] && [ "$pid" = "$owner_pid" ] && continue
+    is_owner "$pid" && continue
     kill -9 "$pid" 2>/dev/null && echo "killed  $line"
   done
 fi

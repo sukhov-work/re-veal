@@ -13,10 +13,13 @@ Subcommands
   warmup                 download the weights ONCE into benchmarks/runs/2026-10-17/mattes/hf_home/
                          and write MATTE_MANIFEST.json (repo, revision, sha256 per file, date).
   run PHOTO [--ids ..] [--min-share 0.002] [--band-px N] [--device cpu|mps] [--repo ..]
-      [--lattice-ids ..]
+      [--lattice-ids ..] [--out DIR] [--layers-dir DIR] [--photo-file FILE]
                          offline (HF_HUB_OFFLINE=1, TRANSFORMERS_OFFLINE=1); refuses without the
                          manifest or on a sha256 mismatch. Writes <photo>/el_<id>.png (uint8 alpha,
                          canvas W x H) and <photo>/mattes.json.
+                         --layers-dir reads another root of layer tables, --photo-file the photo itself in place
+                         of fixtures/<PHOTO>.* (both 2026-12-27, for a table made from painted marks); with
+                         either, --out is needed, so no matte lands among the catalogued ones.
   sheet PHOTO --ids ..   contact sheet <photo>/sheet.jpg: photo crop | red hard edge | matte.
   check-crop PHOTO       <photo>/crop_check.jpg: element-map edges over the cover crop.
 
@@ -111,13 +114,14 @@ def find_fixture(photo):
     sys.exit(f"matte_source: no fixture for {photo} under fixtures/")
 
 
-def load_canvas(photo):
+def load_canvas(photo, layers=None, photo_file=None):
     sys.path.insert(0, str(ROOT))
     import transitions as T
-    lj = json.loads((LAYERS / photo / "layers.json").read_text())
+    layers = Path(layers) if layers else LAYERS
+    lj = json.loads((layers / photo / "layers.json").read_text())
     W, H = lj["canvas"]
-    img = T.cover(T.load_image_rgb(find_fixture(photo)), W, H)
-    el = np.load(LAYERS / photo / "layers.npz")["element"]
+    img = T.cover(T.load_image_rgb(photo_file or find_fixture(photo)), W, H)
+    el = np.load(layers / photo / "layers.npz")["element"]
     assert el.shape == (H, W), (el.shape, W, H)
     return img, el, lj
 
@@ -215,7 +219,9 @@ def matte_element(model, device, img, el, eid, r, lattice=False):
 
 
 def cmd_run(args):
-    img, el, lj = load_canvas(args.photo)
+    if (args.layers_dir or args.photo_file) and not args.out:
+        sys.exit("matte_source: --layers-dir and --photo-file need --out: the default folder holds the catalogued mattes")
+    img, el, lj = load_canvas(args.photo, args.layers_dir, args.photo_file)
     H, W = el.shape
     r = args.band_px or max(4, int(round(0.01 * min(W, H))))
     els = {e["id"]: e for e in lj["elements"]}
@@ -361,6 +367,8 @@ def main():
                    help="ids whose filled mask is a lattice: dark core + bright background seeds")
     r.add_argument("--repo", default=REPOS[0], choices=REPOS)
     r.add_argument("--out", default="")
+    r.add_argument("--layers-dir", default="", help="the layer tables' root (default benchmarks/runs/2026-09-28/layers_v3)")
+    r.add_argument("--photo-file", default="", help="the photo's file, in place of fixtures/<PHOTO>.*")
     s = sp.add_parser("sheet")
     s.add_argument("photo")
     s.add_argument("--ids", type=int, nargs="+", required=True)

@@ -37,7 +37,7 @@ HINTS: dict[str, dict[str, Any]] = {
     "control.pair_create": H("Makes the job: links the two photos, hashes them, and opens the job on its import."),
     # the panels' controls
     "control.pair_relation_run": H(
-        "Runs transitions.py pair on A and B at 480 px for one second (about 2 s on this laptop): the class, the method and the correspondence it reports. A rerun replaces relation/.",
+        "Runs transitions.py pair on A and B at 1920 px for three frames (about 2 s on this laptop): the class, the method and the correspondence it reports. A rerun replaces relation/.",
         stage="relation",
         source=B,
     ),
@@ -108,18 +108,18 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="grades",
     ),
     # the relation panel
-    "relation.class_at_480": H(
-        "The class the relation measured on its own 480 px canvas. Class A needs 30 or more SIFT and MAGSAC++ inliers on a sane homography; at 480 px mismatch_3 found 0, against 6 at 1920. A render's report gives the class of record.",
+    "relation.class_read": H(
+        "The class the relation measured, and the size it was read at. Class A needs 30 or more SIFT and MAGSAC++ inliers on a sane homography. Jobs made before 2026-12-27 were read at 480 px, where three of 21 related pairs read as class B.",
         stage="relation",
         source="transitions.py:834-835; fixtures/MANIFEST.md",
     ),
     "relation.class_differs": H(
-        "This render's report reads another class than the relation at 480 px: a pair near the 30-inlier floor routes by the canvas it runs on. Look at the render's own class and method.",
+        "This render's report reads another class than the relation: a pair near the 30-inlier floor routes by the canvas it runs on. Look at the render's own class and method.",
         stage="render",
         source=B,
     ),
     "relation.frames": H(
-        "A and B as the relation decoded them: frames 0 and n-1 of its 480 px mp4, on the cover-cropped canvas. cv2 reads no HEIC, so the studio shows the photos through the relation.",
+        "A and B as the relation decoded them: frames 0 and n-1 of its mp4, on the cover-cropped canvas. cv2 reads no HEIC, so the studio shows the photos through the relation.",
         stage="relation",
         source=B,
     ),
@@ -192,7 +192,7 @@ HINTS: dict[str, dict[str, Any]] = {
         source=T + "; transitions.py:836-837",
     ),
     "report.median_disp_px": H(
-        "The median displacement from A to B in canvas px: 24.71 px for the relation of mismatch_3 at 480 px.",
+        "The median displacement from A to B in canvas px: 121.92 px for the relation of mismatch_3 at 1920 px.",
         source=T + "; transitions.py:903-905",
     ),
     "report.mean_certainty": H(

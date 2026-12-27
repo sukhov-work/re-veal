@@ -68,6 +68,8 @@ def test_job_view_has_every_key_the_page_reads(runner: Runner, rendered: tuple[P
         "probe",
         "graph",
         "look",  # 2026-12-27: the second look's runs, and why none can start
+        "work",  # 2026-12-27: how many changes wait for a render, and the base (tests/test_work.py)
+        "chain",  # 2026-12-27: the chain of runs, or None (tests/test_chain.py)
         "page",
         "owner_frames",
         "script_flags",

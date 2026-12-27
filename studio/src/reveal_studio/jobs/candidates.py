@@ -34,7 +34,7 @@ def loop_candidates(settings: Settings, d: Path, job: Json) -> list[Json]:
     """Every render of the sequence: the full ones under <root>/<seq>/, the drafts under <root>/drafts/<seq>/ or
     <root>/drafts/. A `.part` folder is a render still running and is skipped. Each candidate carries `dir`."""
     root, seq = job_root(settings, job), job["seq"]
-    verd = verdicts(d)
+    verd = {k: verdicts(d, k) for k in ("full", "draft")}
     out = []
     pairs = [(root / seq, "full"), (root / "drafts" / seq, "draft"), (root / "drafts", "draft")]
     seen = set()
@@ -49,7 +49,7 @@ def loop_candidates(settings: Settings, d: Path, job: Json) -> list[Json]:
                 continue
             seen.add(v)
             plan = read_json(v / "plan.json", {}) or {}
-            vd = verd.get(v.name) if kind == "full" else None
+            vd = _verdict_on(verd[kind].get(v.name), kind, m.get("md5_mp4"))
             c: Json = {
                 "name": v.name,
                 "kind": kind,
@@ -129,7 +129,7 @@ def spec_candidates(settings: Settings, d: Path, job: Json, spec: Json) -> list[
     that writes this spec's renders, copied onto each, and `clip`, the terminal file's block that holds the mp4's own
     frame count and size."""
     root, seq = job_root(settings, job), job["seq"]
-    verd = verdicts(d)
+    verd = {k: verdicts(d, k) for k in ("full", "draft")}
     made = {r["out_final"]: r for r in records(d) if r.get("state") == "done" and r.get("out_final")}
     out: list[Json] = []
     seen: set[Path] = set()
@@ -143,7 +143,7 @@ def spec_candidates(settings: Settings, d: Path, job: Json, spec: Json) -> list[
             if not isinstance(t, dict) or v in seen:
                 continue
             seen.add(v)
-            out.append(_spec_candidate(settings, d, spec, v, kind, t, made.get(rel(v, settings.root)), verd))
+            out.append(_spec_candidate(settings, d, spec, v, kind, t, made.get(rel(v, settings.root)), verd[kind]))
     return out
 
 
@@ -169,7 +169,7 @@ def _spec_candidate(
     canvas = t.get("canvas") or clip.get("size")
     draft = _draft_of(kind, knobs, canvas)
     reviewed = kind == "full" and spec.get("review", True)
-    vd = verd.get(v.name) if reviewed else None
+    vd = _verdict_on(verd.get(v.name), kind, md5) if reviewed or kind == "draft" else None
     c: Json = {
         "name": v.name,
         "kind": kind,
@@ -192,7 +192,7 @@ def _spec_candidate(
         c["stage"] = spec["stage"]
     c.update({k: t.get(k) for k in spec.get("fields") or []})
     c.update({k: knobs.get(k) for k in spec.get("record_knobs") or []})
-    if vd and vd.get("judged_md5") != md5:
+    if reviewed and vd and vd.get("judged_md5") != md5:
         c["unjudged_reason"] = "the render changed after the verdict (judged md5 differs)"
     elif not vd and reviewed:
         c["unjudged_reason"] = "no skeptic verdict for this candidate"
@@ -208,13 +208,28 @@ def candidate(settings: Settings, d: Path, job: Json, kind: str, name: str) -> J
     raise StudioError(f"no {kind} render {name}", 404)
 
 
-def verdicts(d: Path) -> dict[str, Json]:
-    """The latest skeptic verdict per candidate, merged over answers/skeptic_*.json in time order."""
+def _verdict_on(vd: Json | None, kind: str, md5: Any) -> Json | None:
+    """The verdict a render carries. A full render keeps one that was given on an earlier file of its name, which then
+    reads as unjudged; a draft carries only the verdict on this very clip."""
+    return vd if vd is None or kind == "full" or vd.get("judged_md5") == md5 else None
+
+
+def kinds_of(request: Any) -> dict[str, str]:
+    """A request's clips by name: a full render or a draft. A request written before 2026-12-27 names no kind and asks
+    about full renders."""
+    return {c.get("name"): c.get("kind") or "full" for c in (request or {}).get("candidates") or []}
+
+
+def verdicts(d: Path, kind: str = "full") -> dict[str, Json]:
+    """The latest skeptic verdict per clip of one kind, merged over answers/skeptic_*.json in time order. An answer
+    names a clip by its name; the request it answers says whether that is a full render or a draft, so the verdict on a
+    draft never stands on the full render of its name (2026-12-27)."""
     out: dict[str, Json] = {}
     for a in sorted((d / "answers").glob("skeptic_*.json")):
         ans = read_json(a) or {}
+        asked = kinds_of(read_json(d / "requests" / a.name))
         for name, v in (ans.get("candidates") or {}).items():
-            if isinstance(v, dict) and v.get("verdict") in VERDICTS:
+            if isinstance(v, dict) and v.get("verdict") in VERDICTS and asked.get(name, "full") == kind:
                 out[name] = {
                     "verdict": v["verdict"],
                     "judged_md5": v.get("judged_md5"),
@@ -239,8 +254,10 @@ def requests_of(settings: Settings, d: Path) -> list[Json]:
     later, answered one covers is `superseded`: its clips have their verdicts, so it waits for nothing (2026-12-27; a
     second look that was stopped and asked for again with other words would stand open for good)."""
     out: list[Json] = []
+    clips: list[set[tuple[str, str]]] = []
     for rq in sorted((d / "requests").glob("*.json")):
         r = read_json(rq) or {}
+        clips.append(set(kinds_of(r).items()))
         ans = d / "answers" / rq.name
         age = round((dt.datetime.now() - dt.datetime.fromtimestamp(rq.stat().st_mtime)).total_seconds())
         out.append(
@@ -258,6 +275,6 @@ def requests_of(settings: Settings, d: Path) -> list[Json]:
             }
         )
     for i, q in enumerate(out):
-        later = [x for x in out[i + 1 :] if x["answered"] and x["kind"] == q["kind"]]
-        q["superseded"] = not q["answered"] and any(set(q["candidates"]) <= set(x["candidates"]) for x in later)
+        later = [k for k in range(i + 1, len(out)) if out[k]["answered"] and out[k]["kind"] == q["kind"]]
+        q["superseded"] = not q["answered"] and any(clips[i] <= clips[k] for k in later)
     return out

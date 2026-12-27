@@ -14,7 +14,7 @@ other job. Every `serve` start reconciles the running records
 of every job of the tree (backlog T88), so the test waits until no other job has a running record before its start and
 before the full render, and skips at the restart when another job's record started meanwhile.
 
-It skips when the main venv's python, the renderer at md5 05cd6e1d…, the pair's photos at their sha256s, the layer
+It skips when the main venv's python, the renderer at md5 0318a86e…, the pair's photos at their sha256s, the layer
 tables, the mattes, the depth model's manifest or the plan's keyframe are absent. Run it alone:
 `make -C studio acceptance` runs it beside the loop's two, or
 `studio/.venv/bin/pytest tests/acceptance/test_b_director_flow.py -m acceptance -s -q` from studio/.
@@ -46,7 +46,7 @@ pytestmark = pytest.mark.acceptance
 PAIR, STEM, CONCEPT = "mismatch_3", "mismatch_3_r12", "c1"
 PLAN = f"frozen:{STEM}"
 PLAN_SHA256 = "adec1345aeb6cc96100b29c63a5e440c95ce37cadc720780207b7bc47a9e5aaa"
-RENDERER_MD5 = "05cd6e1d95adbb3c83313b98b3f43815"
+RENDERER_MD5 = "0318a86ef1965775dc63871089cfdf52"
 TRANSITIONS_MD5 = "7ef5dcae070c223e360c9c2e533df6c1"
 PHOTO_SHA256 = {
     "A": "b40d042bc390244796ecee27a9164529a7713533df0963bb6765080e444e27c9",

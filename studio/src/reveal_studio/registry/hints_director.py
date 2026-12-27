@@ -30,7 +30,13 @@ SET_HINTS: dict[str, dict[str, Any]] = {row["hint"]: _set_hint(row) for row in S
 
 CONTROL_HINTS: dict[str, dict[str, Any]] = {
     "control.director_new_job": H(
-        "Makes a director job from a fixture pair that a plan under scripts/research/plans/ names: the two photos linked as records, the layer tables and the mattes of both photos counted, the helper pictures the plans name hashed."
+        "Makes a director job from your two photos, or from a fixture pair that a written plan names. The photos are linked, never copied or changed."
+    ),
+    "control.director_photos": H(
+        "Two photos of your own in place of a fixture pair: the clip starts on photo A and ends on photo B. They have no plan yet. You mark what becomes what, and a plan is made from your marks."
+    ),
+    "control.director_from_marks": H(
+        "Makes a first plan from your marks, by rule and without a model. It knows two cases: photo A inside a window of photo B, and one light onto another. In any other case it says why your marks decide nothing."
     ),
     "control.director_pair": H(
         "The fixture pairs some director plan names, with each photo's layer table and matte count; a pair without a plan has no director job (mismatch_7, the match and fabra pairs)."

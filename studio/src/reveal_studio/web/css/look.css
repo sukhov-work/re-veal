@@ -1,0 +1,22 @@
+/* look.css: the director's proposals, a card each, in the editor's right panel and in the Judge panel (2026-12-27). */
+.proph{margin:0 0 8px}
+.prop{padding:12px 0;border-top:1px solid var(--line)}
+.proph+.prop{border-top:0;padding-top:0}
+.prop h4{margin:0 0 4px;font:600 .875rem/1.4 var(--sans)}
+.prop h4 .chip{margin-left:4px;font-weight:500}
+.prop p{margin:4px 0;font-size:.875rem;line-height:1.5;max-width:68ch}
+.prop p.small{font-size:.75rem}
+.prop ul{list-style:none;margin:8px 0;padding:0}
+.prop li{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;padding:4px 0;font-size:.8125rem;line-height:1.45}
+.prop li .data{overflow-wrap:anywhere}
+.propno{color:var(--failed)}
+.propfoot{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.propfoot .btn{padding-left:0;text-decoration:underline;text-underline-offset:3px}
+.propacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.prop.refused h4,.prop.stale h4,.prop.dismissed h4{color:var(--muted)}
+#lookDirect .lookask{flex-wrap:wrap}
+#lookDirect .btn{text-align:left}
+.lookcaps{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+/* One amber button a screen: while the director's tab holds it, the next bar's keeps its place and its words, drawn plain. */
+body:has(#inspector .btn.primary) #next .btn.primary{background:var(--raised);color:var(--text);border-color:var(--line)}
+body:has(#inspector .btn.primary) #next .btn.primary:hover{border-color:var(--line-strong)}

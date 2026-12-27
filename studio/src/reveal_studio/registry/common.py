@@ -43,7 +43,7 @@ LOOK_STAGE: dict[str, Any] = {
     "script": "second_look",
     "terminal": None,  # written in place: its output is the answer file itself, answers/<request>.json
     "identity": [],
-    "what": "Claude looks at the clips you checked, on this laptop: doubled things, faces and hands in the change, edges, pace, flashes and both ends. Each clip gets a verdict and a note. The clips' frames go to Anthropic through the account that claude is signed in with.",
+    "what": "Claude looks at the clips you checked and says what to change. Each clip gets a verdict and a note, and each proposal can be applied. Before the first clip it looks at your photos and plans. What it sees goes to Anthropic through the account that claude is signed in with.",
     "knobs": [
         K("request", "str", "", "the request this run answers: its file's name under requests/, without .json"),
         K(
@@ -53,6 +53,14 @@ LOOK_STAGE: dict[str, Any] = {
             "the Claude model that looks",
             "--model",
             choices=["claude-opus-5-6", "claude-sonnet-5-6"],
+        ),
+        K(
+            "usd",
+            "float",
+            1.0,
+            "the most this run may cost, in dollars; Claude stops there",
+            "--usd",
+            rng=[0.05, 100.0],
         ),
     ],
 }

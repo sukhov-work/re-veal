@@ -1,12 +1,20 @@
 // strip.js: the job: openJob (the poll's re-render rules, the landing stage), the stage strip in its two sizes, and the
-// switch between them and the graph. The compact strip (the default since 2026-12-26, ruling 31) is one row of tiles in
+// switch between them, the graph and the editor (editor.js; the view a job opens on since 2026-12-27). The compact strip (the default since 2026-12-26, ruling 31) is one row of tiles in
 // the flow's groups; an optional stage is a segment inside its parent's tile. The large strip is the row of 96 px
 // thumbnails before it, a branch stage (the probe, a measure, a verdict) as a short tile under its parent.
 'use strict';
-const VIEW_MODES=['strip','large','graph'];
-S.viewMode=(()=>{try{const m=localStorage.getItem('studio_view');return VIEW_MODES.includes(m)?m:'strip';}catch(e){return 'strip';}})();
+const VIEW_MODES=['editor','strip','large','graph'];
+// What this browser keeps of the screen: the view you picked and whether the rail is folded. The key is new since the editor
+// came (2026-12-27): a view kept under the old one was picked when there was no editor, so it is dropped, not read.
+S.screen=(()=>{try{localStorage.removeItem('studio_view');const m=JSON.parse(localStorage.getItem('studio_screen')||'{}');return {view:VIEW_MODES.includes(m.view)?m.view:'editor',rail:m.rail!==false};}catch(e){return {view:'editor',rail:true};}})();
+function keepScreen(){try{localStorage.setItem('studio_screen',JSON.stringify(S.screen));}catch(e){}}
+// The view on screen. A step whose panel the editor does not hold (a grade, the review page, a log) opens in the strip without
+// changing what you picked; the tab remembers it, so a reload lands on the same panel (studio_open).
+S.viewMode=(()=>{try{const o=JSON.parse(sessionStorage.getItem('studio_open')||'{}')||{};return VIEW_MODES.includes(o.view)?o.view:S.screen.view;}catch(e){return S.screen.view;}})();
+function edOn(){return S.viewMode==='editor'&&!!S.view;}
+function keepOpen(){try{sessionStorage.setItem('studio_open',JSON.stringify(Object.assign({id:S.jid,stage:S.stage},S.viewMode===S.screen.view?{}:{view:S.viewMode})));}catch(e){}}
 // the job; a job opened anew lands on the stage its next step names (next.js), so its first amber button is runnable
-async function openJob(id,keep,stage){if(!keep){S.jid=id;S.stage=stage||null;S.cand=null;S.render=null;S.frame=0;S.msg=null;S.ask=null;S.sig=null;S.vw={};S.shown=null;S.jview='clip';S.panelStage=null;stopPlay();}
+async function openJob(id,keep,stage){if(!keep){S.jid=id;S.stage=stage||null;S.cand=null;S.render=null;S.frame=0;S.msg=null;S.ask=null;S.sig=null;S.vw={};S.shown=null;S.jview='clip';S.panelStage=null;stopPlay();if(!stage||S.viewMode==='editor')S.viewMode=stage&&!edTakes(stage)?'strip':S.screen.view;}
  const got=await api('/api/jobs/'+encodeURIComponent(id));
  // the answer for a job the page has left since (a poll's, or a click's overtaken by another click) is dropped: it would
  // draw that job under the open one's id and re-arm the poll for it, stopping the open job's (the phase B drive's defect 1)
@@ -14,8 +22,10 @@ async function openJob(id,keep,stage){if(!keep){S.jid=id;S.stage=stage||null;S.c
  S.view=got;const v=S.view;showHome(false);if(keep)followRun(v);keepStands(S.jobs.find(j=>j.id===id),v);
  $('#title').textContent=v.job.seq;$('#subtitle').textContent=[flowWord(v.job.flow),stillCount(v)+' '+(flowUI().inputsWord||'inputs'),v.job.id].join(' · ')+(v.job.adopted?' · adopted from '+v.job.root:'');
  if(!v.stages.find(s=>s.name===S.stage))S.stage=landingStage(v);
+ if(edOn())S.stage=edStage(v,S.stage);
+ applyViewMode(true);workLoad(v);
  // the open job comes back after a reload of this tab, on this stage, and in a new tab on its next step (boot.js)
- try{localStorage.setItem('studio_job',id);sessionStorage.setItem('studio_open',JSON.stringify({id,stage:S.stage}));}catch(e){}
+ try{localStorage.setItem('studio_job',id);}catch(e){}keepOpen();
  markOpenJob();renderStrip();renderGraph();
  // a poll re-renders the panel and the inspector only when their data changed and nothing in them has the focus (typed text is never wiped);
  // the render's viewer also follows the measure stage, whose runs it plots
@@ -24,10 +34,11 @@ async function openJob(id,keep,stage){if(!keep){S.jid=id;S.stage=stage||null;S.c
  if(!keep||((S.sig===null||sig!==S.insDrawn)&&!typing($('#inspector')))){renderInspector();S.insDrawn=sig;}
  // a change that came while you typed is drawn once you leave the field: a verdict is never lost to it
  if(!keep||(sig!==S.sig&&!typing($('#panel')))){renderPanel();S.sig=sig;}
- renderNext();drawLook();
+ renderNext();drawLook();if(edOn())tlLoad();
  const live=v.stages.some(s=>s.state==='running')||!!lookLive(v);schedulePoll(id,live?1000:5000);}
-function selectStage(name){const judge=JUDGE.includes(name)&&S.panelStage==='judge';S.stage=name;S.msg=null;S.ask=null;S.focusLater=null;S.gConfirm=null;setMsg('');renderStrip();renderGraph();renderInspector();if(judge)openPart(name);else renderPanel();renderNext();
- try{sessionStorage.setItem('studio_open',JSON.stringify({id:S.jid,stage:name}));}catch(e){}}
+// in the editor a step it holds stays there; any other one opens in the strip
+function selectStage(name){if(edOn()){if(edTakes(name)){edGo(name);return;}S.viewMode='strip';applyViewMode();}
+ const judge=JUDGE.includes(name)&&S.panelStage==='judge';S.stage=name;S.msg=null;S.ask=null;S.focusLater=null;S.gConfirm=null;setMsg('');renderStrip();renderGraph();renderInspector();if(judge)openPart(name);else renderPanel();renderNext();keepOpen();}
 // a waiting request's tile holds its age in seconds: the panel follows it by the minute, or a poll would draw the clip and
 // the forms again each time
 function ageless(v,s){const m=s&&s.name==='skeptic'&&/ (\d+) s old$/.exec(s.detail||'');return m?Object.assign({},s,{detail:lookLive(v)?'':Math.floor(m[1]/60)}):s;}
@@ -71,8 +82,14 @@ function stageHint(name){const s=S.view.stages.find(x=>x.name===name);if(s&&S.re
  // where a run can start, the second look's tile says what that run does
  if(s&&S.reg&&name==='skeptic'&&!lookOff(S.view))Object.assign(S.reg.hints['stage.skeptic'],{what:lookStage().what,source:lookStage().backend});}
 function stageOf(name){return S.view.stages.find(s=>s.name===name);}
-// the compact strip, the large strip or the graph: the same stages, the same selection; the panel and the inspector follow
-function setViewMode(m){S.viewMode=m;try{localStorage.setItem('studio_view',m)}catch(e){}applyViewMode();}
-function applyViewMode(){const g=S.viewMode==='graph';$('#stripwrap').hidden=g;$('#graphwrap').hidden=!g;[['#viewStrip','strip'],['#viewLarge','large'],['#viewGraph','graph']].forEach(([q,m])=>$(q).setAttribute('aria-pressed',String(S.viewMode===m)));
- if(!S.view)return;if(g){S.graphSig=null;renderGraph();}else renderStrip();sizeFrame();}
-$('#viewStrip').onclick=()=>setViewMode('strip');$('#viewLarge').onclick=()=>setViewMode('large');$('#viewGraph').onclick=()=>setViewMode('graph');
+// the editor, the compact strip, the large strip or the graph: the same stages, the same selection; the panel and the inspector
+// follow. The panel and the inspector are the editor's own while it is on, so a move into it or out of it draws both again.
+function setViewMode(m){const was=edOn();S.viewMode=S.screen.view=m;keepScreen();if(S.view&&m==='editor'){S.stage=edStage(S.view,S.stage);}applyViewMode();
+ if(S.view&&was!==edOn()){S.sig=null;S.panelStage=null;renderInspector();renderPanel();renderNext();if(edOn())tlLoad();}if(S.view)keepOpen();}
+// `quiet` (a poll): the classes alone, and nothing is drawn
+function applyViewMode(quiet){const m=S.viewMode,g=m==='graph',ed=edOn();document.querySelector('.shell').classList.toggle('editor',ed);$('#edTime').hidden=!ed;$('#stripwrap').hidden=g||ed;$('#graphwrap').hidden=!g;[['#viewEditor','editor'],['#viewStrip','strip'],['#viewLarge','large'],['#viewGraph','graph']].forEach(([q,x])=>$(q).setAttribute('aria-pressed',String(m===x)));railFold();
+ if(!S.view||quiet)return;if(g){S.graphSig=null;renderGraph();}else if(!ed)renderStrip();sizeFrame();}
+[['#viewEditor','editor'],['#viewStrip','strip'],['#viewLarge','large'],['#viewGraph','graph']].forEach(([q,m])=>{$(q).onclick=()=>setViewMode(m);});
+// the rail folds to its one button in the editor, and the picture takes its width
+function railFold(){const b=$('#railFold'),shut=edOn()&&!S.screen.rail;b.hidden=!edOn();document.querySelector('.shell').classList.toggle('railshut',shut);b.textContent=shut?'jobs':'hide';b.setAttribute('aria-expanded',String(!shut));}
+$('#railFold').onclick=()=>{S.screen.rail=!S.screen.rail;keepScreen();railFold();sizeFrame();if(edOn())tlDraw();};

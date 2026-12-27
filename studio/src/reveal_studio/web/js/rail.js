@@ -3,10 +3,11 @@
 // that opens an older run folder, which stand on the start screen (home.js).
 'use strict';
 Object.assign(S,{openGroups:{},filter:'',jobTab:null,stands:{}});
-// One group per scene and flow, the newest job first and the group with the newest job on top (68 jobs were 6 scenes).
+// One group per scene, over every flow, since a change of technique opens a job of another flow on the same photos under the
+// same name (2026-12-27). `tops` holds the newest job of each flow, the newest first; the group with the newest job is on top.
 // The rail and the start screen draw the same groups; GET /api/jobs holds every field.
 function jobStamp(j){return String(j.created||'');}
-function jobGroups(jobs){const by=new Map();jobs.slice().sort((a,b)=>jobStamp(a)<jobStamp(b)?1:-1).forEach(j=>{const k=j.flow+'/'+j.seq;if(!by.has(k))by.set(k,{key:k,flow:j.flow,seq:j.seq,jobs:[]});by.get(k).jobs.push(j);});return [...by.values()];}
+function jobGroups(jobs){const by=new Map();jobs.slice().sort((a,b)=>jobStamp(a)<jobStamp(b)?1:-1).forEach(j=>{const k=j.seq;if(!by.has(k))by.set(k,{key:k,seq:j.seq,jobs:[],tops:[],rest:[]});const g=by.get(k);(g.tops.some(x=>x.flow===j.flow)?g.rest:g.tops).push(j);g.jobs.push(j);});return [...by.values()];}
 function jobDay(j){return jobStamp(j).slice(0,16).replace('T',' ');}
 // Where a job stands. GET /api/jobs says nothing of an alignment or of a still that would not line up, so the rail read "no
 // render yet" for a refused pair and a calm count beside a red bar (the critique of 2026-12-26, 18; T149). A flow's `stands`
@@ -28,8 +29,8 @@ async function loadJobs(){const was=S.jobs;S.jobs=await api('/api/jobs');
  if(S.view&&S.view.job.id===S.jid)keepStands(S.jobs.find(j=>j.id===S.jid),S.view);drawJobs();drawTasks();const reqs=await api('/api/requests');drawRequests(reqs);drawHomeJobs();}
 function drawJobs(){const ul=$('#jobs'),q=S.filter.trim().toLowerCase();const sig=JSON.stringify([S.jobs,S.jid,q,S.openGroups]);if(sig===S.jobsSig)return;S.jobsSig=sig;const fk=focusKey(ul);
  const gs=jobGroups(S.jobs.filter(j=>matchJob(j,q)));
- ul.innerHTML=gs.length?gs.map(g=>{const at=g.jobs.findIndex(j=>j.id===S.jid),open=S.openGroups[g.key]!==undefined?S.openGroups[g.key]:at>0||!!q;const more=g.jobs.length-1;
-  return jobRow(g.jobs[0])+(more?'<li class="jobmore" data-group="'+esc(g.key)+'" data-hint="control.job_group" tabindex="-1" role="button" aria-expanded="'+open+'">'+(open?'hide ':'')+count(more,'earlier job')+'</li>'+(open?g.jobs.slice(1).map(jobRow).join(''):''):'');}).join(''):'<li class="muted railnote">'+(S.jobs.length?'no job matches "'+esc(S.filter)+'"':'no jobs yet')+'</li>';
+ ul.innerHTML=gs.length?gs.map(g=>{const open=S.openGroups[g.key]!==undefined?S.openGroups[g.key]:g.rest.some(j=>j.id===S.jid)||!!q;const more=g.rest.length;
+  return g.tops.map(jobRow).join('')+(more?'<li class="jobmore" data-group="'+esc(g.key)+'" data-hint="control.job_group" tabindex="-1" role="button" aria-expanded="'+open+'">'+(open?'hide ':'')+count(more,'earlier job')+'</li>'+(open?g.rest.map(jobRow).join(''):''):'');}).join(''):'<li class="muted railnote">'+(S.jobs.length?'no job matches "'+esc(S.filter)+'"':'no jobs yet')+'</li>';
  $('#jobCount').textContent=S.jobs.length?String(S.jobs.length):'';$('#jobFilter').hidden=S.jobs.length<8&&!q;
  wireJobs(ul);if(fk)restoreFocus(ul,fk);readStands();}
 // the list is one Tab stop: the open job, else the last one opened, else the first; the arrows move, Enter opens
@@ -57,10 +58,11 @@ $('#jobFilter').oninput=e=>{S.filter=e.target.value;drawJobs();};
 $('#jobFilter').onkeydown=e=>{e.stopPropagation();if(e.key==='ArrowDown'){e.preventDefault();const li=document.querySelector('#jobs [tabindex="0"]');if(li)li.focus();}if(e.key==='Escape'&&S.filter){e.target.value='';S.filter='';drawJobs();}};
 $('#railNew').onclick=()=>showHome(true);$('#homeLink').onclick=()=>showHome(true);
 // the loop's two forms; every opener closes the other forms first (critique B, minor 1)
-function openLoopForm(){openForm('loop',$('#newForm'),'#newFolder');}
+function openLoopForm(){if(!$('#newFolder').picked)pickInto('newFolder',[]);openForm('loop',$('#newForm'),'#newFolder [data-pick]');}
 $('#newCancel').onclick=()=>closeForms(true);
-$('#btnAdopt').onclick=()=>openForm('loop',$('#adoptForm'),'#adoptRoot');
+$('#btnAdopt').onclick=()=>{if(!$('#adoptRoot').picked)pickInto('adoptRoot',[]);openForm('loop',$('#adoptForm'),'#adoptRoot [data-pick]');};
 $('#adoptCancel').onclick=()=>openLoopForm();
-$('#newGo').onclick=()=>busy($('#newGo'),()=>makeJob($('#newErr'),{flow:'loop',folder:$('#newFolder').value.trim(),seq:$('#newSeq').value.trim()||undefined},['loop',$('#newFolder').value],{folder:'#newFolder',seq:'#newSeq'}));
-$('#adoptGo').onclick=()=>busy($('#adoptGo'),()=>makeJob($('#adoptErr'),{flow:'loop',adopt:$('#adoptRoot').value.trim(),seq:$('#adoptSeq').value.trim()}));
+function loopFormGo(quiet){const folder=pickedPath('newFolder');if(!folder){formErr($('#newErr'),'The folder of photos is not chosen yet.','#newFolder');return null;}return makeJob($('#newErr'),{flow:'loop',folder,seq:$('#newSeq').value.trim()||undefined},['loop',folder],{folder:'#newFolder',seq:'#newSeq'},quiet);}
+$('#newGo').onclick=()=>busy($('#newGo'),()=>loopFormGo(false));$('#newOpen').onclick=()=>busy($('#newOpen'),()=>loopFormGo(true));
+$('#adoptGo').onclick=()=>busy($('#adoptGo'),()=>{const adopt=pickedPath('adoptRoot'),seq=$('#adoptSeq').value;if(!adopt||!seq){formErr($('#adoptErr'),adopt?'This folder holds no lined-up photo set (in/<name>/prep.json).':'The run folder is not chosen yet.','#adoptRoot');return null;}return makeJob($('#adoptErr'),{flow:'loop',adopt,seq});});
 Object.assign(flowEntry('loop'),{newJob:openLoopForm,inputsWord:'stills',start:{order:1,title:'Make a loop',takes:'2 to 10 photos of one scene, from a folder',word:'loop'}});

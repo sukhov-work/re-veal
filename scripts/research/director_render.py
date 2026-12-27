@@ -21,6 +21,7 @@ What is new against nest_probe.py (the framing-only probe the owner graded on 20
 
 Usage: director_render.py PLAN.json OUT_DIR [--concept c1] [--seconds 3] [--fps 30]
                           [--max-long 1920] [--set knob=value ...]
+                          [--photo-a A.jpg --photo-b B.jpg] [--frames "1,20,45"]
 """
 import sys, json, math, argparse, hashlib, time
 from pathlib import Path
@@ -415,10 +416,10 @@ def parallax_map(mapx, mapy, e, cam, disp_plate, d_ref, gain, iters=2, push=0.0,
 
 # ----------------------------------------------------------------------------- the scene
 class Scene:
-    def __init__(self, plan, concept, max_long, knobs):
+    def __init__(self, plan, concept, max_long, knobs, photos=None):
         self.plan, self.c, self.knobs = plan, concept, knobs
         pair = plan["pair"]
-        S, F = LP.find_pair(pair)
+        S, F = photos if photos else LP.find_pair(pair)      # 2026-12-27: two photos by path (--photo-a, --photo-b); the pair's name still names the layer tables
         self.photoA, self.photoB = pair + "_S", pair + "_F"
         self.A_full, self.B_full = T.load_image_rgb(str(S)), T.load_image_rgb(str(F))
         W, H = T.common_canvas(self.A_full, self.B_full, max_long, "finish")
@@ -1175,8 +1176,10 @@ class Scene:
                 # segment, DIS flow for the rest, forward splats with consistency weights, a linear mix), inside a matte
                 # that travels with the content from A's soft matte to B's. The keyframes are helpers under the owner's
                 # 2026-09-29 conditions; the page says they are generated.
+                # 2026-12-27: `direct` true (default off) lets the chain run from A to B in one segment with no picture between
+                # them: a plan made without a generated still keeps the chain's own blend over the beat's whole window
                 kfs = p.get("keyframes", [])
-                if not kfs:
+                if not kfs and not p.get("direct", False):
                     lay["unplaced"] = "no keyframes named"; self.unplaced.append({"name": tr["name"], "why": lay["unplaced"]}); continue
                 frame_kind = p.get("frame", "canvas")
                 imgs = [self.A_f]
@@ -1787,9 +1790,9 @@ def _jsonable(v):
     return v if isinstance(v, (str, int, float, bool)) or v is None else str(v)
 
 
-def render(plan, concept, out, seconds, fps, max_long, knobs, progress=False, resolve_only=False):
+def render(plan, concept, out, seconds, fps, max_long, knobs, progress=False, resolve_only=False, photos=None, frames=None):
     t_start = time.time()
-    sc = Scene(plan, concept, max_long, knobs)
+    sc = Scene(plan, concept, max_long, knobs, photos)
     sc.build()
     W, H = sc.W, sc.H
     n = int(round(seconds * fps))
@@ -1812,13 +1815,13 @@ def render(plan, concept, out, seconds, fps, max_long, knobs, progress=False, re
         end["window"] = [float(v) for v in knobs["end_window"]]
     glass = sc.cont.get("rim") == "glass"
     reflect = float(knobs.get("reflect", sc.cont.get("params", {}).get("reflect", sc.cont.get("spec", {}).get("reflect", 0.18))))
-    enc = T.FrameEncoder(out / "transition.mp4", W, H, fps)
+    enc = T.FrameEncoder(out / "transition.mp4", W, H, fps) if frames is None else None
     keep = []
     one = np.ones((H, W), np.float32)
     ease = concept.get("pullback", {}).get("ease", "smootherstep")
     guard_max = 0.0
     b_inside_series = []; residual_edge_series = []
-    for i in range(n):
+    for i in (range(n) if frames is None else frames):           # a frame is computed from its own time only, so a few of them are the clip's own
         u = i / (n - 1)
         if progress and (i % 5 == 0 or i == n - 1):
             print(f"PROGRESS {i} {n}", file=sys.stderr, flush=True)      # UI0: the workbench reads it from the log
@@ -1982,6 +1985,9 @@ def render(plan, concept, out, seconds, fps, max_long, knobs, progress=False, re
         if i == n - 1:
             frame = sc.B.astype(np.float32)
         f8 = T.to_u8(frame)
+        if frames is not None:
+            cv2.imwrite(str(out / f"f{i:04d}.png"), cv2.cvtColor(f8, cv2.COLOR_RGB2BGR))
+            continue
         if (i % 3 == 0 or i == n - 1) and 0 < i < n - 1:
             sm_ = 720.0 / max(W, H)
             def _edges(img):
@@ -1996,6 +2002,10 @@ def render(plan, concept, out, seconds, fps, max_long, knobs, progress=False, re
         enc.write(f8)
         if i in {0, n // 8, n // 4, 3 * n // 8, n // 2, 5 * n // 8, 3 * n // 4, 7 * n // 8, n - 1}:
             keep.append(f8)
+    if frames is not None:
+        # 2026-12-27: the named frames as pictures and no clip, so none of the measures that read the clip
+        sc.info.update(frames=n, frames_only=list(frames), seconds=seconds, fps=fps, knobs=knobs, wall_s=round(time.time() - t_start, 2))
+        return [], sc.info
     enc.close()
     cap = cv2.VideoCapture(str(out / "transition.mp4")); prev = None; steps = []; prev_g = None; motion = []
     dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
@@ -2074,6 +2084,17 @@ def parse_knob(s):
     return k, v
 
 
+def parse_frames(text, n):
+    """The frame numbers of --frames, sorted, each once; a number outside the clip or no number at all is refused."""
+    try:
+        got = sorted({int(v) for v in text.split(",") if v.strip()})
+    except ValueError:
+        raise SystemExit(f"FAILED: --frames takes frame numbers as 1,20,45, not {text!r}")
+    if not got or got[0] < 0 or got[-1] > n - 1:
+        raise SystemExit(f"FAILED: --frames {text!r}: the clip has the frames 0 to {n - 1}")
+    return got
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("plan"); ap.add_argument("out"); ap.add_argument("--concept", default=None)
@@ -2085,7 +2106,17 @@ if __name__ == "__main__":
     ap.add_argument("--resolve-only", action="store_true", help="build the scene, write canvas_A.png, canvas_B.png and anchors.json into OUT, and stop before the frame loop")
     ap.add_argument("--layers-dir", default=None, help="the layer tables' root (default benchmarks/runs/2026-09-28/layers_v3)")
     ap.add_argument("--mattes-dir", default=None, help="the mattes' root (default benchmarks/runs/2026-10-17/mattes)")
+    # 2026-12-27: two more default-off hooks for the studio; the mp4 is byte-identical without them (md5 01b3cf3c…)
+    ap.add_argument("--photo-a", default=None, help="the start photo's file, in place of fixtures/<pair>_S.*; needs --photo-b")
+    ap.add_argument("--photo-b", default=None, help="the finish photo's file, in place of fixtures/<pair>_F.*; needs --photo-a")
+    ap.add_argument("--frames", default=None, help="write these frames of the clip as pictures (f0045.png) and no clip, e.g. 45 or 1,20,45")
     a = ap.parse_args()
+    if bool(a.photo_a) != bool(a.photo_b):
+        ap.error("--photo-a and --photo-b go together")
+    if a.frames is not None and a.resolve_only:
+        ap.error("--frames and --resolve-only exclude each other")
+    photos = (Path(a.photo_a), Path(a.photo_b)) if a.photo_a else None
+    frames = parse_frames(a.frames, int(round(a.seconds * a.fps))) if a.frames is not None else None
     if a.layers_dir:
         LAYERS = Path(a.layers_dir).resolve()
     if a.mattes_dir:
@@ -2095,12 +2126,14 @@ if __name__ == "__main__":
     concept = next((c for c in concepts if c["id"] == a.concept), concepts[0]) if a.concept else concepts[0]
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     knobs = dict(parse_knob(s) for s in a.set)
-    keep, info = render(plan, concept, out, a.seconds, a.fps, a.max_long, knobs, progress=a.progress, resolve_only=a.resolve_only)
+    keep, info = render(plan, concept, out, a.seconds, a.fps, a.max_long, knobs, progress=a.progress, resolve_only=a.resolve_only, photos=photos, frames=frames)
     info["plan_sha256"] = hashlib.sha256(Path(a.plan).read_bytes()).hexdigest()[:16]
     info["renderer_md5"] = hashlib.md5(Path(__file__).read_bytes()).hexdigest()      # UI0: the stamp (the sheets recorded it by hand)
     info["transitions_md5"] = hashlib.md5(Path(T.__file__).read_bytes()).hexdigest()
     info["layers_dir"] = str(LAYERS); info["mattes_dir"] = str(MATTES)
-    if not a.resolve_only:
+    if photos:
+        info["photos"] = [str(p) for p in photos]
+    if not a.resolve_only and frames is None:
         montage(keep, out / "montage.jpg")
     json.dump(info, open(out / "info.json", "w"), indent=1)
     print(json.dumps(info))

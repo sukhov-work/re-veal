@@ -30,6 +30,9 @@ SCRIPTS = (
     "fixture_import",
     "wall_pairs",
     "second_look",
+    "select_region",
+    "marks_to_layers",
+    "join_clips",
 )
 """The Settings keys a stage's `script` may name."""
 SET_KEY_RE = re.compile(r"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)?$")

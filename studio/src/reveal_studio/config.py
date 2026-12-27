@@ -3,12 +3,12 @@ resolved once.
 
 Resolution order for every setting: an explicit argument (the CLI's flag) > the environment (REVEAL_STUDIO_ROOT,
 REVEAL_STUDIO_PY, REVEAL_STUDIO_PORT, REVEAL_STUDIO_LOCK, REVEAL_STUDIO_RUNS_DATE, REVEAL_STUDIO_LAYERS_DIR,
-REVEAL_STUDIO_MATTES_DIR, REVEAL_STUDIO_CLAUDE) > discovery > an error that names what is missing. Discovery of the
-root walks up from the working folder for a folder holding both `reveal.py` and `AGENTS.md`, then up from this package's
-own location (the last resort; nothing else in the package reads its own path to find the repo). The scripts and folders
-are derived from the root; a missing one raises nothing here, because the loop flow runs without the others
-(`reveal-studio check` names it MISSING). The `claude` program is the one path outside the root: the environment's, else
-the PATH's.
+REVEAL_STUDIO_MATTES_DIR, REVEAL_STUDIO_CLAUDE, REVEAL_STUDIO_DIALOG) > discovery > an error that names what is missing.
+Discovery of the root walks up from the working folder for a folder holding both `reveal.py` and `AGENTS.md`, then up
+from this package's own location (the last resort; nothing else in the package reads its own path to find the repo).
+The scripts and folders are derived from the root; a missing one raises nothing here, because the loop flow runs
+without the others (`reveal-studio check` names it MISSING). Two programs stand outside the root, `claude` and the one
+that opens the file dialog: each is the environment's, else the PATH's.
 """
 
 from __future__ import annotations
@@ -35,6 +35,8 @@ ENV_LAYERS = "REVEAL_STUDIO_LAYERS_DIR"
 ENV_MATTES = "REVEAL_STUDIO_MATTES_DIR"
 ENV_CLAUDE = "REVEAL_STUDIO_CLAUDE"
 """The `claude` program the second look runs, when it is not the one on the PATH (2026-12-27)."""
+ENV_DIALOG = "REVEAL_STUDIO_DIALOG"
+"""The program that opens the file dialog, when it is not the PATH's `osascript`: a drive plays it (2026-12-27)."""
 LOOP_SEQ = Path("scripts/research/loop_seq.py")
 TRANSITIONS = Path("transitions.py")
 """The pair flow's relation and render."""
@@ -48,6 +50,12 @@ WALL_PAIRS = Path("scripts/research/wall_pairs.py")
 """The align flow's completed export and its joint measure (2026-12-26)."""
 SECOND_LOOK = Path("scripts/research/second_look.py")
 """The second look at rendered clips, a stage every flow shares; its child is the `claude` program (2026-12-27)."""
+SELECT_REGION = Path("scripts/research/select_region.py")
+"""Painted strokes to a region, one short child per stroke; the marks start it, not a stage (2026-12-27)."""
+MARKS_TO_LAYERS = Path("scripts/research/marks_to_layers.py")
+"""A director job's layer tables from his marks, made before the renderer reads them (2026-12-27)."""
+JOIN_CLIPS = Path("scripts/research/join_clips.py")
+"""What a clip is, one of its frames, and the join of a sequence of photos and clips (2026-12-27)."""
 DIRECTOR_PLANS = Path("scripts/research/plans")
 """The frozen director plans (the loop's are FROZEN_PLANS, the loops/ folder inside it)."""
 FIXTURES = Path("fixtures")
@@ -81,7 +89,11 @@ class Settings:
     fixture_import: Path
     wall_pairs: Path
     second_look: Path
+    select_region: Path
+    marks_to_layers: Path
+    join_clips: Path
     claude: Path | None
+    dialog: Path | None
     director_plans: Path
     fixtures: Path
     layers_dir: Path
@@ -149,12 +161,12 @@ def _folder(arg: str | Path | None, from_env: str | None, default: Path, cwd: Pa
     return default
 
 
-def _claude(env: Mapping[str, str], cwd: Path) -> Path | None:
-    """The `claude` program: the environment's path as it is given, else the one on that environment's PATH, else None
-    (the second look then waits for a session, and the page says why)."""
-    if env.get(ENV_CLAUDE):
-        return _absolute(env[ENV_CLAUDE], cwd)
-    found = shutil.which("claude", path=env.get("PATH", ""))
+def _program(env: Mapping[str, str], key: str, name: str, cwd: Path) -> Path | None:
+    """A program outside the root: the environment's path as it is given, else the one on that environment's PATH, else
+    None (a second look then waits for a session, a file is typed in place of picked, and the page says why)."""
+    if env.get(key):
+        return _absolute(env[key], cwd)
+    found = shutil.which(name, path=env.get("PATH", ""))
     return Path(found) if found else None
 
 
@@ -236,7 +248,11 @@ def resolve_settings(
         fixture_import=found / FIXTURE_IMPORT,
         wall_pairs=found / WALL_PAIRS,
         second_look=found / SECOND_LOOK,
-        claude=_claude(env, cwd),
+        select_region=found / SELECT_REGION,
+        marks_to_layers=found / MARKS_TO_LAYERS,
+        join_clips=found / JOIN_CLIPS,
+        claude=_program(env, ENV_CLAUDE, "claude", cwd),
+        dialog=_program(env, ENV_DIALOG, "osascript", cwd),
         director_plans=found / DIRECTOR_PLANS,
         fixtures=found / FIXTURES,
         layers_dir=_folder(layers_dir, env.get(ENV_LAYERS), found / LAYERS_DIR, cwd),

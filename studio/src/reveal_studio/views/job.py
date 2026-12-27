@@ -18,6 +18,7 @@ from reveal_studio.jobs.grades import owner_frames
 from reveal_studio.jobs.plans import plans_of
 from reveal_studio.jobs.records import elapsed_of, progress_of, record_detail, records
 from reveal_studio.jobs.store import job_root
+from reveal_studio.jobs.work import work_brief
 from reveal_studio.registry.common import OFF_STRIP
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.runner.process import Runner
@@ -128,9 +129,11 @@ def graph_view(settings: Settings, d: Path, job: Json, recs: list[Json]) -> Json
 def job_view(runner: Runner, d: Path, job: Json) -> Json:
     """GET /api/jobs/<id>: the job, its stages (reconciled), candidates, plans, requests, rounds, the loop's prep,
     readers and probe (None for a job of another flow: the page's shared scripts read them), the graph, the page, the
-    second look, and the flow's own keys (the loop's frozen plans; a pair's or a director's keys from its view
-    module)."""
+    second look, the working state in short (how many changes wait, and the base; GET .../work has the rest), the chain
+    (None without one; reading it moves on a chain whose server is gone), and the flow's own keys (the loop's frozen
+    plans; a pair's or a director's keys from its view module)."""
     settings = runner.settings
+    chain = runner.advance_chain(d)  # before every other read: a view whose chain is done holds what the chain made
     cands = candidates(settings, d, job)
     more = CANDIDATE_KEYS.get(job["flow"])
     for c in cands:
@@ -154,6 +157,8 @@ def job_view(runner: Runner, d: Path, job: Json) -> Json:
         # the graph draws the flow's stages, so a run of a stage it does not list draws no line
         "graph": graph_view(settings, d, job, [r for r in recs if r["stage"] not in OFF_STRIP]),
         "look": look_view(settings, d, recs),
+        "work": work_brief(settings, d, job),
+        "chain": chain,
         "page": {
             "exists": page.exists(),
             "md5": md5_file(page) if page.exists() else None,

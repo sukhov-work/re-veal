@@ -9,7 +9,13 @@ from pathlib import Path
 
 import pytest
 
+from reveal_studio.registry.affects import ITEM_KINDS
 from reveal_studio.registry.flows import ALL_FLOWS
+from reveal_studio.registry.hints import HINTS as PLAN_HINTS
+from reveal_studio.registry.hints_editor import HINTS as EDITOR_HINTS
+from reveal_studio.registry.hints_marks import HINTS as MARKS_HINTS
+from reveal_studio.registry.schema import PLAN_SCHEMA
+from reveal_studio.server.routes_preview import WAITS
 
 HERE = Path(__file__).resolve().parent
 WEB = next(p for p in (HERE.parent / "src" / "reveal_studio" / "web", HERE / "web") if p.is_dir())
@@ -38,8 +44,19 @@ def test_one_amber_button_a_screen() -> None:
     """The next bar draws the amber button of a job's screen, and each start form its own. Mutation: `btn primary` put
     back on a panel's button (the plan's save, the grade's save, the graph's yes)."""
     found = {n: t.count("btn primary") + t.count("' primary'") for n, t in JS.items()}
-    assert {n: c for n, c in found.items() if c} == {"next": 1, "pair": 1, "director": 1, "align": 1}
+    assert {n: c for n, c in found.items() if c} == {"next": 1, "look": 2, "pair": 1, "director": 1, "align": 1}
     assert (WEB / "index.html").read_text().count("btn primary") == 2
+
+
+def test_the_directors_tab_takes_the_amber_button_from_the_bar() -> None:
+    """While the tab is open it holds the one amber button: "apply and render a draft" on the first open proposal, else
+    "direct it"; the bar's keeps its place and is drawn plain (the main thread's ruling, 2026-12-27). Mutation: both of
+    the tab's buttons amber at once, a card of the Judge panel amber, or the rule out of look.css."""
+    look = JS["look"]
+    assert "amber=!off&&!propsOf(v).some(p=>p.state==='open')" in body_of("look", "drawDirect")
+    assert "propCard(p,edOn()&&p===open)" in look and look.count("propCard(p,false)") == 1
+    css = (WEB / "css" / "look.css").read_text()
+    assert "body:has(#inspector .btn.primary) #next .btn.primary{background:var(--raised)" in css
 
 
 def test_the_pinned_prep_is_guarded() -> None:
@@ -148,10 +165,12 @@ def test_the_bar_says_what_a_narrow_fit_rests_on_and_the_review_has_a_no() -> No
 
 def test_what_the_browser_keeps_and_how_it_is_forgotten() -> None:
     """The ruling on review F5: five keys, and one control clears the typed paths and the "go on" answers. Mutation: a
-    sixth key kept without a word, or one of the two left out of "forget these"."""
+    sixth key kept without a word, or one of the two left out of "forget these". Since 2026-12-27 the view and the
+    folded rail share `studio_screen`; the key before it, `studio_view`, is dropped and never read."""
     code = "\n".join(JS.values())
     kept = set(re.findall(r"localStorage\.(?:get|set)Item\('(\w+)'", code))
-    assert kept == {"studio_goon", "studio_recent", "studio_job", "studio_view"}
+    assert kept == {"studio_goon", "studio_recent", "studio_job", "studio_screen"}
+    assert "localStorage.removeItem('studio_view')" in JS["strip"]
     assert set(re.findall(r"sessionStorage\.(?:get|set)Item\('(\w+)'", code)) == {"studio_open"}
     assert "['studio_recent','studio_goon'].forEach(k=>localStorage.removeItem(k))" in JS["home"]
     assert 'id="forget"' in (WEB / "index.html").read_text()
@@ -182,6 +201,33 @@ def test_every_way_to_ask_for_a_second_look_starts_it_at_once() -> None:
     assert "run:off?()=>goStage('skeptic',brief):run" in JS["look"]
     assert "lookAct(v,empty?'ask again':'ask for a second look',R.hints.ask,R.ask,R.brief)" in JS["next"]
     assert "lookAct(v,'ask for a second look','control.align_skeptic',alAsk,'#alSkBrief')" in JS["align"]
+
+
+def test_a_proposal_is_applied_with_one_press_and_shown_where_you_look() -> None:
+    """The cards stand in the editor's tab and in the Judge panel, drawn by one function. Mutation: one of the two hosts
+    dropped, a refused card without its reason, or a press that applies on a job the page has left."""
+    look, act = JS["look"], body_of("look", "propApply")
+    assert "data-props" in body_of("look", "lookTab") and "'<div data-props></div>'" in JS["panels"]
+    assert "function edDirector(v){return lookTab(v,edBrief());}" in JS["editor"]
+    assert "p.state==='open'?'':p.reason" in body_of("look", "propCard")
+    assert "'/apply',{render})" in act and "if(S.jid!==jid)return got;" in act and "got.not_started" in act
+    assert (
+        "P.stamp===stamp" in look
+        and "function drawLook(){followRounds();drawProps();propsLoad();return drawLog();}" in look
+    )
+
+
+def test_what_a_run_may_cost_stands_on_its_button_and_goes_with_the_press() -> None:
+    """Decision 7: the caps he sees. Mutation: the amount left out of a button's words, or a press that sends none (the
+    server's default then holds, whatever the button said)."""
+    look, direct = JS["look"], body_of("look", "drawDirect")
+    assert "direct it, '+lookUsd()+' at most" in direct
+    assert "by itself: '+count(S.lookCaps.looks,'look')+', '+lookUsd()+' each at most" in direct
+    assert "usd:S.lookCaps.usd" in body_of("look", "startLook") and "caps:{usd:S.lookCaps.usd}" in look
+    assert "caps:{looks:S.lookCaps.looks,usd:S.lookCaps.usd}" in body_of("look", "improveIt")
+    assert "/requests/plan" in body_of("look", "lookPlan")  # next.js calls it by this name (WAYS)
+    assert "typeof words==='string'?words:" in body_of("look", "lookPlan") and "return lookPlan(words);" in look
+    assert "(v.work||{}).looks||[]" in body_of("look", "lookNot")  # a preview or a part is no clip to judge
 
 
 def test_an_open_request_can_be_started_from_its_own_row() -> None:
@@ -217,3 +263,449 @@ def test_a_hint_is_titled_with_the_controls_words() -> None:
     core = JS["core"]
     assert "esc(hintTitle(btn,key))" in core and core.count("if(full)html+=hintSource(key,h)") == 1
     assert "showHint(b,true)" in core and "e.key==='Alt'&&hintAt" in core
+
+
+# ---------------------------------------------------------------- the editor (2026-12-27; the design note, section 7)
+
+
+def body_of(script: str, name: str) -> str:
+    """The source of one function, up to the next one that starts a line."""
+    m = re.search(
+        rf"^(?:async )?function {name}\(.*?(?=^(?:async )?function |^const |^let |\Z)", JS[script], re.M | re.S
+    )
+    assert m, f"{script}.js has no function {name}"
+    return m.group(0)
+
+
+def test_a_job_opens_in_the_editor_and_the_strip_stays_one_press_away() -> None:
+    """Decision 1. Mutation: 'strip' back as the first view, or a button of the four left out of the page."""
+    strip, html = JS["strip"], (WEB / "index.html").read_text()
+    assert "const VIEW_MODES=['editor','strip','large','graph'];" in strip
+    assert "view:VIEW_MODES.includes(m.view)?m.view:'editor'" in strip
+    assert all(f'id="{b}"' in html for b in ("viewEditor", "viewStrip", "viewLarge", "viewGraph"))
+
+
+def test_the_editor_holds_no_second_viewer_and_no_second_form() -> None:
+    """The viewer, the plan's rows and the comparator are found by id, so a second copy answers in place of the first.
+    Mutation: a #frameBox drawn by the editor itself, or renderPanel drawing the stage's panel under the picture."""
+    editor = JS["editor"]
+    assert "function renderPanel(){if(edOn()){edPanel();return;}" in JS["panels"] and "renderPanel=" not in editor
+    assert 'id="frameBox"' not in editor + JS["timeline"] and 'id="plots"' not in editor + JS["timeline"]
+    assert "peFields(" in editor and "settingsHTML(v" in editor and "dRows(rows,st" in editor
+    assert "function peInput" not in editor and "function knobRow" not in editor
+
+
+def test_every_step_is_the_editors_or_opens_in_the_strip() -> None:
+    """Nothing is lost (decision 1): a step the editor does not hold leaves for the strip view. Mutation: the branch out
+    of selectStage (the bar's "grade round 1" then draws the grades nowhere), or a stage misspelt in ED_TAKES."""
+    m = re.search(r"const ED_TAKES=(\[[^\]]*\]);", JS["editor"])
+    assert m
+    takes = set(json.loads(m.group(1).replace("'", '"')))
+    stages = {s["name"] for f in ALL_FLOWS.values() for s in f["stages"]}
+    assert takes <= stages and {"render", "plan", "registration", "align", "review"} <= takes
+    assert stages - takes >= {"page", "grades", "import"}
+    assert "if(edOn()){if(edTakes(name)){edGo(name);return;}S.viewMode='strip';applyViewMode();}" in JS["strip"]
+
+
+def test_every_edit_of_a_value_is_kept_in_the_jobs_folder() -> None:
+    """Decision 3. Each place where a form changes a value calls workSync. Mutation: the call taken out of one of them
+    (a reload then loses that edit)."""
+    plan = JS["plan"]
+    assert "PE.jsonErr='';peSoon();workSync();return true;}" in plan
+    assert plan.count("setMsg('');workSync();peRender();}") == 2  # undo and redo
+    assert "K[k.key]=x;workKnob(v,s,k);" in JS["inspector"] and "workReset(v,s,b.dataset.reset)" in JS["inspector"]
+    assert "function dRedraw(){if(S.view&&S.view.job.flow==='director')workSync();" in JS["director"]
+    assert JS["align"].count("workSync()") == 3 and "if(key)workSync();back();" in JS["viewer"]
+
+
+def test_a_reload_reads_the_changes_and_an_older_server_is_named() -> None:
+    """Mutation: the working state not read when a job opens, or a 404 of an older studio left without its sentence."""
+    assert "applyViewMode(true);workLoad(v);" in JS["strip"]
+    changes = JS["changes"]
+    assert changes.count("e.message==='no such route'") == 2 and "kept in this tab only" in changes
+    assert "edOn()" not in body_of("changes", "workDiff")  # the strip view's edits are kept too
+
+
+def test_opening_a_director_job_changes_nothing() -> None:
+    """The registry's empty concept is the plan's first, which the page always names (the drive of 2026-12-27: a job
+    made by a chain opened with "1 change"). Mutation: the comparison without the plan's first concept."""
+    assert "&&!(c.key==='concept'&&c.from===''&&c.to===first)" in body_of("changes", "workDirKnobs")
+    render = next(s for s in ALL_FLOWS["director"]["stages"] if s["name"] == "render")
+    assert next(k for k in render["knobs"] if k["key"] == "concept")["default"] == ""
+
+
+def test_a_drag_posts_once_when_the_button_comes_up() -> None:
+    """Mutation: a request sent while the pointer moves, or the model read again under a bar that is held."""
+    down = body_of("timeline", "tlDown")
+    move = down.split("b.onpointermove=ev=>{if(!live)")[1].split("const done=drop=>")[0]
+    assert not re.search(r"api\(|tlSend|tlOp|workPost|tlLoad", move) and "tlPaint();" in move and "tlSay(" in move
+    assert "if(!drop||!d){TL.drag=null;tlDraw();return;}tlDrop(d,it,ed);" in down
+    assert "if(!v||TL.drag||TL.nudge)return;" in body_of("timeline", "tlLoad")
+
+
+def test_a_clip_without_your_changes_says_so() -> None:
+    """Mutation: the chip off the picture, the measure track at full strength, or the bar's row left to the flow."""
+    assert "chip('changed since this render','info','chip.changed_since')" in body_of("timeline", "tlTags")
+    assert "dim:tlStale()" in JS["timeline"] and "(edOn()?tlTags():'')" in JS["viewer"]
+    assert "return cutRow(v,chainRow(v,workRow(v,f?f(v,pageFacts(v)):null)));" in JS["next"]
+    assert "id:'workDiscard',label:'discard'" in body_of("changes", "workRow")
+
+
+def test_the_editors_keys_are_in_the_keys_list() -> None:
+    """Mutation: a key of the timeline with no row in the list, or a row whose key does nothing."""
+    rows = JS["editor"].split("<h3>The editor</h3>")[1]
+    keys = JS["timeline"].split("// The keys of the editor.")[1]
+    for shown, code in (("[  ]", "e.key==='['"), ("Delete", "e.key==='Delete'"), ("⌘Z", "'KeyZ'"), ("Esc", "'Escape'")):
+        assert shown in rows and code in keys, shown
+    assert "['← →','the playhead" in rows
+    assert 'id="scrub"' in JS["timeline"]  # boot.js steps frames only beside a #scrub
+
+
+def test_a_run_chain_lists_its_steps_and_can_be_stopped() -> None:
+    """Section 4. Mutation: the reason of a stopped chain dropped, or the open stage's runs offered beside "stop"."""
+    row = body_of("changes", "chainRow")
+    assert "'/chain/cancel'" in row and "plainReason(c.stopped)" in row
+    assert 'id="nextSteps"' in (WEB / "index.html").read_text()
+    assert "if(!S.ask&&!r.asks&&!(r.chain&&r.chain.state==='running'))own.forEach" in JS["next"]
+
+
+def test_a_warning_without_a_path_is_a_chip() -> None:
+    """Builder F1's rows {text, key} (decision 5). Mutation: the filter out of runWarnings ("undefined = undefined")."""
+    assert "(all||[]).filter(w=>w.path)" in JS["plan"] and "filter(w=>!w.path&&w.text)" in JS["plan"]
+    assert "runChips(r.warnings)" in JS["next"] and "insertAdjacentHTML('beforeend',' '+chips)" in JS["core"]
+
+
+def test_every_hint_of_the_editor_has_a_control() -> None:
+    """Mutation: a control renamed or dropped while its sentence stays in registry/hints_editor.py."""
+    page = "\n".join(JS.values()) + (WEB / "index.html").read_text()
+    assert [k for k in EDITOR_HINTS if k not in page] == []
+
+
+# ---------------------------------------------------------------- the start screen and the first cut (2026-12-27)
+
+FORMS = (WEB / "index.html").read_text().split('id="forms"')[1].split('id="resumeBox"')[0] + "".join(
+    body_of(s, f) for s, f in (("pair", "pairFormHTML"), ("align", "alFormHTML"), ("director", "dNewJob"))
+)
+
+
+def test_no_form_has_a_field_for_a_path() -> None:
+    """The owner's order of 2026-12-27 (backlog T179): "all file and folder picking should be done via files dialog
+    modals , not by inserting raw paths in browser". The one typed field is pick.js's, where no program opens a dialog.
+    Mutations: an <input> back in a form, or a body that reads a path out of a field."""
+    assert set(re.findall(r'<input id="(\w+)"', FORMS)) == {"newSeq", "pairName", "alName"}  # a name each
+    page = "\n".join(JS.values()) + (WEB / "index.html").read_text()
+    assert not re.search(r'placeholder="[^"]*/', page)
+    assert 'class="pick-typed"' in JS["pick"] and "if(S.noDialog){host.innerHTML=" in JS["pick"]
+    assert page.count('pick-typed"') == 1 and not re.search(r"\b(?:folder|adopt|a|b)[:=]\$\('#\w+'\)\.value", page)
+    for field in ("newFolder", "adoptRoot", "pairA", "pairB", "alA", "alB"):
+        assert re.search(rf"\b{field}:\{{kind:'(?:photo|folder)',prompt:'prompt\.", JS["home"]), field
+        assert f"pickedPath('{field}')" in page, field
+    assert "drawPicked($(q),[],{kind:'photo',prompt" in JS["director"]  # the director's two fields draw their own
+
+
+def test_the_plan_form_has_no_field_for_a_path() -> None:
+    """`in`, the prep folder, is the one path of the plan's grammar, and the studio sets it on every render, so a typed
+    value had no effect. The JSON tab keeps it. Mutations: the row back in the form, or the key out of the known ones
+    too (it then comes back under "other keys")."""
+    entries = [e for e in PLAN_SCHEMA if "repo-relative" in str(PLAN_HINTS[e["hint"]]["what"])]
+    assert [e["path"] for e in entries] == ["in"]
+    fields = body_of("plan", "peFields")
+    assert "let h=es.filter(e=>e.path!=='in').map(e=>peRow(e,obj,ptr))" in fields
+    assert "const known=new Set(es.map(e=>e.key));" in fields
+
+
+def test_a_new_job_starts_its_first_cut_from_every_form() -> None:
+    """One amber button per form. Mutations: the chain not started by makeJob, started on an adopted run folder, or a
+    form's amber button with other words; the way to open a job with nothing running dropped."""
+    make = body_of("home", "makeJob")
+    assert "quiet||body.adopt?'':await startCut(r.id)" in make and make.index("startCut") < make.index("openJob")
+    assert "/chain',{kind:'first_cut'}" in body_of("next", "startCut")
+    page = FORMS
+    assert page.count('data-hint="control.first_cut">make a first cut</button>') == 4
+    assert page.count('data-hint="control.first_cut_open">only open it</button>') == 3
+
+
+def test_a_stop_offers_its_ways_on_and_no_preset() -> None:
+    """Two photos without shared geometry: the row under the stop would offer "render a 480 draft". Mutations: the
+    flow's own act kept, a way called without a check that its script is there (a button's id is a global name too), or
+    a way of runner/first_cut.py the page does not know."""
+    row = body_of("next", "cutRow")
+    assert "!r.asks&&" in body_of("next", "barRow")
+    # a run that failed names no way on: it stays a fault, with the bar's failed colour and "try again"
+    assert row.count("asks:true") == 2 and "if(ways.length)return" in row and "{wide:true}" in row
+    assert "act:ways.length&&!ways[0].off?ways[0]:cutAct('try it again')" in row
+    assert "row.act" not in row.split("key:'cut:narrow:'")[0]
+    ways = JS["next"].split("const WAYS={")[1].split("function wayOff")[0]
+    assert ways.count("typeof mkOpen==='function'") == 2 and ways.count("typeof lookPlan==='function'") == 2
+    source = (HERE.parent / "src/reveal_studio/runner/first_cut.py").read_text()
+    source += (HERE.parent / "src/reveal_studio/runner/choosers.py").read_text()
+    named = set(re.findall(r'"(\w+)"', " ".join(re.findall(r"ways=\(([^)]*)\)", source))))
+    assert named == {"marks", "director", "transition", "outline", "recipe"} == set(re.findall(r"^ (\w+):", ways, re.M))
+
+
+def test_a_first_cut_does_not_skip_the_question_of_a_narrow_fit() -> None:
+    """wall_2 on 2026-12-27: the strict match passed on points over 3 % of the picture, beside the painted subject, and
+    the chain ran past the question. Mutations: the row dropped, asked of every fit, or one that calls the fit wrong."""
+    row = body_of("next", "cutRow").split("key:'cut:narrow:'")
+    assert "if(sum&&sum.narrow)return" in row[0] and "!alSubject(v)" in row[0] and "goneOn.includes('narrow:'" in row[0]
+    assert "act:WAYS.outline(v),also:[row.act," in row[1] and not re.search(
+        r"wrong|bad:true", row[1].split("filter(")[0]
+    )
+
+
+def test_the_bar_never_speaks_of_a_preview_or_a_part() -> None:
+    """Asked by builder BW: a loop whose last run was one leg read "the draft jumps". Mutations: newestClip back in
+    draftWaits or seamDraft, the looks left in `since`, or a preview offered to "keep this one"."""
+    assert "((S.view.work||{}).looks||[])" in JS["live"] and "(v.work||{}).looks||[]" in body_of("next", "ownClips")
+    assert "newestClip(Object.assign({},v,{candidates:ownClips(v)}))" in body_of("next", "newestOwn")
+    for name in ("draftWaits", "seamDraft"):
+        assert "newestOwn(v)" in body_of("next", name) and "newestClip(" not in body_of("next", name)
+    assert "own.filter(" in body_of("next", "seamDraft") and "since=ownClips(v).filter(" in body_of("next", "loopNext")
+    assert "newestClip(v)" in body_of("next", "followRun")  # a part you asked for still opens when it is done
+    assert "pvLook(r)?' disabled" in body_of("editor", "edKeep")
+
+
+def test_the_clip_of_a_first_cut_opens_when_it_is_made() -> None:
+    """The drive of 2026-12-27: a loop's bar said "play it" over the lined-up stills. Mutation: the stage left where it
+    stood, or the clip looked for before the chain has ended."""
+    follow = body_of("next", "followCut")
+    assert "c.state==='running')return;" in follow and "stage:'render',cand:" in follow
+    assert "function followRun(v){followCut(v);" in JS["next"] and "S.cutJob=S.view.job.id" in body_of(
+        "next", "renderNext"
+    )
+
+
+def test_the_recipe_stands_in_the_bar_with_its_reason() -> None:
+    """Mutations: the numbers or his grade left out of the line, a chip that changes something without a request, or the
+    choice read once and kept after a run."""
+    draw = body_of("next", "drawRecipe")
+    assert "esc(n.title)" in draw and "esc(n.why)" in draw and "esc(n.says)" in draw and "n.caution" in draw
+    assert 'id="nextRecipe"' in (WEB / "index.html").read_text()
+    assert "v.candidates.length" in body_of("next", "choiceKey") and "c.id+c.state" in body_of("next", "choiceKey")
+    take = body_of("next", "takeTechnique")
+    assert "target:'technique'" in take and "/work/changes" in take and "openJob(t.job)" in take
+
+
+def test_one_scene_holds_the_jobs_of_every_flow() -> None:
+    """A change of technique opens a job of another flow on the same photos. Mutation: the flow back in the group's key
+    (the two jobs then stand under two scenes), or the newest job of a flow hidden behind "earlier jobs"."""
+    group = body_of("rail", "jobGroups")
+    assert "const k=j.seq;" in group and "g.tops.some(x=>x.flow===j.flow)?g.rest:g.tops" in group
+    assert "g.tops.map(jobRow)" in JS["rail"] and "g.tops.map((j,i)=>row(j,g,!i))" in JS["home"]
+
+
+# ---------------------------------------------------------------- painting marks (2026-12-27)
+
+
+def test_the_painting_tools_are_mounted_in_the_editor() -> None:
+    """marks.js draws nothing until another script calls it. Mutation: one of these calls dropped by a later edit: the
+    tools then stay over another job's picture, the list of marks never shows, the painted frame stands still under a
+    moving playhead, or an outline is drawn over the hidden viewer."""
+    editor, html = JS["editor"], (WEB / "index.html").read_text()
+    assert "function edSide(){mkSync();" in editor and "function edProps(v){if(mkOn())return mkProps();" in editor
+    assert "function edWireProps(v,ins){if(mkOn()){mkWire(ins);return;}" in editor
+    assert "if(it.kind==='painted')return mkPainted(it);" in body_of("editor", "edMark")
+    assert "if(edOn()){tlHead();mkFrame();}" in body_of("viewer", "showFrame")
+    assert "(o&&o.stack)||'#cmpStack'" in body_of("draw", "drawOver")
+    assert 'id="mkOpen"' in html and 'id="mkWrap"' in html
+
+
+def test_painting_is_off_until_it_is_asked_for() -> None:
+    """Mutation: the mode on at load, or another view of the job left with the painting row in its bar."""
+    marks = JS["marks"]
+    assert "const MK={on:false,jid:null};" in marks and marks.count("MK.on=true") == 1
+    assert "function mkOn(){return MK.on&&edOn()&&S.view.job.id===MK.jid;}" in marks
+    assert "querySelector('.viewtoggle').addEventListener('click',()=>{if(mkOn())mkLeave();},true)" in marks
+
+
+def test_a_stroke_goes_out_in_the_photos_own_pixels_one_after_the_other() -> None:
+    """Mutation: the size left out of the body (points of the picture on screen then pass for the photo's), a point
+    taken from the page instead of the photo's box, a second request sent while one is out (two strokes of one colour
+    then make two marks and the second is refused), or a stroke on a frame without its meaning."""
+    marks = JS["marks"]
+    assert "{size:q.size,tool:q.tool}" in body_of("marks", "mkPost")
+    assert "p.size[0]" in body_of("marks", "mkPoint") and "getBoundingClientRect" in body_of("marks", "mkPoint")
+    assert "if(MK.busy)return;" in body_of("marks", "mkPump")
+    for name in ("mkPump", "mkErase", "mkUndo", "mkEdit"):
+        assert "mkTurn(" in body_of("marks", name), name
+    assert "if(q.on.kind!=='photo')return 'look here';" in marks
+
+
+def test_what_a_stroke_takes_is_a_choice_and_is_said() -> None:
+    """The integrator's cabinet: the default took the whole building. Mutation: one of the three choices dropped, the
+    last mark not made again by the new one, or the share left out of the answer."""
+    takes = re.search(r"const MK_TAKES=(.*);", JS["marks"])
+    assert takes and re.findall(r"\['(\w+)','([^']+)'", takes.group(1)) == [
+        ("auto", "the thing"),
+        ("grabcut", "near the stroke"),
+        ("exact", "only the paint"),
+    ]
+    assert "redo:m.id" in body_of("marks", "mkTake") and "engine:q.take" in body_of("marks", "mkPost")
+    took = body_of("marks", "mkTook")
+    assert "share:mkPct(m.area_share)" in took and "mkT('large')" in took and "mkT('fix')" in took
+
+
+def test_an_undo_keeps_the_marks_id() -> None:
+    """The id is the thing's number in a director's layer table. Mutation: the undo of a second stroke written as a
+    removal and a new mark."""
+    undo = body_of("marks", "mkUndo")
+    assert "u.kind==='add')got=m&&await api(mkUrl(),{mark:m.id,drop_last:true" in undo
+
+
+def test_the_marks_reach_the_settings_through_the_one_path() -> None:
+    """Mutation: the page writing the settings itself, the outline of a before and after left out, or an edit under way
+    not sent before."""
+    use = body_of("marks", "mkUse")
+    assert "await workSync(v)" in use and "'/work/changes',{changes:s.changes,by:'marks'}" in use
+    assert use.index("'/annotations'") < use.index("'/work/changes'")  # the contract's order (jobs/marks_changes.py)
+    direct = body_of("marks", "mkDirect")
+    assert "{target:'technique',to:{flow:'director'}}" in direct and "'plan_from_marks'" in direct
+    assert "MK.bar.undecided?WAYS.director(v)" in body_of("marks", "mkBarRow")  # no dead end when no rule fits
+
+
+def test_the_painting_keys_are_in_the_keys_list() -> None:
+    """Mutation: a key without its row, or the listener on the document, where the timeline trims a bar by [ and ]
+    first."""
+    marks = JS["marks"]
+    rows = marks.split("<h3>Painting marks</h3>")[1]
+    for shown in ("['B',", "['N',", "['V',", "['E',", "['1 – 8',", "['[  ]',", "['⌘Z',", "['Enter',", "['Esc',"):
+        assert shown in rows, shown
+    assert "const MK_KEYS={b:'brush',n:'not',v:'click',e:'erase'," in marks
+    assert "window.addEventListener('keydown',e=>{" in marks and "document.addEventListener('keydown'" not in marks
+
+
+def test_every_hint_of_the_painting_tools_has_a_control() -> None:
+    """Mutation: a control renamed or dropped while its sentence stays in registry/hints_marks.py."""
+    mine = [k for k in MARKS_HINTS if k.startswith(("control.", "region.", "chip."))]
+    page = JS["marks"] + (WEB / "index.html").read_text()
+    assert len(mine) > 20 and [k for k in mine if k not in page] == []
+
+
+# ---------------------------------------------------------------- the previews and the pace of a leg (2026-12-27)
+
+
+def test_a_change_that_was_kept_asks_for_one_look_at_a_time() -> None:
+    """Mutation: the call taken out of workPost (a setting shows nothing until he renders), a look started beside the
+    one that runs, or a change that never started left in the queue behind a newer one."""
+    post = body_of("changes", "workPost")
+    assert "workTake(jid,got);if(!o.quiet)pvAsk(o.undo?[]:cs);" in post
+    assert "pvAsk([]);return true;" in body_of("changes", "workDrop")
+    go, ask = body_of("live", "pvGo"), body_of("live", "pvAsk")
+    assert "if(!q||PV.busy)return;PV.next=null;" in go and "if(W.busy||W.again){PV.next=q;" in go
+    assert "PV.next={jid:S.jid,rows};" in ask and "clearTimeout(PV.timer);PV.timer=setTimeout(pvGo,PV_WAIT);" in ask
+    assert "api(" not in ask  # nothing is asked before the wait is over
+
+
+def test_a_reason_to_wait_is_said_in_the_registrys_words() -> None:
+    """Mutation: a reason the server gives left out of the page's list (the tab then says nothing)."""
+    m = re.search(r"const PV_SAYS=\{([^}]*)\};", JS["live"])
+    assert m
+    said = dict(x.replace("'", "").split(":") for x in m.group(1).split(","))
+    assert set(said) == set(WAITS) and all(k in EDITOR_HINTS for k in said.values())
+
+
+def test_a_loops_plan_is_a_setting_of_the_editor() -> None:
+    """The list moved nothing on the timeline, and a reload lost the choice. Mutation: the branch out of the field's
+    change, or the choice kept as a tab's knob in the strip view too, whose next render takes it."""
+    assert "if(workPlanRef(v,s,k)!==null){workPlanSet(v,x);return;}K[k.key]=x;" in body_of("inspector", "wireKnobs")
+    assert "edOn()&&workOn(v.job.id)" in body_of("changes", "workPlanRef")
+    assert "key:'plan'" in body_of("changes", "workPlanSet")
+
+
+def test_a_refusal_without_a_present_value_is_not_tried_again() -> None:
+    """Another plan is refused while changes of this one wait; the second try answered "is … now, not null". Mutation:
+    the check for `present` out of workPost."""
+    assert body_of("changes", "workPost").count("r.code===409&&'present' in r") == 2
+
+
+def test_the_right_panel_follows_a_list_that_was_answered() -> None:
+    """A list keeps the focus after its answer, and the panel stood still until it lost it. Mutation: every list that
+    holds the focus counted as open, or Cmd-Z left to a list, which has nothing to undo."""
+    assert "return a.matches('select')?a===pickOpen:a.value!==a.defaultValue;" in body_of("changes", "insBusy")
+    assert "if(field&&!t.matches('select')&&" in JS["timeline"]
+
+
+def test_a_chosen_point_is_let_go_when_the_points_change() -> None:
+    """After Cmd-Z the number named another point, and Delete took that one. Mutation: the comparison out of tlLoad; or
+    the double press on an ease left without a preview, though the pace moves a little."""
+    assert "if(TL.cpts!==pts&&!TL.bend)TL.cp=null;TL.cpts=pts;" in body_of("timeline", "tlLoad")
+    assert "tlBendSend(it,ps,!!it.curve.points);" in body_of("timeline", "tlBendAdd")
+
+
+def test_a_look_shows_its_own_frames() -> None:
+    """With source A left on a still, a leg that played alone showed that still. Mutation: pvState back to a reset on a
+    comparison alone, or "single" leaving the source that was chosen for one."""
+    assert "else Object.assign(st,{cmp:'single',a:'frame'," in body_of("live", "pvState")
+    assert "if(edOn()&&st.cmp==='single'&&vhost()==='render')st.a='frame';" in body_of("viewer", "wireViewer")
+
+
+def test_a_late_answer_draws_nothing_between_two_jobs() -> None:
+    """Between a press on another job and its answer the view is the old job's and no step is open: 21 exceptions in 80
+    fast switches. Mutation: the guard out of edSide, or behind its first drawing."""
+    side = body_of("editor", "edSide")
+    guard = "if(S.view.job.id!==S.jid||!S.stage)return;"
+    assert guard in side and side.index(guard) < side.index("ins.innerHTML=")
+
+
+def test_a_whole_plan_or_list_is_said_in_words() -> None:
+    """A recipe stores one change of the whole plan (`path` ""). Mutation: the branch out of workWords (the list then
+    prints the plan's JSON), or a list that was absent before left to the JSON."""
+    words = body_of("changes", "workWords")
+    assert r"if(/^\/(timeline|effects)$/.test(c.path))return workList(c);" in words
+    assert "if(!c.path)return workWhole(c);" in words and "from the recipe" in body_of("changes", "workWhole")
+    assert "a=c.from||[],b=c.to||[]" in body_of("changes", "workList")
+
+
+def test_a_job_never_opens_on_a_preview() -> None:
+    """A preview and a part are looks, not clips he asked for. Mutation: the filter out of showNewest, or the previews
+    back among the clips of the list over the picture."""
+    newest = body_of("panels", "showNewest")
+    assert "own=v.candidates.filter(c=>!pvLook(c))" in newest and "c.kind+':'+c.name===on" in newest
+    clips = body_of("editor", "edClips")
+    assert "group('previews and parts',cs.filter(pvLook))" in clips and "cs.filter(c=>!pvLook(c))" in clips
+    assert "preview" not in re.sub(r"//.*", "", body_of("live", "pvLook"))  # told by the job's view, never by a name
+
+
+def test_the_value_before_a_change_is_the_bases_own() -> None:
+    """The last run may be a preview, which holds the change already. Mutation: knobBase back on `latest_knobs` alone
+    (the row then reads "was 2.6" beside 2.6)."""
+    base = body_of("inspector", "knobBase")
+    assert "return c?c.from:e;" in base and base.index("workEff(") < base.index("s.latest_knobs")
+
+
+def test_the_page_makes_up_no_name_for_a_run() -> None:
+    """The integrator's row 6: a draft of a changed plan got the old plan's name. Mutation: renderName or dTagFor back
+    in workStart."""
+    start = body_of("changes", "workStart")
+    assert "renderName(" not in start and "dTagFor(" not in start and "if(!o.name)delete o.name;" in start
+
+
+def test_a_concept_there_and_back_leaves_no_change() -> None:
+    """The integrator's row 7. Mutation: the present concept's id posted where the base holds the empty text."""
+    assert "key==='concept'&&was===''&&now[key]===first?'':now[key]" in body_of("changes", "workDirKnobs")
+
+
+def test_a_chain_that_ends_well_says_why() -> None:
+    """The integrator's row 8. Mutation: the row for a done chain back behind the flow's own."""
+    row = body_of("changes", "chainRow")
+    assert row.index("c.state==='done'&&c.stopped") < row.index("if(c.state==='done'||")
+
+
+def test_a_point_of_the_pace_comes_before_the_bar() -> None:
+    """Mutation: the press on a point read after the ends of the bar (it then retimes the leg), Delete taking the leg
+    away while a point is chosen, or one point posted in place of the whole list."""
+    down = body_of("timeline", "tlDown")
+    assert down.index("tlPointAt(b,it,e)") < down.index("const end=x>r.width-TL_GRAB")
+    keys = JS["timeline"].split("// The keys of the editor.")[1]
+    assert keys.index("tlBendCut(it)") < keys.index("tlOp('remove',it.id)")
+    assert "{to:ps.slice(1,-1)}" in body_of("timeline", "tlBendSend") and "{to:null}" in body_of("timeline", "tlEase")
+    assert not re.search(r"api\(|tlSend|workPost", body_of("timeline", "tlBendDown").split("const done=")[0])
+
+
+def test_every_setting_says_what_it_acts_on() -> None:
+    """Mutation: the call out of the properties, or a kind of bar misspelt in the page's words."""
+    assert "edActsOn(ins);" in body_of("editor", "edWireProps")
+    m = re.search(r"const ED_ON=\{([^}]*)\};", JS["editor"])
+    assert m
+    kinds = {x.split(":")[0] for x in m.group(1).split(",")}
+    assert kinds <= set(ITEM_KINDS) and {"hold", "leg", "chain", "beat", "transition"} == kinds

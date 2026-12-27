@@ -7,6 +7,7 @@ red."""
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -156,9 +157,9 @@ def test_the_fake_clis_flags_are_the_registrys(tmp_path: Path) -> None:
 # ---------------------------------------------------------------- the argv
 
 
-def test_the_relation_argv_fixes_480_px_and_one_second(settings: Settings, fixture_pair: str) -> None:
-    """Mutation: the relation reading a render knob, or naming the originals instead of the job's links, turns this
-    red."""
+def test_the_relation_argv_fixes_1920_px_and_three_frames(settings: Settings, fixture_pair: str) -> None:
+    """Decision 11 of 2026-12-27: at 480 px three of 21 pairs read as unrelated that are not. Mutation: the relation
+    reading a render knob, going back to 480 px, or naming the originals instead of the job's links, turns this red."""
     d, j = pair_job(settings, fixture_pair)
     argv, final, part, inputs = argv_for(settings, FLAGS, stage_def("pair", "relation"), d, j, {}, d / "stages/x")
     root = j["root"]
@@ -171,9 +172,9 @@ def test_the_relation_argv_fixes_480_px_and_one_second(settings: Settings, fixtu
         "--out",
         f"{root}/relation.part",
         "--max-long",
-        "480",
+        "1920",
         "--seconds",
-        "1",
+        "0.1",
     ]
     assert (final, part) == (d / "relation", d / "relation.part")
     assert [i["sha256"] for i in inputs] == [i["sha256"] for i in j["inputs"]]
@@ -281,23 +282,37 @@ def test_the_relation_view_reads_the_report_the_bars_and_the_frame_urls(
     rec = run_pair(runner, d, j, "relation")
     v = pv.relation_view(settings, d, j)
     rep = v["report"]
-    assert (v["exists"], v["state"], v["record"], v["long"]) == (True, "done", rec["id"], 480)
+    assert (v["exists"], v["state"], v["record"], v["long"]) == (True, "done", rec["id"], 1920)
     assert (rep["class"], rep["method"], rep["sparse_inliers"], rep["median_disp_px"]) == (
         "B",
         "saliency-panzoom",
         0,
         24.71,
     )
-    assert (rep["canvas"], v["n_frames"]) == ([64, 48], 30) and "outputs" not in rep
+    assert (rep["canvas"], v["n_frames"]) == ([64, 48], 3) and "outputs" not in rep
     md5 = {o["path"].rsplit("/", 1)[1]: o["md5"] for o in rec["outputs"]}
     assert (v["md5_mp4"], v["md5_strip"]) == (md5["transition.mp4"], md5["strip.jpg"])
     assert v["a_url"] == f"/api/jobs/{j['id']}/relation/frame/0?m={md5['transition.mp4'][:8]}"
-    assert v["b_url"].startswith(f"/api/jobs/{j['id']}/relation/frame/29?m=")
+    assert v["b_url"].startswith(f"/api/jobs/{j['id']}/relation/frame/2?m=")
+    assert v["bars"] == []  # half of the whole change in each step: the bars would read "past bar" on every pair
+    frames = pv.relation_frames(settings, d, j)
+    assert frames is not None and len(list(frames.glob("f*.jpg"))) == 3
+
+
+def test_a_relation_of_before_keeps_its_size_and_its_bars(
+    settings: Settings, runner: Runner, fixture_pair: str
+) -> None:
+    """A job made before 2026-12-27 holds a one-second read at 480 px. Mutation: the registry's size shown for it, or
+    its quality basket dropped with the short read's."""
+    d, j = pair_job(settings, fixture_pair)
+    run_pair(runner, d, j, "render", {"name": "old", "seconds": 1, "draft": 480})
+    shutil.copytree(d / "drafts" / fixture_pair / "old", d / "relation")
+    v = pv.relation_view(settings, d, j)
+    assert (v["long"], v["n_frames"]) == (480, 30)
     verdicts = {b["key"]: b["verdict"] for b in v["bars"]}
     assert verdicts["endpoint.first_vs_A"] == verdicts["flicker.max"] == verdicts["flicker.edge_ratio"] == "within"
     assert verdicts["warping_error"] is None and verdicts["goal.feat_floor"] is None  # no bar recorded
-    frames = pv.relation_frames(settings, d, j)
-    assert frames is not None and len(list(frames.glob("f*.jpg"))) == 30
+    assert tiles(runner, d, j)["relation"]["detail"].startswith("class B at 480 px")
 
 
 def test_bars_judge_against_the_recorded_bars_only() -> None:
@@ -455,7 +470,7 @@ def test_the_tiles_of_a_pair_job_and_the_stale_rule(settings: Settings, runner: 
     run_pair(runner, d, j, "render", {"name": "f1"})
     run_pair(runner, d, j, "relation")
     t = tiles(runner, d, j)
-    assert t["relation"]["detail"] == "class B at 480 px · saliency-panzoom · 0 inliers · 24.71 px"
+    assert t["relation"]["detail"] == "class B at 1920 px · saliency-panzoom · 0 inliers · 24.71 px"
     assert t["import"]["thumb"] == pv.relation_view(settings, d, j)["a_url"]
     assert t["render"]["stale"] is False and t["render"]["detail"] == "1 full, 0 drafts; unjudged: f1"
     judge(d, "f1", mp4_md5(read_json(next((d / "stages").glob("*_render/stage.json")))))

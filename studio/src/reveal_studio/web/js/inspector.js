@@ -6,13 +6,15 @@
 Object.assign(S,{fold:{settings:true,numbers:true,diag:false,record:false,more:false},foldSeen:null});
 function knobState(v,s){return S.knobs[v.job.id+'/'+s.name]||(S.knobs[v.job.id+'/'+s.name]={});}
 // a knob's value before you touch it: the last run's, else the default; a loop's render takes the plan of its next step
-function knobBase(s,k){if(k.type==='plan'&&S.view.job.flow==='loop')return loopPlanRef(S.view);const last=s.latest_knobs||{};return (k.key!=='name'&&last[k.key]!==undefined)?last[k.key]:k.default;}
+// (knobNow, changes.js, is the value the next run takes: with what you changed since, from this tab or from the job's folder)
+// Where the job's folder keeps changes, that value is the one the changes stand on: the last run may be a preview, which
+// holds them already.
+function knobBase(s,k){const v=S.view,at=workPlanRef(v,s,k);if(at!==null){const c=workPending(v).find(c=>c.target==='knob'&&c.stage==='render'&&c.key==='plan');return c?c.from:at;}if(k.type==='plan'&&v.job.flow==='loop')return loopPlanRef(v);const e=workEff(v,s.name,k.key);if(e!==undefined){const c=workPending(v).find(c=>c.target==='knob'&&c.stage===s.name&&c.key===k.key);return c?c.from:e;}const last=s.latest_knobs||{};return (k.key!=='name'&&last[k.key]!==undefined)?last[k.key]:k.default;}
 function foldPart(name,title,hint,body,open,tail){return body?'<details class="fold" data-fold="'+name+'"'+(open?' open':'')+'><summary data-hint="'+esc(hint)+'"><h3>'+esc(title)+'</h3>'+(tail?'<span class="muted label">'+tail+'</span>':'')+'</summary><div class="foldbody">'+body+'</div></details>':'';}
 // The inspector rebuilds by innerHTML; the focused control comes back by its data attributes (Fable review F3), and
 // each knob's field carries the knob's hint key and its name (critique A2, P2 11 and 13).
-function renderInspector(){const ins=$('#inspector'),v=S.view,s=v&&stageOf(S.stage);if(!s||JUDGE.includes(s.name)){ins.innerHTML='';inspectorOpen(false);S.insSig=inspectorSig();return;}const fk=focusKey(ins);
- const latest=s.latest?s.history.find(x=>x.id===s.latest):null;const own=flowUI().settings,set=own?own(s):null;
- const settings=set!=null?set:(s.kind==='script'&&s.name!=='page'&&s.knobs.length?knobRows(v,s):'');
+function renderInspector(){if(!S.view)applyViewMode(true);if(edOn()){edSide();return;}const ins=$('#inspector'),v=S.view,s=v&&stageOf(S.stage);if(!s||JUDGE.includes(s.name)){ins.innerHTML='';inspectorOpen(false);S.insSig=inspectorSig();return;}const fk=focusKey(ins);
+ const latest=s.latest?s.history.find(x=>x.id===s.latest):null;const settings=settingsHTML(v,s);
  const shows=S.render&&(flowUI().axis||AXIS_STAGES).includes(S.stage),nums=flowUI().numbers,numbers=nums?nums(s):(shows&&flowUI().measures?flowUI().measures(S.render):'');
  const record=recordBody(s)+(shows&&flowUI().record?flowUI().record(S.render):'');
  // a failure opens its record once; after you fold it, it stays folded for that run
@@ -21,8 +23,12 @@ function renderInspector(){const ins=$('#inspector'),v=S.view,s=v&&stageOf(S.sta
  inspectorOpen(!!ins.innerHTML);
  wireRecord(ins,s);
  if(latest&&(S.fold.record||bad))loadRecord(latest.id);
- wireKnobs(v,s,ins);if(set!=null&&flowUI().wireSettings)flowUI().wireSettings(s);
+ wireSettings(v,s,ins);
  restoreFocus(ins,fk);S.insSig=inspectorSig();}
+// the settings of a stage, a flow's own rows or the knob rows: the inspector's first part, and the editor's properties
+function flowSettings(s){const own=flowUI().settings;return own?own(s):null;}
+function settingsHTML(v,s){const set=flowSettings(s);return set!=null?set:(s.kind==='script'&&s.name!=='page'&&s.knobs.length?knobRows(v,s):'');}
+function wireSettings(v,s,root){wireKnobs(v,s,root);if(flowSettings(s)!=null&&flowUI().wireSettings)flowUI().wireSettings(s);}
 // a stage's latest record and its history; the log and the command are read when the part opens
 function recordBody(s){const latest=s.latest?s.history.find(x=>x.id===s.latest):null;return (latest?'<section><h3>Latest record</h3><div class="data">'+esc(latest.id)+'</div><div>'+stateChip(latest.state)+' <span class="muted">'+esc(String(latest.started).replace('T',' ').slice(0,19))+'</span>'+(latest.wall_s!=null?' <span class="data">'+esc(fmtS(latest.wall_s))+'</span>':'')+'</div>'+(latest.reason?'<div class="muted reason">'+esc(latest.reason)+'</div>':'')+'<div id="recDetail"></div></section>':'')
   +(s.history.length>1?'<section><h3>History</h3>'+s.history.slice().reverse().map(x=>'<div class="kv"><span class="data">'+esc(x.id)+'</span>'+stateChip(x.state)+'</div>').join('')+'</section>':'');}
@@ -32,14 +38,14 @@ function wireRecord(root,s){root.querySelectorAll('details[data-fold]>summary').
  // opened by any other means (the browser's own find, a script), the record is read too
  const rec=root.querySelector('details[data-fold="record"]');if(rec&&s&&s.latest)rec.ontoggle=()=>{const d=$('#recDetail');if(rec.open&&d&&!d.innerHTML)loadRecord(s.latest);};
  if(root.id==='panel'&&S.fold.record&&s&&s.latest)loadRecord(s.latest);}
-function inspectorOpen(on){const ins=$('#inspector'),sh=document.querySelector('.shell');if(ins.hidden===!on&&sh.classList.contains('wide')===!on)return;ins.hidden=!on;sh.classList.toggle('wide',!on);sizeFrame();if(S.render&&$('#plots'))plots();}
+function inspectorOpen(on){const ins=$('#inspector'),sh=document.querySelector('.shell');if(edOn())on=true;if(ins.hidden===!on&&sh.classList.contains('wide')===!on)return;ins.hidden=!on;sh.classList.toggle('wide',!on);sizeFrame();if(S.render&&$('#plots'))plots();}
 // The knob rows: the stage's main ones, then the rest behind "N more settings". A knob's sentence, its default and the
 // last run's value are in its hint; a changed row prints its default with a reset.
-function knobRows(v,s){const main=(flowUI().main||{})[s.name],K=knobState(v,s);const changed=k=>K[k.key]!==undefined&&JSON.stringify(K[k.key])!==JSON.stringify(knobBase(s,k));
+function knobRows(v,s){const main=(flowUI().main||{})[s.name],K=knobState(v,s);const changed=k=>knobChanged(v,s,k);
  const first=main?s.knobs.filter(k=>main.includes(k.key)):s.knobs,more=main?s.knobs.filter(k=>!main.includes(k.key)):[];const n=more.filter(changed).length;const row=k=>knobRow(v,s,k,K,changed(k));
  return first.map(row).join('')+(more.length?'<details class="more" data-fold="more"'+(S.fold.more?' open':'')+'><summary data-hint="control.more_settings">'+count(more.length,'more setting')+(n?', <b>'+n+' changed</b>':'')+'</summary>'+more.map(row).join('')+'</details>':'');}
 const WIDE_KNOBS=['plan','render','lock_window','windows','anchors'];  // a name or a list of boxes takes the column's width (T121)
-function knobRow(v,s,k,K,changed){const base=knobBase(s,k),val=K[k.key]!==undefined?K[k.key]:base;const id='knob_'+s.name+'_'+k.key;
+function knobRow(v,s,k,K,changed){const base=knobBase(s,k),val=knobNow(v,s,k);const id='knob_'+s.name+'_'+k.key;
  return '<div class="knob'+(WIDE_KNOBS.includes(k.key)?' wide':'')+'"><span class="key'+(changed?' changed':'')+'"><label for="'+esc(id)+'" data-hint="knob.'+esc(s.name)+'.'+esc(k.key)+'">'+esc(k.key)+'</label><button class="hint" data-hint="knob.'+esc(s.name)+'.'+esc(k.key)+'" data-knob=\''+esc(JSON.stringify(k))+'\' tabindex="-1" aria-label="about the knob '+esc(k.key)+'">?</button></span>'+knobInput(v,s,k,val,' id="'+esc(id)+'" data-knob="'+esc(k.key)+'" data-hint="knob.'+esc(s.name)+'.'+esc(k.key)+'"')+rulingChips(s.name,k.key,val)+(k.type==='plan'&&val?planChip(v,val):'')+boxButton(s,k)
   +(changed?'<span class="def">'+(base===''||base==null?'was empty':'was '+esc(typeof base==='string'?base:JSON.stringify(base)))+' <button class="btn ghost" data-reset="'+esc(k.key)+'" data-hint="control.knob_reset" aria-label="reset '+esc(k.key)+'">reset</button></span>':'')+'</div>';}
 // A knob's control: a box for a yes or no, a list for a closed set, a slider beside the number for a stated range
@@ -49,7 +55,7 @@ function knobInput(v,s,k,val,at){const text=k.type==='object'&&typeof val==='obj
  if(k.type==='plan')return planSelect(v,val,at);
  if(s.name==='measure'&&k.key==='render')return '<select'+at+whole+'><option value="">choose a render</option>'+v.candidates.map(c=>{const ref=c.kind+':'+c.name;return '<option value="'+esc(ref)+'"'+(val===ref?' selected':'')+'>'+esc(candLabel(c))+'</option>';}).join('')+'</select>';
  if(k.choices)return '<select'+at+whole+'>'+k.choices.map(c=>'<option value="'+esc(c)+'"'+(c===val?' selected':'')+'>'+esc(c===''?'as the tool finds it':c)+'</option>').join('')+'</select>';
- if(k.range){const [lo,hi]=k.range,step=k.type==='int'?1:(hi-lo>2?0.1:0.01);return '<span class="slide"><input type="range" data-slide="'+esc(k.key)+'" data-hint="knob.'+esc(s.name)+'.'+esc(k.key)+'" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+esc(text)+'" aria-label="'+esc(k.key)+'" tabindex="-1"><input'+at+' inputmode="decimal" value="'+esc(text)+'"></span>';}
+ const rg=k.range||sliderOf(s.name+'.'+k.key,k.type);if(rg){const [lo,hi]=rg,step=rg[2]||(k.type==='int'?1:(hi-lo>2?0.1:0.01));return '<span class="slide"><input type="range" data-slide="'+esc(k.key)+'" data-hint="knob.'+esc(s.name)+'.'+esc(k.key)+'" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+esc(text)+'" aria-label="'+esc(k.key)+'" tabindex="-1"><input'+at+' inputmode="decimal" value="'+esc(text)+'"></span>';}
  const ph=k.key==='draft'?String(DRAFT_LONG):(k.key==='name'?'named for you':'');const shown=k.key==='draft'&&!(val>0)?'':text;
  return '<input'+at+' value="'+esc(shown)+'"'+whole+(ph?' placeholder="'+esc(ph)+'"':'')+(k.type==='int'||k.type==='float'?' inputmode="decimal"':'')+' spellcheck="false">';}
 // a box is drawn on the picture it is read in (viewer.js drawBox), or typed as before (backlog T148)
@@ -61,11 +67,11 @@ function planSelect(v,val,at){const opt=(p,t)=>'<option value="'+esc(p.ref)+'"'+
 function planChip(v,ref){const lib=(v.frozen_plans||[]).find(p=>p.ref===ref);let odd=null;if(lib)odd=lib.seq&&lib.seq!==v.job.seq?lib.seq:null;else{const p=S.plans[v.job.id+'/'+ref];if(!p)planOf(ref).then(()=>{if(!typing($('#inspector')))renderInspector();}).catch(()=>{S.plans[v.job.id+'/'+ref]={};});else odd=p.seq&&p.seq!==v.job.seq?p.seq:null;}
  return odd?'<span class="def">'+chip('written for '+odd,'bad','chip.other_scene')+'</span>':'';}
 function wireKnobs(v,s,ins){const K=knobState(v,s);const read=(k,el)=>k.type==='bool'?el.checked:(k.type==='int'?parseInt(el.value||k.default,10):(k.type==='float'?parseFloat(el.value||k.default):el.value));
- const set=(k,x)=>{if(typeof x==='number'&&isNaN(x)){setMsg(k.key+' takes a number','bad');return;}setMsg('');K[k.key]=x;renderInspector();renderNext();};
+ const set=(k,x)=>{if(typeof x==='number'&&isNaN(x)){setMsg(k.key+' takes a number','bad');return;}setMsg('');if(workPlanRef(v,s,k)!==null){workPlanSet(v,x);return;}K[k.key]=x;workKnob(v,s,k);renderInspector();renderNext();};
  ins.querySelectorAll('.knob [data-knob]:not(.hint)').forEach(i=>{i.onchange=()=>{const k=s.knobs.find(k=>k.key===i.dataset.knob);set(k,read(k,i));};});
  ins.querySelectorAll('[data-slide]').forEach(r=>{const k=s.knobs.find(k=>k.key===r.dataset.slide),n=ins.querySelector('.knob [data-knob="'+k.key+'"]:not(.hint)');r.oninput=()=>{n.value=r.value;};r.onchange=()=>set(k,read(k,r));});
  ins.querySelectorAll('[data-box]').forEach(b=>{b.onclick=()=>drawBox(s.name,b.dataset.box);});
- ins.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>{delete K[b.dataset.reset];renderInspector();renderNext();});}
+ ins.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>{workReset(v,s,b.dataset.reset);renderInspector();renderNext();});}
 // the loop's numbers of a render: the step series' numbers with their bars, and the stability
 function loopMeasures(r){let mh='';const m=r.measure||{},sj=r.stalls_and_jumps||{stalls:[],jumps:[]};mh+='<section><h3>Measures '+hintBtn('measure.steps')+'</h3><table>'+[['frames',r.frames,'','measure.steps'],['seconds',r.seconds,'s',null],['canvas',(r.canvas||[]).join('×'),'px',null],['step mean',m.step_mean,'levels','measure.step_mean'],['step max',m.step_max,'levels at f '+m.step_max_at,'measure.step_max'],['seam step',m.seam_step,'levels','measure.seam_step'],['stalls',sj.stalls.length?sj.stalls.map(x=>x[0]+'–'+x[1]).join(', '):'none',sj.stalls.length?'steps':'','measure.stalls'],['jumps',sj.jumps.length?sj.jumps.join(', '):'none',sj.jumps.length?'steps':'','measure.jumps'],['generated',m.generated_frames+' ('+Math.round((m.generated_share||0)*100)+'%)','frames','measure.generated_share'],['dexp max',m.dexp_max,'','measure.dexp_max'],['faces on keys',(m.faces_keyframes||[]).join(', '),'','measure.faces_per_frame'],['RIFE s / frame',m.rife_seconds_per_frame,'s','measure.rife_seconds_per_frame'],['render',m.render_s,'s','measure.render_s']].map(x=>'<tr><td>'+esc(x[0])+(x[3]?hintBtn(x[3]):'')+'</td><td class="num">'+esc(x[1]??'—')+(x[2]?'<span class="unit">'+x[2]+'</span>':'')+'</td><td>'+verdictOf(x[0],m,r)+'</td></tr>').join('')+'</table></section>';
  if(r.stability&&r.stability.max){mh+='<section><h3>Stability '+hintBtn('measure.stability_max')+'</h3><table><tr><th>window</th><th class="num">|dx| max</th><th class="num">|dy| max</th><th class="num">corr min</th></tr>'+Object.entries(r.stability.max).map(([nm,p])=>'<tr><td>'+esc(nm)+'</td><td class="num">'+fmtPx(p.dx_max)+' <span class="unit">f '+esc(p.dx_max_at)+'</span></td><td class="num">'+fmtPx(p.dy_max)+' <span class="unit">f '+esc(p.dy_max_at)+'</span></td><td class="num">'+(p.corr_min!=null?(+p.corr_min).toFixed(3):'—')+'</td></tr>').join('')+'</table><p class="muted small">No bar is recorded. From '+esc(r.stability.record||r.stability.folder)+', ref f '+esc(r.stability.ref)+'.'+(Object.values(r.stability.max).some(p=>(p.edge_frames||[]).length)?' Some frames peaked on the search border: their offsets are bounds.':'')+'</p></section>';}

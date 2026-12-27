@@ -1,8 +1,11 @@
 """What the owner and the session write into a job: request files, his grade per round (his text, or the picks of a
-two-photo flow with his text), the frames he marks, and the request that hands a copied fixture pair to a session."""
+two-photo flow with his text), the clip he keeps with one press, the frames he marks, and the request that hands a
+copied fixture pair to a session."""
 
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -10,10 +13,24 @@ from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, now_iso, read_json, rel, stamp, write_json
 from reveal_studio.jobs.candidates import candidate, candidates, rounds
+from reveal_studio.jobs.targets import request_parts, request_text
+from reveal_studio.jobs.work import plan_file, record_of_clip
 from reveal_studio.registry.schema import NAME_RE
 
 REQUEST_KINDS = ("skeptic", "plan", "reading", "director", "keyframe")
 """The requests about a job's renders. The kind `import` has its own writer (`write_import_request`)."""
+DIRECTED = ("skeptic", "plan")
+"""The kinds a run of Claude answers at once (scripts/research/second_look.py): a look at clips, and a first plan or
+first settings while there is no clip. Both carry what jobs/targets.py adds."""
+CHANGE_SHAPE: Json = {
+    "title": "<up to eight words>",
+    "why": "<one or two sentences: which frames show it, and what is seen there>",
+    "changes": [{"target": "<a row of `targets`>", "from": "<its value now>", "to": "<the new value>"}],
+    "frames": ["<first>", "<last>"],
+    "expect": "<one sentence: what the next clip shows>",
+    "confidence": "high | medium | low",
+    "render": {"draft": 480, "steps": ["<a loop's steps to render alone, or leave the key out>"]},
+}
 # The picks shape of the director rounds (benchmarks/runs/2026-10-17/director_r11/director_picks_11.json), checked as
 # the workbench checked it (scripts/research/director_ui.py:688-707); the pair and director flows grade in it.
 PICK_TOP = frozenset({"date", "page", "best", "clips"})
@@ -28,41 +45,54 @@ def owner_frames(d: Path) -> list[Any]:
 
 
 def write_request(settings: Settings, d: Path, job: Json, kind: str, body: Json) -> Json:
-    """requests/<kind>_<stamp>.json with the candidates' md5s, his brief and marks, and the answer's expected shape."""
+    """requests/<kind>_<stamp>.json with the candidates' md5s, their settings and plans, his brief and marks, and the
+    answer's expected shape. Without names it asks about every full render, and a request for a plan about none; a draft
+    is asked about by its name. The two kinds that Claude answers at once carry the settings it may change too
+    (jobs/targets.py). A preview draft (`preview` in its record) is no clip to judge."""
     if kind == "import":
         return write_import_request(settings, d, job)
     if kind not in REQUEST_KINDS:
         raise StudioError("a request kind is skeptic, plan, reading, director, keyframe or import", 400)
-    cands = candidates(settings, d, job)
-    pool = [c["name"] for c in cands if c["kind"] == "full"]
+    cands = [c for c in candidates(settings, d, job) if not (record_of_clip(d, c) or {}).get("preview")]
+    pool = [c["name"] for c in cands if c["kind"] == "full" and kind != "plan"]
     wall = kind == "skeptic" and job.get("flow") == "align"
     if wall:  # decision 50: this flow asks a skeptic about its completed exports only
         pool = [c["name"] for c in cands if c.get("stage") == "finish"]
         if not pool:
             raise StudioError("a skeptic compares completed exports, and this job holds none: make one first", 409)
     names = body.get("candidates") or pool
-    chosen = []
+    chosen: list[Json] = []
     for n in names:
-        c = next((c for c in cands if c["name"] == n and c["kind"] == "full"), None)
-        if not c:
-            raise StudioError(f"no full render {n}", 404)
-        if wall and n not in pool:
+        c = _named(cands, n)
+        if wall and c["name"] not in pool:
             raise StudioError(f"{n} is a plain export: a skeptic is asked about completed ones", 400)
+        if any(c["name"] == x["name"] and c["kind"] != x["kind"] for x in chosen):
+            raise StudioError(f"{bare_name(n)} names a draft and a full render: ask about one of the two", 409)
+        rec = record_of_clip(d, c)
         chosen.append(
             {
-                "name": n,
+                "name": c["name"],
+                "kind": c["kind"],
                 "path": c["path"],
                 "md5_mp4": c["md5_mp4"],
                 "frames": c["frames"],
                 "canvas": c["canvas"],
                 "plan_sha256": c.get("plan_sha256"),
+                # what made the clip: null for a render without a record (an adopted run folder), and for the plan of
+                # a flow without plans
+                "record": rec["id"] if rec else None,
+                "knobs": rec["knobs"] if rec else None,
+                "plan": plan_file(rec) if rec else None,
                 # which clip the md5 is of (a completed export holds three), and the correction on trial
                 **({"mp4": c["mp4"], "field": c.get("field_sigma_before_px")} if wall else {}),
             }
         )
     (d / "requests").mkdir(exist_ok=True)
     fname = f"{kind}_{stamp()}.json"
-    req = {
+    while (d / "requests" / fname).exists():  # a second request in one second would replace the first one's file
+        time.sleep(0.1)
+        fname = f"{kind}_{stamp()}.json"
+    req: Json = {
         "kind": kind,
         "at": now_iso(),
         "job": job["id"],
@@ -93,9 +123,38 @@ def write_request(settings: Settings, d: Path, job: Json, kind: str, body: Json)
             },
         },
     }
-    write_json(d / "requests" / fname, req)
+    if kind in DIRECTED:
+        shape = req["answer"]["shape"]
+        shape["proposals"] = [CHANGE_SHAPE]
+        if kind == "plan":
+            shape["candidates"], shape["note"] = {}, "<one sentence: what the plan does>"
+        req |= request_parts(settings, d, job, kind, chosen, body)
+        write_whole_text(d / "requests" / fname, request_text(req))
+    else:
+        write_json(d / "requests" / fname, req)
     log(f"{d.name}: request {fname} ({len(chosen)} candidates)")
     return {"file": rel(d / "requests" / fname, settings.root), "name": fname}
+
+
+def write_whole_text(p: Path, text: str) -> None:
+    part = p.with_name(p.name + ".tmp")
+    part.write_text(text)
+    os.replace(part, p)
+
+
+def bare_name(name: Any) -> str:
+    return str(name).rpartition(":")[2]
+
+
+def _named(cands: list[Json], name: Any) -> Json:
+    """The candidate a request names: a full render first, else a draft; `draft:<name>` and `full:<name>` say which. A
+    draft may share its name with a full render: its verdict stands on the draft alone (jobs/candidates.py verdicts)."""
+    kind, _, bare = str(name).rpartition(":")
+    by = {c["kind"]: c for c in cands if c["name"] == bare}
+    c = by.get(kind) if kind else by.get("full") or by.get("draft")
+    if c is None:
+        raise StudioError(f"no full render {bare}, and no draft of that name", 404)
+    return c
 
 
 def write_import_request(settings: Settings, d: Path, job: Json, record: str | None = None) -> Json:
@@ -190,6 +249,46 @@ def save_grade(d: Path, body: Json) -> Json:
     write_json(d / "rounds" / str(n) / "round.json", r)
     log(f"{d.name}: round {n} {'graded' if r.get('grade') else 'marked ungraded by his word'}")
     return r
+
+
+def keep_clip(settings: Settings, d: Path, job: Json, body: Json) -> Json:
+    """POST /api/jobs/<id>/keep {kind, name}: "keep this one". A picks file that names the clip the best and acceptable.
+    When a round lists the clip, the file is the grade of the newest such round (save_grade): the round's own words
+    stay, and so do the clips it graded before. A draft, or a render no page holds yet, belongs to no round: its picks
+    file stands alone. The three boxes hold null, since one press says nothing about them."""
+    c = candidate(settings, d, job, str(body.get("kind") or "full"), str(body.get("name") or ""))
+    name = c["name"]
+    rs = [r for r in rounds(d) if c["kind"] == "full" and name in (r.get("candidates") or [])]
+    old: Json = (rs[-1].get("grade") if rs else None) or {}
+    before: Json = (read_json(d / old["picks"]) if old.get("picks") else None) or {}
+    earlier: Json = (before.get("clips") or {}).get(name) or {"note": "", "props": dict.fromkeys(sorted(PICK_PROPS))}
+    group, tag = _best_of(job, name)
+    rec = record_of_clip(d, c)
+    made_by = {"render": rec["id"]} if rec else {}
+    picks = {
+        "date": now_iso(),
+        "page": before.get("page") or (f"{job['id']} round {rs[-1]['n']}" if rs else f"{job['id']} no round"),
+        "best": {**(before.get("best") or {}), group: tag},
+        "clips": {
+            **(before.get("clips") or {}),
+            name: {**earlier, "acceptable": True, "draft": c["kind"] == "draft", **made_by},
+        },
+    }
+    if rs:
+        saved = save_grade(d, {"round": rs[-1]["n"], "picks": picks, "text": old.get("text") or ""})["grade"]["picks"]
+    else:
+        saved = str(save_picks(d, picks).relative_to(d))
+    log(f"{d.name}: kept the {c['kind']} render {name} ({saved})")
+    return {"kind": c["kind"], "name": name, "picks": saved, "round": rs[-1]["n"] if rs else None}
+
+
+def _best_of(job: Json, name: str) -> tuple[str, str]:
+    """The key and the value of a picks file's `best`: a director's plan stem and the concept with its tag, as the
+    rounds of 2026-10 wrote them; the pair's or the sequence's name and the render's for every other flow."""
+    if job.get("flow") == "director" and "_" in name:
+        stem, _, tag = name.rpartition("_")
+        return stem, tag
+    return str(job["seq"]), name
 
 
 def mark_frame(settings: Settings, d: Path, job: Json, body: Json) -> Json:

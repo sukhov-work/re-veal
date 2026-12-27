@@ -10,15 +10,18 @@ Object.assign(S,{vw:{},shown:null,measureWin:'',measureRef:'0'});
 // the frame axis, the render's own two with the side column, the judge's beside its forms
 // a flow whose other stages show stills names its own axis stages (the align flow's `axis`: its export alone)
 const AXIS_STAGES=['render','measure'];
+// the stage whose pictures the viewer shows: the open one, or in the editor the one its picture stands on (editor.js)
+function viewStage(){return edOn()?edPicStage(S.view):S.stage;}
 function viewerHosts(){return (flowUI().hosts||[]).concat(JUDGE);}
 function renderHosts(){return flowUI().axis||AXIS_STAGES.concat(JUDGE);}
 const CMP_MODES=[['single','single','control.cmp_single'],['wipe','wipe','control.cmp_wipe'],['ab','A/B','control.cmp_ab'],['onion','onion','control.cmp_onion'],['diff','difference','control.cmp_diff']];
 const ZOOMS=[['fit','fit','control.zoom_fit'],['1:1','1:1','control.zoom_1to1'],['2x','2×','control.zoom_2x']];
 const DIFF_STRETCH=4;
 // the viewer's state per host: the compare mode, the sources, the split, the opacity, the side A/B shows
-function vhost(){return renderHosts().includes(S.stage)?'render':S.stage;}
-function vstate(){const h=vhost();return S.vw[h]||(S.vw[h]=h==='render'?{cmp:'single',a:'frame',b:'k0',wipe:50,onion:50,ab:'A'}:{cmp:'single',a:'k0',b:'k1',wipe:50,onion:50,ab:'A'});}
-function sources(){const f=flowUI().sources;return f?f():[];}
+function vhost(){const s=viewStage();return renderHosts().includes(s)?'render':s;}
+function vstate(){const h=vhost();return S.vw[h]||(S.vw[h]=edOn()?edSeed(h):h==='render'?{cmp:'single',a:'frame',b:'k0',wipe:50,onion:50,ab:'A'}:{cmp:'single',a:'k0',b:'k1',wipe:50,onion:50,ab:'A'});}
+// in the editor a preview puts the clip it changed beside its own (live.js)
+function sources(){const f=flowUI().sources,out=f?f():[];return edOn()?pvSources(out):out;}
 function loopSources(){const v=S.view,out=[];if(!v)return out;const base='/api/jobs/'+encodeURIComponent(v.job.id)+'/file/in/'+encodeURIComponent(v.job.seq)+'/';
  if(S.render&&vhost()==='render'){const t=S.render.frames_tags[S.frame]||{};out.push({id:'frame',label:'frame f '+S.frame+' of '+candLabel(S.render),url:S.render.frame_url+S.frame,gen:!!t.generated});}
  for(let i=0;i<(v.prep?v.prep.n:0);i++)out.push({id:'k'+i,label:'k'+i+'.png, the registered still '+i,url:base+'k'+i+'.png'});
@@ -36,40 +39,43 @@ async function selectCand(kind,name){S.cand={kind,name};S.frame=0;stopPlay();doc
 // the measure runs (T107: every second of a running render fetched the one on screen).
 function renderKey(c){const v=S.view,row=v.candidates.find(x=>x.kind===c.kind&&x.name===c.name)||{},m=stageOf('measure');return JSON.stringify([v.job.id,c.kind,c.name,row.md5_mp4,row.unjudged,row.verdict,m?m.history.filter(h=>h.state==='done').length:0,(v.owner_frames||[]).filter(o=>o&&o.name===c.name&&o.kind===c.kind)]);}
 async function loadRender(){if(!S.cand)return;const c=S.cand,jid=S.view.job.id,key=renderKey(c);if(S.render&&S.renderKey===key){renderViewer();syncInspector();return;}let r;try{r=await api('/api/jobs/'+encodeURIComponent(jid)+'/render/'+c.kind+'/'+encodeURIComponent(c.name));}catch(e){if(S.cand===c&&S.jid===jid)setMsg(e.message,'bad');return;}
- if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;S.renderKey=key;renderViewer();syncInspector();}
+ if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;S.renderKey=key;renderViewer();syncInspector();if(edOn())tlLoad();}
 // The inspector draws the render's measures, stability and plan from S.render, which loadRender fetches after the
 // panel and the inspector are drawn: a fetch that brings another render or other measures redraws the inspector,
 // unless a field there holds the focus (T97: the Stability section came only after a second click on the render).
 function inspectorSig(){const r=S.render;return JSON.stringify([S.stage,r?[r.kind,r.name,r.md5_mp4,(r.measures||[]).map(m=>m.record||m.folder),r.stability?(r.stability.record||r.stability.folder):null]:null]);}
-function syncInspector(){if(renderHosts().includes(S.stage)&&inspectorSig()!==S.insSig&&!typing($('#inspector')))renderInspector();}
+function syncInspector(){if(edOn()){if(inspectorSig()!==S.insSig&&!insBusy())renderInspector();return;}if(renderHosts().includes(S.stage)&&inspectorSig()!==S.insSig&&!typing($('#inspector')))renderInspector();}
 function seg(items,cur,attr,label){return '<div class="seg" role="group" aria-label="'+esc(label)+'">'+items.map(([k,t,hk])=>'<button '+attr+'="'+esc(k)+'" aria-pressed="'+(cur===k)+'" data-hint="'+esc(hk)+'">'+esc(t)+'</button>').join('')+'</div>';}
 function srcSelect(id,cur,hk,side){return '<label class="srcpick '+side+'"><span class="label">'+side.toUpperCase()+'</span><select id="'+id+'" data-hint="'+esc(hk)+'" aria-label="source '+side.toUpperCase()+'">'+sources().map(s=>'<option value="'+esc(s.id)+'"'+(s.id===cur?' selected':'')+'>'+esc(s.label)+'</option>').join('')+'</select></label>';}
-function renderViewer(){const w=$('#viewerWrap');if(!w||!S.view||!viewerHosts().includes(S.stage))return;const host=vhost(),st=vstate(),r=S.render,v=S.view;
- if(host==='render'&&!r)return;
+function renderViewer(){const w=$('#viewerWrap'),ed=edOn();if(!w||!S.view||!viewerHosts().includes(viewStage()))return;const host=vhost(),st=vstate(),r=S.render,v=S.view;
+ if(host==='render'&&!r)return;if(ed)pvTidy();const pv=ed&&pvShown();
  if(!sources().length){w.innerHTML='';return;}
  const fk=focusKey(w);const axis=host==='render';const n=axis?(r.frames_available||r.frames||0):0;
  const modes='<div class="vmodes">'+seg(ZOOMS,S.mode,'data-mode','zoom')+(axis?'<a class="btn ghost" href="'+esc(r.mp4_url)+'" target="_blank" data-hint="control.mp4">mp4</a>':'')+seg(CMP_MODES,st.cmp,'data-cmp','compare')+'</div>';
- let ctl='<div class="cmpctl">'+srcSelect('srcA',st.a,'control.cmp_a','a')+srcSelect('srcB',st.b,'control.cmp_b','b');
- if(st.cmp==='ab')ctl+='<span class="cmpmode"><button class="btn" id="abFlip" aria-pressed="'+(st.ab==='B')+'" data-hint="control.cmp_ab_flip">showing '+st.ab+'</button><span class="muted label"><span class="kbd">a</span> flips</span></span>';
+ let ctl='<div class="cmpctl">'+(pv?pvLine(st):srcSelect('srcA',st.a,'control.cmp_a','a')+srcSelect('srcB',st.b,'control.cmp_b','b'));
+ if(st.cmp==='ab'&&!pv)ctl+='<span class="cmpmode"><button class="btn" id="abFlip" aria-pressed="'+(st.ab==='B')+'" data-hint="control.cmp_ab_flip">showing '+st.ab+'</button><span class="muted label"><span class="kbd">a</span> flips</span></span>';
  if(st.cmp==='onion')ctl+='<span class="cmpmode"><label class="label muted">B opacity <input type="range" id="onionAlpha" min="0" max="100" step="1" value="'+st.onion+'" data-hint="control.onion_opacity" aria-label="B opacity over A"></label><span class="data" id="onionVal">'+st.onion+' %</span></span>';
  if(st.cmp==='wipe')ctl+='<span class="cmpmode"><span class="muted label">drag on the picture, or focus the handle and press <span class="kbd">←</span><span class="kbd">→</span> (shift ten)</span><span class="data" id="wipeVal">'+Math.round(st.wipe)+' %</span></span>';
  if(st.cmp==='diff')ctl+='<span class="cmpmode"><span class="data">|A − B| × '+DIFF_STRETCH+'</span><span class="muted label">black is equal; B resampled to A\'s size</span></span>';
  ctl+='</div>';
  // the tag sits over the box's corner outside the scrolling box, so 1:1 and 2× keep it on screen (critique A2, P2 6)
  const frame='<div class="framewrap"><div class="tag" id="frameTag"></div><div class="frame" id="frameBox"><div class="cmpstack" id="cmpStack"><img id="frameImg" class="base" alt="A"><img id="cmpOver" class="over" alt="B"><canvas id="cmpDiff" class="over"></canvas><span class="side a" id="sideA">A</span><span class="side b" id="sideB">B</span><div class="seam" id="wipeSeam"></div><div class="wipehandle" id="wipeHandle" role="slider" tabindex="0" aria-label="the split between A and B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(st.wipe)+'" data-hint="control.wipe_handle"></div></div></div></div>';
- let h;const judge=axis&&JUDGE.includes(S.stage);
+ let h;const judge=axis&&!ed&&JUDGE.includes(S.stage);
+ // the editor's: one line of controls over the picture; the axis is the timeline's (timeline.js)
+ if(ed)h='<div class="ed-cmp">'+edClips(r,axis)+modes+(st.cmp==='single'&&axis&&!pv?'':ctl)+'</div><div class="viewer solo">'+frame+'</div>';
  // the judge panel's viewer: the full renders as a row of names over the frame, the sources only in a compare mode
- if(judge)h='<div class="vhead jvhead"><div class="cands row">'+v.candidates.filter(c=>c.kind==='full'||(c.kind===r.kind&&c.name===r.name)).map(c=>'<button class="cand" data-kind="'+c.kind+'" data-name="'+esc(c.name)+'" data-hint="control.candidate" aria-selected="'+(c.kind===r.kind&&c.name===r.name)+'"><span class="label">'+esc(candLabel(c))+'</span></button>').join('')+'</div>'+modes+judgeSwitch()+(st.cmp==='single'?'':ctl)+'</div><div class="viewer solo">'+frame+'</div>';
+ else if(judge)h='<div class="vhead jvhead"><div class="cands row">'+v.candidates.filter(c=>c.kind==='full'||(c.kind===r.kind&&c.name===r.name)).map(c=>'<button class="cand" data-kind="'+c.kind+'" data-name="'+esc(c.name)+'" data-hint="control.candidate" aria-selected="'+(c.kind===r.kind&&c.name===r.name)+'"><span class="label">'+esc(candLabel(c))+'</span></button>').join('')+'</div>'+modes+judgeSwitch()+(st.cmp==='single'?'':ctl)+'</div><div class="viewer solo">'+frame+'</div>';
  else if(axis){const last=Math.max(0,(v.prep?v.prep.n:1)-1);
   h='<div class="viewer">'+frame+'<div class="vside" id="vside">'+stageHead(stageOf(S.stage),true)+'<div class="vtitle"><h3>'+esc(candLabel(r))+hintBtn('region.viewer')+'</h3>'+(r.kind==='draft'?chip('draft '+r.draft,'info'):(r.unjudged?chip('no second look yet','info','chip.unjudged'):(r.verdict?chip(r.verdict.verdict,r.verdict.verdict==='NOT READY'?'bad':'ok'):'')))+'</div>'+(r.title?'<p class="muted vsub" title="'+esc(r.title)+'">'+esc(r.title)+'</p>':'')+modes+ctl+(flowUI().candList||candList)()+(flowUI().candActs?flowUI().candActs(r):'')
    +'<div class="refs">'+(v.prep?'<figure class="a"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/0" alt="the first still"><figcaption>k0 · the first still</figcaption></figure><figure class="b"><img src="/api/jobs/'+esc(v.job.id)+'/thumb/still/'+last+'" alt="the last still"><figcaption>k'+last+' · the last still</figcaption></figure>':'')+'<div class="keys muted"><span class="kbd">space</span> play · <span class="kbd">←</span><span class="kbd">→</span> one frame · <span class="kbd">shift</span> ten · <span class="kbd">m</span> mark a fault</div></div></div></div>';}
- if(axis)h+='<div class="axis"><div class="ctl"><button class="btn" id="play" data-hint="control.play">'+(S.playing?'pause':'play')+'</button><span class="data" id="frameNo"></span><span class="muted label">of '+n+' · '+esc(r.fps||25)+' fps '+hintBtn('region.axis')+'</span><input id="markText" data-hint="control.mark_frame" placeholder="what you see at this frame" style="width:260px" aria-label="note for the marked frame"><button class="btn ghost" id="markBtn" data-hint="control.mark_frame">mark this frame as a fault</button><span class="muted" id="markNote"></span></div><input type="range" id="scrub" data-hint="control.scrub" min="0" max="'+Math.max(0,n-1)+'" value="'+S.frame+'" step="1" aria-label="frame"><div id="plots"></div>'+(stageOf('measure')&&!judge&&!flowUI().axis?measureCtl(r):'')+'</div>';
+ if(ed){}
+ else if(axis)h+='<div class="axis"><div class="ctl"><button class="btn" id="play" data-hint="control.play">'+(S.playing?'pause':'play')+'</button><span class="data" id="frameNo"></span><span class="muted label">of '+n+' · '+esc(r.fps||25)+' fps '+hintBtn('region.axis')+'</span><input id="markText" data-hint="control.mark_frame" placeholder="what you see at this frame" style="width:260px" aria-label="note for the marked frame"><button class="btn ghost" id="markBtn" data-hint="control.mark_frame">mark this frame as a fault</button><span class="muted" id="markNote"></span></div><input type="range" id="scrub" data-hint="control.scrub" min="0" max="'+Math.max(0,n-1)+'" value="'+S.frame+'" step="1" aria-label="frame"><div id="plots"></div>'+(stageOf('measure')&&!judge&&!flowUI().axis?measureCtl(r):'')+'</div>';
  // a flow with a side column of its own for a still draws it there (the align flow's numbers, overlays and views)
  else if(flowUI().side&&!JUDGE.includes(S.stage))h='<div class="viewer">'+frame+'<div class="vside" id="vside">'+flowUI().side({zoom:'<div class="vmodes">'+seg(ZOOMS,S.mode,'data-mode','zoom')+'</div>',modes,ctl})+'</div></div>';
  else{const hn=JUDGE.includes(S.stage)?'h2':'h3';h='<div class="head vhead"><'+hn+'>Viewer'+hintBtn('region.viewer')+'</'+hn+'>'+modes+ctl+'</div><div class="viewer solo">'+frame+'</div>';}
- w.innerHTML=h;if(axis)plots();
- if(axis&&flowUI().wireSide)flowUI().wireSide(w);
- wireViewer();if(axis){$('#play').onclick=togglePlay;$('#scrub').oninput=e=>{S.frame=+e.target.value;showFrame();};$('#markBtn').onclick=markFrame;}
+ w.innerHTML=h;if(axis&&!ed)plots();
+ if(axis&&!ed&&flowUI().wireSide)flowUI().wireSide(w);
+ wireViewer();if(ed)edWireClips(w);if(axis&&!ed){$('#play').onclick=togglePlay;$('#scrub').oninput=e=>{S.frame=+e.target.value;showFrame();};$('#markBtn').onclick=markFrame;}
  showFrame();sizeFrame();  // the frame number and the mark's label are in place, so the row they stand in has its height
  // the focus back on the same control (a zoom or compare button after Enter: critique A2, P2 2), or on the panel's
  // element that the panel's rebuild could not find before the render was fetched
@@ -81,7 +87,9 @@ function fmtPx(x){return x==null?'—':(+x).toFixed(2)+'<span class="unit">px</s
 function wireViewer(){const st=vstate();const w=$('#viewerWrap');
  // a zoom opens at the picture's centre once the picture has its size (sizeBase centres it on the next frame)
  w.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;S.centre=S.mode!=='fit';renderViewer();});
- w.querySelectorAll('[data-cmp]').forEach(b=>b.onclick=()=>{st.cmp=b.dataset.cmp;renderViewer();});
+ w.querySelectorAll('[data-cmp]').forEach(b=>b.onclick=()=>{if(b.dataset.cmp==='single'&&st.cmp!=='single'&&edOn()&&pvShown()){pvClose();return;}st.cmp=b.dataset.cmp;
+  // the single picture of a clip is its frame: the sources can be chosen only while two are compared
+  if(edOn()&&st.cmp==='single'&&vhost()==='render')st.a='frame';renderViewer();});
  wireCands(w);
  const sa=$('#srcA'),sb=$('#srcB');if(sa)sa.onchange=e=>{st.a=e.target.value;renderViewer();};if(sb)sb.onchange=e=>{st.b=e.target.value;renderViewer();};
  const fl=$('#abFlip');if(fl)fl.onclick=()=>{st.ab=st.ab==='A'?'B':'A';applyCompare();};
@@ -111,13 +119,13 @@ function drawBox(stage,key){const off=boxOff(stage);if(off){setMsg('No box can b
   say:clip?'Draw a box over what the measure follows.':key==='lock_window'?'Draw a box over what must stay put.':'Draw a box to measure under each fit.',why:clip?'It is read from this frame, f '+S.frame+'. A box needs texture in both directions.':'Drag over it, or press two opposite corners. The next line-up reads it.',
   done:pts=>{const w=Math.abs(pts[0][0]-pts[1][0]),h=Math.abs(pts[0][1]-pts[1][1]);if(w<4||h<4)throw new Error('A box needs 4 px or more on each side.');
    if(!key){S.measureWin=addBox(S.measureWin,pts,true);S.measureRef=String(S.frame);return;}const K=knobState(S.view,stageOf(stage));K[key]=addBox(knobsOf(stageOf(stage))[key],pts,key==='windows');if(clip)K.ref=S.frame;},
-  cancel:back,after:()=>{back();renderViewer();renderInspector();renderNext();const f=!key&&$('#mDraw');if(f)f.scrollIntoView({block:'nearest'});}});
+  cancel:back,after:()=>{if(key)workSync();back();renderViewer();renderInspector();renderNext();const f=!key&&$('#mDraw');if(f)f.scrollIntoView({block:'nearest'});}});
  // the measure's button stands under the plots: the picture comes back into view for the drawing
  const fb=$('#frameBox');if(fb)fb.scrollIntoView({block:'center'});}
 // the boxes a field holds lie over the picture they are read in, so the next one is drawn beside them
 function loopOver(st,A){const stack=$('#cmpStack');if(!stack||!A)return;let bs=[],sp=null;
- if(A.id==='k0'&&S.stage==='registration'&&!boxOff('registration')){const k=knobsOf(stageOf('registration'));sp=boxSpace('registration');bs=boxesOf(k.lock_window).map(x=>['line',x.b]).concat(boxesOf(k.windows).map(x=>['line keep',x.b]));}
- if(A.id==='frame'&&renderHosts().includes(S.stage)&&!JUDGE.includes(S.stage)&&!boxOff('measure')){sp=boxSpace('measure');bs=boxesOf(S.measureWin).map(x=>['line',x.b]);}
+ if(A.id==='k0'&&viewStage()==='registration'&&!boxOff('registration')){const k=knobsOf(stageOf('registration'));sp=boxSpace('registration');bs=boxesOf(k.lock_window).map(x=>['line',x.b]).concat(boxesOf(k.windows).map(x=>['line keep',x.b]));}
+ if(A.id==='frame'&&!edOn()&&renderHosts().includes(S.stage)&&!JUDGE.includes(S.stage)&&!boxOff('measure')){sp=boxSpace('measure');bs=boxesOf(S.measureWin).map(x=>['line',x.b]);}
  const html=bs.length?'<svg class="alov alsvg" preserveAspectRatio="none" viewBox="'+sp.join(' ')+'" aria-hidden="true">'+bs.map(([c,b])=>{const d=linePath(boxPts([b[0],b[1]],[b[2],b[3]]),true);return '<path class="case" d="'+d+'"/><path class="'+c+'" d="'+d+'"/>';}).join('')+'</svg>':'';
  if((stack.alOver||'')!==html){stack.alOver=html;stack.querySelectorAll('.alov').forEach(x=>x.remove());$('#cmpDiff').insertAdjacentHTML('afterend',html);}drawOver();}
 async function runMeasure(){const r=S.render;if(!r)return;await busy($('#mGo'),async()=>{try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+'/stages/measure/run',{knobs:{render:r.kind+':'+r.name,windows:S.measureWin.trim(),ref:parseInt(S.measureRef||'0',10)||0}});setMsg('Measuring '+r.name+'; the plot appears under the steps when it finishes.','ok');await openJob(S.view.job.id,true);loadJobs();}catch(e){setMsg(e.message,'bad');}});}
@@ -126,7 +134,7 @@ async function runMeasure(){const r=S.render;if(!r)return;await busy($('#mGo'),a
 // more, else the scrubber only, the plots then below the fold; never below FRAME_MIN, a floor for a tiny window, so at
 // 1280×800 the frame and its scrubber share the screen (critique A2, P1 (d)).
 const FRAME_MIN=240,FRAME_FULL=480;
-function sizeFrame(){const fb=$('#frameBox');if(!fb)return;const work=$('#work');const hv=fb.closest('.hostview'),grid=fb.closest('.hostgrid');
+function sizeFrame(){const fb=$('#frameBox');if(!fb)return;if(edOn()){fb.style.height='';sizeBase();return;}const work=$('#work');const hv=fb.closest('.hostview'),grid=fb.closest('.hostgrid');
  const stuck=hv&&grid?hv.getBoundingClientRect().top-grid.getBoundingClientRect().top:0;
  const top=fb.getBoundingClientRect().top-stuck+(work?work.scrollTop:0)+scrollY;
  let h=innerHeight-top-16;const vw=fb.closest('.viewer'),sc=$('#scrub');
@@ -136,7 +144,9 @@ function sizeFrame(){const fb=$('#frameBox');if(!fb)return;const work=$('#work')
 // The picture at fit, 1:1 or 2×; the box centres a picture narrower than itself (CSS: safe center) and scrolls a
 // larger one, which a zoom opens at its centre (critique A2, minor 13).
 function sizeBase(){const fb=$('#frameBox'),base=$('#frameImg');if(!fb||!base)return;const nw=base.naturalWidth||0;
- if(S.mode==='fit'){base.style.width='';base.style.height='';base.style.maxWidth=Math.max(50,fb.clientWidth-2)+'px';base.style.maxHeight=Math.max(50,fb.clientHeight-2)+'px';}
+ // in the editor a draft fills the box as the full render does, so the picture keeps its size from one to the other
+ if(S.mode==='fit'&&edOn()&&nw){const k=Math.min((fb.clientWidth-2)/nw,(fb.clientHeight-2)/base.naturalHeight);base.style.maxWidth=base.style.maxHeight='none';base.style.width=Math.max(50,Math.floor(nw*k))+'px';base.style.height='auto';}
+ else if(S.mode==='fit'){base.style.width='';base.style.height='';base.style.maxWidth=Math.max(50,fb.clientWidth-2)+'px';base.style.maxHeight=Math.max(50,fb.clientHeight-2)+'px';}
  else{const k=S.mode==='2x'?2:1;base.style.maxWidth='none';base.style.maxHeight='none';base.style.width=nw?(k*nw)+'px':'';base.style.height='auto';}
  ['#frameImg','#cmpOver','#cmpDiff'].forEach(q=>{const el=$(q);if(el)el.classList.toggle('px',S.mode==='2x');});
  fb.style.overflow=S.mode==='fit'?'hidden':'auto';
@@ -152,12 +162,12 @@ function applyCompare(){const st=vstate();const A=srcOf(st.a),B=srcOf(st.b);cons
  $('#wipeHandle').setAttribute('aria-valuenow',Math.round(st.wipe));
  $('#sideA').style.display=(m==='wipe'||m==='onion'||(m==='ab'&&st.ab==='A')||m==='diff')?'':'none';$('#sideA').textContent=m==='diff'?'|A − B| × '+DIFF_STRETCH:(A.side||'A');
  $('#sideB').style.display=(m==='wipe'||(m==='ab'&&st.ab==='B'))?'':'none';$('#sideB').textContent=(B&&B.side)||'B';
- const fl=$('#abFlip');if(fl){fl.textContent='showing '+st.ab;fl.setAttribute('aria-pressed',st.ab==='B');}
+ if(edOn())pvSync(st);const fl=$('#abFlip');if(fl){fl.textContent='showing '+st.ab;fl.setAttribute('aria-pressed',st.ab==='B');}
  const ov=$('#onionVal');if(ov)ov.textContent=st.onion+' %';const wv=$('#wipeVal');if(wv)wv.textContent=Math.round(st.wipe)+' %';
  // the violet mark: on the picture's edge at fit, on the box at 1:1 and 2×, where the picture's edges leave the screen
  const shownGen=!!((A.gen&&!(m==='ab'&&st.ab==='B'))||(B&&B.gen&&(showB||m==='diff')));const fb=$('#frameBox');stack.classList.toggle('gen',shownGen&&S.mode==='fit');if(fb)fb.classList.toggle('gen',shownGen&&S.mode!=='fit');stack.classList.toggle('wiping',m==='wipe');
  if(m==='diff')drawDiff(A,B);
- if(flowUI().over)flowUI().over(st,A,B);}  // what a flow lays over the picture: a mask, the points of a fit, a shape being drawn
+ if(flowUI().over)flowUI().over(st,A,B);if(edOn())edOver(A);}  // what a flow lays over the picture: a mask, the points of a fit, a shape being drawn
 const IMGS=new Map();
 function loadImg(url){if(IMGS.has(url))return IMGS.get(url);const p=new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('cannot load '+url));im.src=url;});IMGS.set(url,p);if(IMGS.size>60)IMGS.delete(IMGS.keys().next().value);return p;}
 let diffJob=0;
@@ -167,10 +177,10 @@ function drawDiff(A,B){const cv=$('#cmpDiff');if(!cv||!A||!B)return;const job=++
   for(let i=0;i<p.length;i+=4){p[i]=Math.min(255,DIFF_STRETCH*Math.abs(p[i]-q[i]));p[i+1]=Math.min(255,DIFF_STRETCH*Math.abs(p[i+1]-q[i+1]));p[i+2]=Math.min(255,DIFF_STRETCH*Math.abs(p[i+2]-q[i+2]));p[i+3]=255;}
   if(job!==diffJob)return;cv.width=w;cv.height=h;cv.getContext('2d').putImageData(da,0,0);}).catch(e=>setMsg(e.message,'bad'));}
 // the frame under the scrubber
-function showFrame(){if(!$('#cmpStack'))return;applyCompare();const r=S.render,st=vstate();const A=srcOf(st.a);const tg=$('#frameTag');
- if(r&&vhost()==='render'){const t=r.frames_tags[S.frame]||{};const tag=t.tag||'';tg.innerHTML=(A&&A.id==='frame'?chip('f '+S.frame,'','chip.frame')+(t.generated?chip('generated'+(t.t!=null?' t '+t.t:''),'gen'):(tag?chip(tag+(t.key!=null?' k'+t.key:'')+(t.t!=null?' t '+t.t:''),'','chip.tag'):''))+(t.method&&!t.generated&&t.tag!=='photo'?chip(t.method,'','chip.method'):'')+(t.dexp!=null?chip('dexp '+t.dexp,'','chip.dexp'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a'));
-  const marks=(r.owner_frames||[]).filter(o=>o.frame===S.frame);const mn=$('#markNote');if(mn)mn.textContent=marks.length?'marked: '+marks.map(o=>o.note||'(no note)').join('; '):'';const mb=$('#markBtn');if(mb&&!mb.dataset.busy){mb.textContent=marks.length?'take the mark off':'mark this frame as a fault';mb.dataset.hint=marks.length?'control.unmark_frame':'control.mark_frame';}
-  const fno=$('#frameNo');if(fno)fno.textContent='f '+S.frame+(t.t!=null?' · t '+t.t:'');const sc=$('#scrub');if(sc&&+sc.value!==S.frame)sc.value=S.frame;
+function showFrame(){if(!$('#cmpStack'))return;applyCompare();const r=S.render,st=vstate();const A=srcOf(st.a);const tg=$('#frameTag');if(edOn()){tlHead();mkFrame();}
+ if(r&&vhost()==='render'){const t=r.frames_tags[S.frame]||{};const tag=t.tag||'';tg.innerHTML=(A&&(A.id==='frame'||A.id==='pvwas')?chip('f '+S.frame,'','chip.frame')+(t.generated?chip('generated'+(t.t!=null?' t '+t.t:''),'gen'):(tag?chip(tag+(t.key!=null?' k'+t.key:'')+(t.t!=null?' t '+t.t:''),'','chip.tag'):''))+(t.method&&!t.generated&&t.tag!=='photo'?chip(t.method,'','chip.method'):'')+(t.dexp!=null?chip('dexp '+t.dexp,'','chip.dexp'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a'))+(edOn()?tlTags():'');
+  const marks=(r.owner_frames||[]).filter(o=>o.frame===S.frame);const mn=$('#markNote');if(mn)mn.textContent=marks.length?'marked: '+marks.map(o=>o.note||'(no note)').join('; '):'';const mb=$('#markBtn');if(mb&&!mb.dataset.busy&&!edOn()){mb.textContent=marks.length?'take the mark off':'mark this frame as a fault';mb.dataset.hint=marks.length?'control.unmark_frame':'control.mark_frame';}
+  const fno=$('#frameNo');if(fno&&!edOn())fno.textContent='f '+S.frame+(t.t!=null?' · t '+t.t:'');const sc=$('#scrub');if(sc&&+sc.value!==S.frame)sc.value=S.frame;
   const so=$('#srcA');if(so){const o=so.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}const sb=$('#srcB');if(sb){const o=sb.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}
   document.querySelectorAll('#plots .cursor').forEach(c=>{const x=xOf(S.frame);c.setAttribute('x1',x);c.setAttribute('x2',x);});}
  else tg.innerHTML=A&&A.side?(st.cmp==='single'?chip(A.label,'','control.cmp_a'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a');}
@@ -219,9 +229,9 @@ function plots(){const p=flowUI().plots;if(p)p();}
 function togglePlay(){if(!S.render||!$('#scrub'))return;if(S.playing)stopPlay();else{const n=S.render.frames_available||S.render.frames;S.playing=setInterval(()=>{S.frame=(S.frame+1)%n;showFrame();},1000/(S.render.fps||25));const b=$('#play');if(b)b.textContent='pause';}}
 function stopPlay(){if(S.playing){clearInterval(S.playing);S.playing=null;}const b=$('#play');if(b)b.textContent='play';}
 // a mark on this frame with your note; on a marked frame with no new note, the same press takes the mark off (T106)
-async function markFrame(){const b=$('#markBtn');if(!S.render||!b)return;await busy(b,async()=>{const inp=$('#markText'),note=inp?inp.value:'',f=S.frame,c=S.cand;const off=!note&&(S.render.owner_frames||[]).some(o=>o.frame===f);try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+(off?'/frames/unmark':'/frames/mark'),Object.assign({kind:c.kind,name:c.name,frame:f},off?{}:{note}));if(inp)inp.value='';S.renderKey=null;await loadRender();S.frame=f;showFrame();}catch(e){setMsg(e.message,'bad');}});showFrame();}
+async function markFrame(){if(edOn()){tlMark();return;}const b=$('#markBtn');if(!S.render||!b)return;await busy(b,async()=>{const inp=$('#markText'),note=inp?inp.value:'',f=S.frame,c=S.cand;const off=!note&&(S.render.owner_frames||[]).some(o=>o.frame===f);try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+(off?'/frames/unmark':'/frames/mark'),Object.assign({kind:c.kind,name:c.name,frame:f},off?{}:{note}));if(inp)inp.value='';S.renderKey=null;await loadRender();S.frame=f;showFrame();}catch(e){setMsg(e.message,'bad');}});showFrame();}
 // the a key flips A and B in the A/B mode (the frame keys stay boot.js's)
-document.addEventListener('keydown',e=>{if(e.key!=='a'||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,select'))return;if(!$('#cmpStack')||!viewerHosts().includes(S.stage))return;const st=vstate();if(st.cmp!=='ab')return;st.ab=st.ab==='A'?'B':'A';applyCompare();e.preventDefault();});
+document.addEventListener('keydown',e=>{if(e.key!=='a'||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,select'))return;if(!$('#cmpStack')||!viewerHosts().includes(viewStage()))return;const st=vstate();if(st.cmp!=='ab')return;st.ab=st.ab==='A'?'B':'A';applyCompare();e.preventDefault();});
 window.addEventListener('resize',()=>{if($('#frameBox'))sizeFrame();if(S.render&&$('#plots'))plots();});
 flowEntry('loop').panels.measure=panelMeasure;
 Object.assign(flowEntry('loop'),{sources:loopSources,plots:drawPlots,over:loopOver,hosts:['registration','readers','probe','render','measure']});

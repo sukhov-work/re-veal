@@ -98,13 +98,13 @@ def test_the_relation_routes_before_and_after_a_run(client: Client, fixture_pair
     code, body, _ = client.get(f"/api/jobs/{jid}/relation/frame/0")
     assert code == 404 and body["error"] == "no relation yet: run the relation first"
     rec = run(client, jid, "relation")
-    assert rec["state"] == "done" and rec["argv"][-4:] == ["--max-long", "480", "--seconds", "1"]
+    assert rec["state"] == "done" and rec["argv"][-4:] == ["--max-long", "1920", "--seconds", "0.1"]
     code, v, _ = client.get(f"/api/jobs/{jid}/relation")
-    assert code == 200 and v["report"]["class"] == "B" and v["n_frames"] == 30
+    assert code == 200 and v["report"]["class"] == "B" and v["n_frames"] == 3
     code, jpg, h = client.get(v["a_url"])
     assert (code, jpg[:2], h["content-type"]) == (200, b"\xff\xd8", "image/jpeg")
-    assert client.get(f"/api/jobs/{jid}/relation/frame/29")[0] == 200
-    assert client.get(f"/api/jobs/{jid}/relation/frame/30")[0] == 404
+    assert client.get(f"/api/jobs/{jid}/relation/frame/2")[0] == 200
+    assert client.get(f"/api/jobs/{jid}/relation/frame/3")[0] == 404
     code, strip, _ = client.get(v["strip_url"])
     assert code == 200 and strip[:2] == b"\xff\xd8"
     assert client.get(f"/api/jobs/{jid}")[1]["relation"]["md5_mp4"] == v["md5_mp4"]
@@ -180,13 +180,15 @@ def test_the_page_through_the_shared_route_behind_the_gate(client: Client, fixtu
 
 
 def test_a_grade_in_the_picks_shape_over_http(client: Client, fixture_pair: str, settings: Any) -> None:
-    """Mutation: the picks route accepting a clip without its props, or the full render after the round starting
-    before the grade, turns this red."""
+    """Mutation: the picks route accepting a clip without its props, or the full render over an ungraded round refused
+    (a 409 until 2026-12-27) or started without its warning, turns this red."""
     jid, root, _ = new_pair(client, fixture_pair)
     run(client, jid, "render", {"name": "f1"})
     assert client.post(f"/api/jobs/{jid}/page", {"override": True})[0] == 202
     code, body, _ = client.post(f"/api/jobs/{jid}/stages/render/run", {"knobs": {"name": "f2"}})
-    assert code == 409 and body["round"] == 1  # the round gate: a new round's first full render waits for the grade
+    # the fake finds no shared geometry (class B), so the ruling on the preset morph warns beside the round
+    assert code == 202 and [w.get("knob") for w in body["warnings"]] == ["render.preset", None]
+    assert body["warnings"][1] == {"text": "round 1 has no grade yet", "key": "chip.ungraded", "round": 1}
     bad = {"date": "d", "page": "p", "best": {"tiny_1": "f1"}, "clips": {"f1": {"acceptable": True, "note": ""}}}
     assert client.post(f"/api/jobs/{jid}/picks", {"round": 1, "picks": bad, "text": ""})[0] == 400
     props = {"one_picture": True, "transforms": True, "not_invented": True}
@@ -195,7 +197,8 @@ def test_a_grade_in_the_picks_shape_over_http(client: Client, fixture_pair: str,
     assert code == 200 and r["grade"]["text"] == "his words"
     d = settings.root / root
     assert read_json(d / r["grade"]["picks"]) == good
-    assert client.post(f"/api/jobs/{jid}/stages/render/run", {"knobs": {"name": "f2"}})[0] == 202
+    code, body, _ = client.post(f"/api/jobs/{jid}/stages/render/run", {"knobs": {"name": "f3"}})
+    assert (code, [w.get("knob") for w in body["warnings"]]) == (202, ["render.preset"])
 
 
 def test_every_row_of_the_pair_routes_is_hit(client: Client, fixture_pair: str, settings: Any) -> None:

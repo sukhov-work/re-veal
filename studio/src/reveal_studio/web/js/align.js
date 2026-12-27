@@ -206,7 +206,7 @@ function alPhotos(v){return '<div class="al-photos">'+alFigure(v,'A','Before')+a
 function alAlign(){const v=S.view,m=alMode(v),run=v.align.modes[m];if(alHeld(v,m)||(m==='surface'&&alBefore(v)))return '<div id="viewerWrap"></div>';
  return (run&&run.chip==='refused'?'<div class="msg bad">'+chip('refused','bad','align.refused')+' '+esc(plainReason(run.reason))+'</div>':run&&run.chip==='failed'?'<div class="msg bad">'+chip('failed','bad','align.failed')+' '+esc(plainReason(run.reason))+'</div>':'')+alPhotos(v);}
 function alReview(){const v=S.view;return alHeld(v,alMode(v))?'<div id="viewerWrap"></div>':'<p class="empty">The two photos open here one over the other once they are lined up.</p>';}
-function alImport(){const v=S.view;return '<table class="al-inputs"><tr><th></th><th>file</th><th class="num">size</th><th>sha256</th></tr>'+[['A','Before'],['B','After']].map(([r,w])=>{const i=alInput(v,r);return '<tr><td>'+w+'</td><td>'+esc(i.name)+'</td><td class="num">'+(i.bytes?alMB(i.bytes):'—')+'</td><td class="data muted">'+esc((i.sha256||'').slice(0,16))+'…</td></tr>';}).join('')+'</table><p class="muted">'+(v.job.fixture?'The fixture pair '+esc(v.job.fixture)+'.':'Two photos given by path.')+' They are read where they are and never changed.</p>'+alPhotos(v);}
+function alImport(){const v=S.view;return '<table class="al-inputs"><tr><th></th><th>file</th><th class="num">size</th><th>sha256</th></tr>'+[['A','Before'],['B','After']].map(([r,w])=>{const i=alInput(v,r);return '<tr><td>'+w+'</td><td>'+esc(i.name)+'</td><td class="num">'+(i.bytes?alMB(i.bytes):'—')+'</td><td class="data muted">'+esc((i.sha256||'').slice(0,16))+'…</td></tr>';}).join('')+'</table><p class="muted">'+(v.job.fixture?'The fixture pair '+esc(v.job.fixture)+'.':'Two photos of your own.')+' They are read where they are and never changed.</p>'+alPhotos(v);}
 function alFixture(){const v=S.view,f=v.align.fixture,s=stageOf('import_fixture');if(v.job.fixture)return '<p>This pair is already in the catalogue, as <span class="data">'+esc(v.job.fixture)+'</span>.</p>'+alPhotos(v);
  if(f){const names=['before','after'].map(k=>f[k]&&(f[k].path||f[k].name||f[k])).filter(x=>typeof x==='string').map(x=>x.split('/').pop());return '<p>'+chip('copied','ok','align.fixture_copied')+' The two photos are in <span class="data">fixtures/</span> as <span class="data">'+esc(f.name)+'</span>'+(names.length?': '+esc(names.join(' and ')):'')+'.</p><p class="muted">'+(f.answered?'A session has written the catalogue\'s row.':f.request?'A Claude session fills the row below and writes it into the catalogue. The request is '+esc(f.request)+'.':'The request for the catalogue\'s row was not written.')+'</p>'+(f.request?'':'<div class="al-acts"><button class="btn" data-al="request" data-hint="control.align_fixture_request">write the request</button></div>')+(f.row?'<h3>The draft row</h3><div class="log al-row">'+esc(f.row)+'</div>':'');}
  const K=knobState(v,s);return '<div class="al-form"><label class="label" for="alFxName">name in the catalogue</label><input id="alFxName" data-alk="import_fixture.name" value="'+esc(K.name||'')+'" placeholder="match_6" data-hint="control.align_fixture_name" autocomplete="off" spellcheck="false"><button class="btn" data-al="fixture" data-hint="control.align_fixture_run">copy into fixtures</button></div><p class="muted">The group, then a number: match_6 for photos that share a scene, mismatch_8 for two that do not. A session writes the catalogue\'s row; this page only copies the photos and drafts it.</p>'+alPhotos(v);}
@@ -296,13 +296,13 @@ function alTuneFold(v,fold){const m=alMode(v),n=alTuneChanges(v,m),set=AL_TUNE.f
 // a setting of the export also changes the two pictures that stand for the clip before one is saved
 function alSet(){renderInspector();if(S.stage==='render'&&!alPlain(S.view).length)renderPanel();renderNext();}
 function alWireSettings(s){const v=S.view,ins=$('#inspector'),m=alMode(v);
- ins.querySelectorAll('[data-alr]').forEach(r=>{r.onchange=()=>{if(r.dataset.alr==='alMode')alPickMode(r.value);else{knobState(v,s).frame=r.value;alSet();}};});
- const put=(path,raw)=>{const [st,key]=path.split('.'),k=stageOf(st).knobs.find(x=>x.key===key);let x=raw;if(k.type==='int'||k.type==='float'){x=raw.trim()===''?k.default:Number(raw);if(!Number.isFinite(x)){alBad(ins.querySelector('[data-alk="'+path+'"]'),'This takes a number.');return;}if(k.type==='int')x=Math.round(x);}else if(typeof x==='string')x=x.trim();setMsg('');knobState(v,stageOf(st))[key]=x;alSet();};
+ ins.querySelectorAll('[data-alr]').forEach(r=>{r.onchange=()=>{if(r.dataset.alr==='alMode')alPickMode(r.value);else{knobState(v,s).frame=r.value;workSync();alSet();}};});
+ const put=(path,raw)=>{const [st,key]=path.split('.'),k=stageOf(st).knobs.find(x=>x.key===key);let x=raw;if(k.type==='int'||k.type==='float'){x=raw.trim()===''?k.default:Number(raw);if(!Number.isFinite(x)){alBad(ins.querySelector('[data-alk="'+path+'"]'),'This takes a number.');return;}if(k.type==='int')x=Math.round(x);}else if(typeof x==='string')x=x.trim();setMsg('');knobState(v,stageOf(st))[key]=x;workSync();alSet();};
  ins.querySelectorAll('[data-alk]').forEach(f=>{f.onchange=()=>put(f.dataset.alk,f.value);});
  ins.querySelectorAll('[data-als]').forEach(r=>{const n=ins.querySelector('[data-alk="'+r.dataset.als+'"]');r.oninput=()=>{n.value=r.value;};r.onchange=()=>put(r.dataset.als,r.value);});
  // a slider moves the photo as you drag it; the bar and the count follow when you let go
  const T=Object.fromEntries(AL_TUNE.map(t=>[t[0],t])),set=(k,x)=>{alTuneOf(v,m)[k]=x==null?null:(k==='exposure'?Math.round(x):+(x/T[k][3]).toFixed(6));};
- const done=()=>{renderInspector();renderNext();if($('#cmpStack'))showFrame();};
+ const done=()=>{workSync();renderInspector();renderNext();if($('#cmpStack'))showFrame();};
  ins.querySelectorAll('[data-tune]').forEach(r=>{const k=r.dataset.tune,n=ins.querySelector('[data-tune-n="'+k+'"]');r.oninput=()=>{n.value=r.value;set(k,+r.value);if($('#cmpStack'))showFrame();};r.onchange=()=>{set(k,+r.value);done();};r.ondblclick=()=>{set(k,null);done();};});
  ins.querySelectorAll('[data-tune-n]').forEach(n=>{n.onchange=()=>{const k=n.dataset.tuneN,raw=n.value.trim(),x=Number(raw);const [lo,hi]=alTuneRange(v,m,k),mul=T[k][3];if(raw!==''&&!Number.isFinite(x)){alBad(n,T[k][1]+' takes a number.');return;}if(raw!==''&&(x<lo*mul-1e-9||x>hi*mul+1e-9)){alBad(n,T[k][1]+' goes from '+ +(lo*mul).toFixed(2)+' to '+ +(hi*mul).toFixed(2)+' '+T[k][4]+' in the '+AL_WORDS[m].fit+'.');return;}setMsg('');set(k,raw===''?null:x);done();};});
  // the field is the Tab stop: its up and down arrows step the value as the slider does, with Shift ten steps
@@ -451,22 +451,21 @@ function alBadRow(v,p){const s=stageIn(v,'align'),e=stageIn(v,'render'),la=lastR
 function alOther(){return {id:'anotherPair',label:'try another pair',hint:'control.align_new_job',run:()=>{showHome(true);openAlignForm(true);}};}
 async function alAskRow(){await api(jobUrl()+'/requests/import',{});await alReload();loadJobs();}
 function alAsk(){return askLook({brief:fieldOr('#alSkBrief',''),candidates:checkedOr('.alSkc',S.view.align.completed.map(c=>c.name))});}
-// the pair's own form on the start screen, filled in with these two photos
-async function alToTransition(){const v=S.view,fx=v.job.fixture,a=alInput(v,'A').path,b=alInput(v,'B').path;showHome(true);FLOW_UI.pair.newJob();if(fx){await pairFixtures();$('#pairFixture').value=fx;pairFormSync();focusQuiet($('#pairGo'));}else{$('#pairA').value=a||'';$('#pairB').value=b||'';focusQuiet($('#pairGo'));}}
+// a transition of these two photos, in a job beside this one (next.js takeWay)
+function alToTransition(){return takeTechnique({flow:'pair',recipe:null});}
 
 // ------------------------------------------------------------------ the form on the start screen
-function alFormHTML(){return '<div id="alForm" class="newform" hidden><div class="field"><label class="label" for="alFixture">a pair from fixtures/</label><select id="alFixture" data-hint="control.align_pair"><option value="">two photos by path</option></select></div>'
- +'<div class="field wide"><label class="label" for="alA">before, the earlier photo</label><input id="alA" data-hint="control.align_before" placeholder="/Users/…/before.jpg" autocomplete="off" spellcheck="false"></div>'
- +'<div class="field wide"><label class="label" for="alB">after, the later photo</label><input id="alB" data-hint="control.align_after" placeholder="/Users/…/after.jpg" autocomplete="off" spellcheck="false"></div>'
+function alFormHTML(){return '<div id="alForm" class="newform" hidden><div class="field"><label class="label" for="alFixture">a pair from fixtures/</label><select id="alFixture" data-hint="control.align_pair"><option value="">two photos of your own</option></select></div>'
+ +pickField('alA','before, the earlier photo','control.photo_before')+pickField('alB','after, the later photo','control.photo_after')
  +'<div class="field"><label class="label" for="alName">name <span class="muted">(empty takes the files\')</span></label><input id="alName" data-hint="control.align_job_name" autocomplete="off" spellcheck="false"></div>'
- +'<div class="acts"><button class="btn primary" id="alGo" data-hint="control.align_create">open the pair</button><button class="btn ghost" id="alCancel" data-hint="control.align_new_job">cancel</button></div><div id="alErr" class="formerr" role="alert"></div></div>';}
+ +'<div class="acts"><button class="btn primary" id="alGo" data-hint="control.first_cut">make a first cut</button><button class="btn ghost" id="alOpen" data-hint="control.first_cut_open">only open it</button><button class="btn ghost" id="alCancel" data-hint="control.align_new_job">cancel</button></div><div id="alErr" class="formerr" role="alert"></div></div>';}
 async function alFixtures(){const sel=$('#alFixture');if(!sel||sel.dataset.loaded)return;try{const fx=await api('/api/fixtures');sel.insertAdjacentHTML('beforeend',fx.map(f=>'<option value="'+esc(f.name)+'">'+esc(f.name+' · '+f.A.name+' → '+f.B.name)+'</option>').join(''));sel.dataset.loaded='1';}catch(e){$('#alErr').textContent=e.message;}}
-function alFormSync(){const fx=!!$('#alFixture').value;['#alA','#alB'].forEach(q=>{$(q).disabled=fx;});}
+function alFormSync(){document.querySelectorAll('#alForm .pickfield').forEach(x=>{x.hidden=!!$('#alFixture').value;});}
 const AL_FIELDS={a:'#alA',b:'#alB',seq:'#alName',fixture:'#alFixture'};
-function openAlignForm(empty){let f=$('#alForm');if(!f){$('#flowForms').insertAdjacentHTML('beforeend',alFormHTML());f=$('#alForm');$('#alFixture').onchange=alFormSync;$('#alCancel').onclick=()=>closeForms(true);
-  $('#alGo').onclick=()=>busy($('#alGo'),()=>{const fx=$('#alFixture').value,name=$('#alName').value.trim(),a=$('#alA').value.trim(),b=$('#alB').value.trim();if(!fx&&(!a||!b)){formErr($('#alErr'),a?'The after photo is missing.':'The before photo is missing.',a?'#alB':'#alA');return null;}const body=fx?{flow:'align',fixture:fx}:{flow:'align',a,b};if(name)body.seq=name;return makeJob($('#alErr'),body,fx?null:['align',[a,b]],AL_FIELDS);});}
- if(empty){['#alFixture','#alA','#alB','#alName'].forEach(q=>{$(q).value='';});alFormSync();formErr($('#alErr'),'');}
- alFixtures();openForm('align',f,$('#alFixture').value?'#alFixture':'#alA');}
+function openAlignForm(empty){let f=$('#alForm');if(!f){$('#flowForms').insertAdjacentHTML('beforeend',alFormHTML());f=$('#alForm');['alA','alB'].forEach(id=>pickInto(id,[]));$('#alFixture').onchange=alFormSync;$('#alCancel').onclick=()=>closeForms(true);
+  wireStart('#alGo','#alOpen',quiet=>{const fx=$('#alFixture').value,name=$('#alName').value.trim(),a=pickedPath('alA'),b=pickedPath('alB');if(!fx&&(!a||!b)){formErr($('#alErr'),a?'The after photo is not chosen yet.':'The before photo is not chosen yet.',a?'#alB':'#alA');return null;}const body=fx?{flow:'align',fixture:fx}:{flow:'align',a,b};if(name)body.seq=name;return makeJob($('#alErr'),body,fx?null:['align',[a,b]],AL_FIELDS,quiet);});}
+ if(empty){['#alFixture','#alName'].forEach(q=>{$(q).value='';});['alA','alB'].forEach(id=>pickInto(id,[]));alFormSync();formErr($('#alErr'),'');}
+ alFixtures();openForm('align',f,$('#alFixture').value?'#alFixture':'#alA [data-pick]');}
 
 // ------------------------------------------------------------------ the wiring
 // how each stage's viewer opens: After on the left of the line, Before on its right
@@ -481,25 +480,27 @@ function alWire(){const v=S.view,p=$('#panel'),h=S.stage;wireCands(p);p.querySel
  if(!S.vw[h]&&(hosts.includes(h)||h==='render')){S.vw[h]=alSeed(h);if(h==='skeptic'){const ss=alLookSources(v);S.vw[h].a=(ss[0]||{}).id;S.vw[h].b=(ss[1]||{}).id;}}
  if(w&&hosts.includes(h))renderViewer();
  if(h==='render'){const mine=alPlain(v);if(S.cand&&!mine.some(c=>c.name===S.cand.name)){S.cand=null;S.render=null;}if(mine.length)showNewest(mine);}}
+// the side column stands in the panel, and in the editor's right panel (editor.js): both take its handlers
+function alOn(type,fn,capture){['#panel','#inspector'].forEach(q=>$(q).addEventListener(type,fn,capture));}
 const AL_ACT={draw:()=>alDrawSubject(),keep:()=>alDrawKeep(),drop:b=>alDrop(b.dataset.id),corners:()=>alCorners(),mode:b=>alPickMode(b.dataset.modeOf),edge:b=>alToEdge(+b.dataset.p),
  view:b=>{alSt().view=b.dataset.viewOf;renderViewer();renderNext();},done:b=>{alSt().done=b.dataset.nameOf;renderViewer();renderInspector();renderNext();},fixture:()=>alRunFixture(),request:()=>alAskRow(),ask:()=>alAsk()};
 const AL_SENDS=['drop','corners','fixture','request','ask'];  // the presses that wait for the server show "working…"
 // a whole photo has another frame than the lined-up pair, so it is shown alone, and a compare mode goes back to the pair
 const AL_ALONE=['points','whole'];
-$('#panel').addEventListener('click',e=>{if(!S.view||!S.view.align||S.stage!=='review'||!e.target.closest('[data-cmp]'))return;const st=vstate();if(st.cmp!=='single'&&AL_ALONE.includes(st.a)){st.a='after';renderViewer();}});
-$('#panel').addEventListener('change',e=>{if(!S.view||!S.view.align||S.stage!=='review'||e.target.id!=='srcA')return;const st=vstate();if(AL_ALONE.includes(st.a)&&st.cmp!=='single'){st.cmp='single';renderViewer();}});
-$('#panel').addEventListener('click',e=>{const b=e.target.closest('[data-al]');if(!b||b.disabled)return;const act=()=>AL_ACT[b.dataset.al](b);const oops=x=>setMsg(x.message,'bad');
+alOn('click',e=>{if(!S.view||!S.view.align||S.stage!=='review'||!e.target.closest('[data-cmp]'))return;const st=vstate();if(st.cmp!=='single'&&AL_ALONE.includes(st.a)){st.a='after';renderViewer();}});
+alOn('change',e=>{if(!S.view||!S.view.align||S.stage!=='review'||e.target.id!=='srcA')return;const st=vstate();if(AL_ALONE.includes(st.a)&&st.cmp!=='single'){st.cmp='single';renderViewer();}});
+alOn('click',e=>{const b=e.target.closest('[data-al]');if(!b||b.disabled)return;const act=()=>AL_ACT[b.dataset.al](b);const oops=x=>setMsg(x.message,'bad');
  if(AL_SENDS.includes(b.dataset.al))busy(b,async()=>act()).catch(oops);else{setMsg('');act();}});
 // the line moved by your hand or by its keys, not put on an edge by the bar: your word on the edges is then the next step, for
 // this match and this outline
 function alEdgeKey(v){return alMode(v)+((alSubject(v)||{}).at||'');}
 const alMoved=e=>{if(!S.view||!S.view.align||S.stage!=='review'||vstate().cmp!=='wipe')return;const st=alSt(),k=alEdgeKey(S.view);if(st.moved!==k){st.moved=k;renderNext();}};
-$('#panel').addEventListener('pointerup',e=>{if(e.target.closest('#cmpStack')&&!drawing())alMoved(e);},true);
-$('#panel').addEventListener('keydown',e=>{if(e.target.id==='wipeHandle'&&/^Arrow(Left|Right)$/.test(e.key))alMoved(e);if(e.target.id==='alCorners'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const b=document.querySelector('[data-al="corners"]');if(b)busy(b,async()=>alCorners()).catch(x=>setMsg(x.message,'bad'));}},true);
+alOn('pointerup',e=>{if(e.target.closest('#cmpStack')&&!drawing())alMoved(e);},true);
+alOn('keydown',e=>{if(e.target.id==='wipeHandle'&&/^Arrow(Left|Right)$/.test(e.key))alMoved(e);if(e.target.id==='alCorners'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const b=document.querySelector('[data-al="corners"]');if(b)busy(b,async()=>alCorners()).catch(x=>setMsg(x.message,'bad'));}},true);
 // what lies over the picture: a box shows it, the slider beside it says how strongly
-$('#panel').addEventListener('input',e=>{const t=e.target,o=S.view&&S.view.align&&alSt().ov;if(!o)return;if(t.dataset.op){o[t.dataset.op]=+t.value;applyCompare();}
+alOn('input',e=>{const t=e.target,o=S.view&&S.view.align&&alSt().ov;if(!o)return;if(t.dataset.op){o[t.dataset.op]=+t.value;applyCompare();}
  if(t.dataset.alk==='import_fixture.name')knobState(S.view,stageOf('import_fixture')).name=t.value;});
-$('#panel').addEventListener('change',e=>{const t=e.target,o=S.view&&S.view.align&&alSt().ov;if(!o||!t.dataset.ov)return;o[t.dataset.ov]=t.checked;const st=vstate();
+alOn('change',e=>{const t=e.target,o=S.view&&S.view.align&&alSt().ov;if(!o||!t.dataset.ov)return;o[t.dataset.ov]=t.checked;const st=vstate();
  // the overlay needs the photo it was measured on: the clip's frame gives way to the two photos
  if(t.checked&&t.dataset.ov==='real'&&!(srcOf(st.a)||{}).photo){st.a='after';st.b='before';st.cmp='wipe';}
  if(t.checked&&t.dataset.ov==='mask'&&!['after','before'].includes(st.a))st.a='after';

@@ -4,8 +4,10 @@
 (scripts/research/director_ui.py:430-446): A and B are the job's two linked photos, the inputs their sha256s. The
 verdict folder sits in the job folder, beside the pair's relation and outside a director's run/ folder.
 
-`second_look.py --request <job>/requests/<request>.json --out <job>/answers/<request>.json --claude PATH --model M`: the
-answer is written in place, once and whole, so the final path has no .part twin.
+`second_look.py --request <job>/requests/<request>.json --out <job>/answers/<request>.json --claude PATH --model M --usd
+N`: the answer is written in place, once and whole, so the final path has no .part twin. A request for a director job's
+first plan adds the layer tables its elements came from, `--layers-dir L --mattes-dir M` (and `--photo-a`, `--photo-b`
+for two picked photos), so that the script lets the renderer read the plan before the answer counts.
 """
 
 from __future__ import annotations
@@ -18,10 +20,11 @@ from pathlib import Path
 from reveal_studio.config import ENV_CLAUDE, Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, md5_file, read_json, rel
+from reveal_studio.jobs.store import by_path
 from reveal_studio.runner.argv import Argv, ScriptFlags, flags_of, script_rel
 
-REQUEST_RE = re.compile(r"skeptic_[0-9]{8}-[0-9]{6}")
-"""The id of a second look's request: its file's name under requests/ without the suffix (jobs/grades.py)."""
+REQUEST_RE = re.compile(r"(skeptic|plan)_[0-9]{8}-[0-9]{6}")
+"""The id of a request Claude answers at once: its file's name under requests/ without the suffix (jobs/grades.py)."""
 
 
 def argv_verdict(
@@ -68,6 +71,9 @@ def argv_look(
     why = no_claude(settings)
     if why:
         raise StudioError(why, 409)
+    low, high = next(k["range"] for k in stage["knobs"] if k["key"] == "usd")
+    if not low <= knobs["usd"] <= high:
+        raise StudioError(f"the cap of a run is {low:g} to {high:g} dollars, not {knobs['usd']:g}", 400)
     argv = [
         str(settings.python),
         script_rel(settings, stage["script"]),
@@ -79,7 +85,13 @@ def argv_look(
         str(settings.claude),
         *flags_of(stage, knobs),
     ]
-    clips = [{"path": c["path"], "md5": c["md5_mp4"]} for c in (read_json(request) or {}).get("candidates") or []]
+    asked = read_json(request) or {}
+    if asked.get("kind") == "plan" and asked.get("layers_dir"):
+        argv += ["--layers-dir", asked["layers_dir"], "--mattes-dir", asked["mattes_dir"]]
+        if by_path(job):
+            by = {i["role"]: i for i in job["inputs"]}
+            argv += [x for s in "AB" for x in (f"--photo-{s.lower()}", by[s].get("link") or by[s]["path"])]
+    clips = [{"path": c["path"], "md5": c["md5_mp4"]} for c in asked.get("candidates") or []]
     return argv, answer, answer, [{"path": rel(request, settings.root), "md5": md5_file(request)}, *clips]
 
 

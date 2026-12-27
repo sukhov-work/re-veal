@@ -9,11 +9,12 @@ const PE={jid:null,plan:null,from:'',base:'null',hist:[],cur:-1,sel:{k:'plan'},t
   name:'',words:'',faster:'',focus:null,focusNext:null,hits:[],variants:{}};
 // The state of each job's editor (friction 16 of the critique of 2026-12-26: another job's plan panel dropped an unsaved
 // plan without a word). PE is the open job's; peFor puts it aside and brings that job's back.
-const PE_KEEP=['plan','from','base','hist','cur','sel','tab','json','jsonErr','name','words','faster','opened','others'],PE_JOBS={};
-function peBlank(jid){return {jid,plan:null,from:'',base:'null',hist:[],cur:-1,sel:{k:'plan'},tab:'bars',json:null,jsonErr:'',name:'',words:'',faster:'',opened:false,opening:'',others:false};}
+const PE_KEEP=['own','plan','from','base','hist','cur','sel','tab','json','jsonErr','name','words','faster','opened','others'],PE_JOBS={};
+// `own`: a plan you loaded here that is not the job's base, so its changes are saved as a new plan and not kept in work.json
+function peBlank(jid){return {jid,own:false,plan:null,from:'',base:'null',hist:[],cur:-1,sel:{k:'plan'},tab:'bars',json:null,jsonErr:'',name:'',words:'',faster:'',opened:false,opening:'',others:false};}
 function peFor(jid){if(PE.jid===jid)return;if(PE.jid)PE_JOBS[PE.jid]=Object.fromEntries(PE_KEEP.map(k=>[k,PE[k]]));Object.assign(PE,peBlank(jid),PE_JOBS[jid]||{});}
 // how many changes the job's editor holds that no saved plan has
-function peUnsaved(jid){const st=PE.jid===jid?PE:PE_JOBS[jid];return st&&st.plan?planDiff(JSON.parse(st.base),st.plan).length:0;}
+function peUnsaved(jid){const st=PE.jid===jid?PE:PE_JOBS[jid];return st&&st.plan&&(st.own||!workOn(jid))?planDiff(JSON.parse(st.base),st.plan).length:0;}
 const GEN_METHODS=['rife','teleport','slide','rise'];  // their frames.json rows say "rife": the generated violet
 const peClone=o=>JSON.parse(JSON.stringify(o));
 
@@ -56,8 +57,10 @@ function rulingChips(stage,key,val){
   if(stage==='render'&&key==='plan'){const p=(S.view.plans||[]).concat(S.view.frozen_plans||[]).find(p=>p.ref===val);const ws=(p&&p.warnings)||[];return ws.length?'<div class="rulings">'+ws.map(w=>'<span class="data muted">'+esc(w.path)+'</span> '+ruledChip(w)).join('<br>')+'</div>':'';}
   const ws=S.reg.rulings.filter(r=>r.knob===stage+'.'+key&&ruledVal(r.value,val));
   return ws.length?'<div class="rulings">'+ws.map(r=>ruledChip(r)).join('')+'</div>':'';}
-// The 202 body's warnings, as a tail for the "started" message.
-function runWarnings(ws){return ws&&ws.length?' · '+ws.length+' ruled value'+(ws.length>1?'s':'')+': '+ws.map(w=>w.path+' = '+JSON.stringify(w.value)+' (ruled out '+w.since+')').join('; ')+'; the record keeps the warning':'';}
+// The 202 body's warnings, as a tail for the "started" message: a ruled value names its place in the plan (`path`). A row
+// without one is a sentence with its own hint key (a full render started while a round waits for its grade): a chip.
+function runChips(ws){return (ws||[]).filter(w=>!w.path&&w.text).map(w=>chip(w.text,'info',w.key)).join(' ');}
+function runWarnings(all){const ws=(all||[]).filter(w=>w.path);return ws.length?' · '+ws.length+' ruled value'+(ws.length>1?'s':'')+': '+ws.map(w=>w.path+' = '+JSON.stringify(w.value)+' (ruled out '+w.since+')').join('; ')+'; the record keeps the warning':'';}
 
 // ------------------------------------------------------------------ pointers, diff, history
 function ptrParts(p){return p.split('/').slice(1).map(x=>/^\d+$/.test(x)?+x:x);}
@@ -66,7 +69,7 @@ function setAt(o,p,v){const ks=ptrParts(p);let a=o;ks.slice(0,-1).forEach((k,i)=
 function delAt(o,p){const ks=ptrParts(p);const a=getAt(o,'/'+ks.slice(0,-1).join('/'));const k=ks[ks.length-1];if(Array.isArray(a)&&typeof k==='number')a.splice(k,1);else if(isObj(a))delete a[k];}
 // The changed leaves as jobs/plans.py's plan_diff counts them (the provenance block skipped).
 function planDiff(a,b,out){out=out||[];if(isObj(a)&&isObj(b)){new Set(Object.keys(a).concat(Object.keys(b))).forEach(k=>{if(k==='provenance')return;if(!(k in a)||!(k in b))out.push(k);else planDiff(a[k],b[k],out);});}else if(Array.isArray(a)&&Array.isArray(b)){for(let i=0;i<Math.max(a.length,b.length);i++){if(i>=a.length||i>=b.length)out.push(i);else planDiff(a[i],b[i],out);}}else if(JSON.stringify(a)!==JSON.stringify(b))out.push(1);return out;}
-function peCommit(next){const j=JSON.stringify(next);if(j===PE.hist[PE.cur])return false;PE.hist=PE.hist.slice(0,PE.cur+1);PE.hist.push(j);if(PE.hist.length>300)PE.hist.shift();PE.cur=PE.hist.length-1;PE.plan=next;PE.json=null;PE.jsonErr='';peSoon();return true;}
+function peCommit(next){const j=JSON.stringify(next);if(j===PE.hist[PE.cur])return false;PE.hist=PE.hist.slice(0,PE.cur+1);PE.hist.push(j);if(PE.hist.length>300)PE.hist.shift();PE.cur=PE.hist.length-1;PE.plan=next;PE.json=null;PE.jsonErr='';peSoon();workSync();return true;}
 // A field commits on `change`, which a mouse press elsewhere fires before its click: the rebuild waits for the
 // pointer to come up, so the click lands on the element the owner pressed and its own handler renders.
 let peDown=false,pePending=false;
@@ -74,8 +77,8 @@ document.addEventListener('pointerdown',()=>{peDown=true;},true);
 document.addEventListener('pointerup',()=>{peDown=false;if(pePending)setTimeout(()=>{if(pePending)peRender();},0);},true);
 function peSoon(){pePending=true;if(!peDown)setTimeout(()=>{if(pePending)peRender();},0);}
 // an undo or a redo clears the message: it described the step just undone (critique A2, minor 6)
-function peUndo(){if(PE.cur<=0)return;PE.cur--;PE.plan=JSON.parse(PE.hist[PE.cur]);PE.json=null;PE.jsonErr='';peFixSel();setMsg('');peRender();}
-function peRedo(){if(PE.cur>=PE.hist.length-1)return;PE.cur++;PE.plan=JSON.parse(PE.hist[PE.cur]);PE.json=null;PE.jsonErr='';peFixSel();setMsg('');peRender();}
+function peUndo(){if(PE.cur<=0)return;PE.cur--;PE.plan=JSON.parse(PE.hist[PE.cur]);PE.json=null;PE.jsonErr='';peFixSel();setMsg('');workSync();peRender();}
+function peRedo(){if(PE.cur>=PE.hist.length-1)return;PE.cur++;PE.plan=JSON.parse(PE.hist[PE.cur]);PE.json=null;PE.jsonErr='';peFixSel();setMsg('');workSync();peRender();}
 function peFixSel(){const s=PE.sel,p=PE.plan;if(s.k==='step'&&!(p.timeline||[])[s.i])PE.sel={k:'plan'};if(s.k==='fx'&&!(p.effects||[])[s.i])PE.sel={k:'plan'};}
 
 // ------------------------------------------------------------------ the timeline's arithmetic
@@ -99,7 +102,7 @@ function peOpenSaved(){const v=S.view,jid=v.job.id;if(PE.plan||PE.opened||!v.pla
   planOf(ref).then(p=>{if(PE.jid!==jid)return;PE.opening='';if(PE.plan)return;pePut(ref,p,nextPlan(name));peRender();}).catch(e=>{if(PE.jid!==jid)return;PE.opening='';setMsg(e.message,'bad');peRender();});}
 // Rebuilds the editor only; the focus returns to the element of the same data-pf (an action may name the next one),
 // and is never pulled into the editor from a control outside it.
-function peRender(){const box=$('#pe');pePending=false;if(!box)return;const ae=document.activeElement;const inside=!!(ae&&box.contains(ae));
+function peRender(){const box=$('#pe');pePending=false;if(!box)return;if(edOn()){renderInspector();renderNext();return;}const ae=document.activeElement;const inside=!!(ae&&box.contains(ae));
   if(PE.focusNext){PE.focus=PE.focusNext;PE.focusNext=null;}else if(inside)PE.focus=peKey(ae);else if(ae&&ae!==document.body)PE.focus=null;
   box.innerHTML=peHTML();peAfter();renderNext();}
 // A focusable element's key: its data-pf, or for a hint button its hint key and its place among the same key's buttons.
@@ -136,7 +139,7 @@ function peJsonTab(){
 // what a bar does, in words: "hold, 12 frames", "8 in-betweens (rife, sine)"
 function barLabel(r){const st=r.st;if(!('to' in st))return 'hold, '+count(r.n,'frame');const m=st.method||'rife';
   if(m==='cut')return 'cut';
-  const e=st.ease||(m==='sheets'?'linear':'smooth'),how=[m].concat(m==='snap'||m==='rewind'?[]:[e]).concat(m==='sheets'&&st.sheets?[st.sheets.length+' sheets']:[]).join(', ');
+  const e=st.curve?'curve':st.ease||(m==='sheets'?'linear':'smooth'),how=[m].concat(m==='snap'||m==='rewind'?[]:[e]).concat(m==='sheets'&&st.sheets?[st.sheets.length+' sheets']:[]).join(', ');
   return (r.est?'≈':'')+count(r.n,GEN_METHODS.includes(m)?'in-between':'frame')+' ('+how+')'+(st.through?', through '+st.through.join(', '):'');}
 // the pictures of the stills a bar shows: a hold its own, a chain the ones it passes; none before the stills are lined up
 function barStills(st){const n=((S.view.prep||{}).n)||0,ks='to' in st?(st.through||[]):[st.key];return ks.filter(k=>typeof k==='number'&&k<n).slice(0,8).map(k=>'<img src="/api/jobs/'+esc(encodeURIComponent(S.view.job.id))+'/thumb/still/'+k+'" alt="">').join('');}
@@ -178,7 +181,7 @@ function peEntriesOf(groups){const all=peSchema().entries;const own=g=>all.filte
 // The chain's weights, soft and knot_margin show only on a step with `through` (or when the step sets them).
 function peFields(obj,ptr,groups){const o=obj||{};const es=peEntriesOf(groups).filter(e=>e.group!=='chain'||e.key==='through'||'through' in o||e.key in o);const known=new Set(es.map(e=>e.key));
   if(groups[0]==='plan'){['timeline','effects','provenance'].forEach(k=>known.add(k));}
-  let h=es.map(e=>peRow(e,obj,ptr)).join('');
+  let h=es.filter(e=>e.path!=='in').map(e=>peRow(e,obj,ptr)).join('');  // `in` is a path the studio sets on every render: the JSON tab keeps it
   const other=Object.keys(obj||{}).filter(k=>!known.has(k));
   if(other.length)h+='<div class="label muted pe-sub">other keys: loop_seq.py reads them, the schema does not list them</div>'+other.map(k=>peOtherRow(k,obj[k],ptr+'/'+k)).join('');
   return h;}
@@ -232,10 +235,10 @@ function pePut(ref,p,name){p=peClone(p);delete p.provenance;PE.from=ref;PE.plan=
 function freePlan(base){return freeName(base,S.view.plans.map(p=>p.name));}
 // the name offered for the next copy: angel_a2, angel_a2_v2, angel_a2_v3
 function nextPlan(name,taken){const all=S.view.plans.map(p=>p.name).concat(taken||[]);const m=/^(.*?)_v(\d+)$/.exec(name);const base=m?m[1]:name;let k=m?+m[2]:1;do k++;while(all.includes(base+'_v'+k));return base+'_v'+k;}
-async function peLoad(){const v=S.view,ref=$('#peFrom').value;if(ref==='starter:'){pePut('',starterPlan(v),freePlan('starter'));PE.base=JSON.stringify({seq:v.job.seq,timeline:[]});peRender();return;}
+async function peLoad(){const v=S.view,ref=$('#peFrom').value;if(ref==='starter:'){pePut('',starterPlan(v),freePlan('starter'));PE.own=true;PE.base=JSON.stringify({seq:v.job.seq,timeline:[]});peRender();return;}
   if(!ref)pePut('',{seq:v.job.seq,timeline:[]},PE.name||freePlan(v.job.seq));
   else{const [kind,name]=ref.split(':');let p;try{p=await api(kind==='job'?'/api/jobs/'+encodeURIComponent(v.job.id)+'/plans/'+encodeURIComponent(name):'/api/plans/frozen/'+encodeURIComponent(name));}catch(e){setMsg(e.message,'bad');return;}pePut(ref,p,nextPlan(name));}
-  setMsg(ref?'':'An empty plan: add a hold.','ok');peRender();}
+  PE.own=!workIsBase(v,ref);if(!PE.own)await workLoad(v,true);setMsg(ref?'':'An empty plan: add a hold.','ok');peRender();}
 // The starter (ruling 36): the playbook's first recipe (loops.md §4) as a plan of this job. Two stills take its first
 // row: holds of 12, RIFE with 8 in-betweens each way, a sine ease. More stills take the row of one motion: a `through`
 // chain back to the first still, a hold at the loop's ends only, linear, 8 in-betweens a leg, soft 0.5, knot_margin 0.04.
@@ -245,7 +248,7 @@ function starterWords(n){return n<3?'holds of 12, 8 in-betweens each way':'one m
 async function makeStarter(){const v=S.view,plan=starterPlan(v),name=freePlan('starter');const r=await api('/api/jobs/'+encodeURIComponent(v.job.id)+'/plans',{name,plan,words:'starter: the playbook\'s first recipe for '+stillCount(v)+' stills',author:'generator'});
   if(S.jid!==v.job.id)return;peFor(v.job.id);pePut(r.ref,plan,nextPlan(name));delete knobState(v,stageOf('render')).plan;S.stage='plan';S.sig=null;await openJob(v.job.id,true);}
 // a plan opened on one of its fields: a saved plan's own copy to edit, with the field's step selected and the field focused
-async function openPlanAt(ref,ptr){const plan=await planOf(ref);S.ask=null;peFor(S.jid);if(PE.from!==ref||!PE.plan)pePut(ref,plan,nextPlan(ref.split(':')[1]));PE.tab='bars';PE.sel=planStep(ptr||'');if(ptr&&PE.sel.k==='plan')S.fold.planKeys=true;if(S.stage!=='plan')selectStage('plan');else peRender();if(ptr)peFocusField(ptr);}
+async function openPlanAt(ref,ptr){const plan=await planOf(ref);S.ask=null;peFor(S.jid);if(PE.from!==ref||!PE.plan){pePut(ref,plan,nextPlan(ref.split(':')[1]));PE.own=workOn(S.jid)&&!workIsBase(S.view,ref);}PE.tab='bars';PE.sel=planStep(ptr||'');if(ptr&&PE.sel.k==='plan')S.fold.planKeys=true;if(S.stage!=='plan')selectStage('plan');else peRender();if(ptr)peFocusField(ptr);}
 function peFocusField(ptr){const el=document.querySelector('#pe [data-ptr="'+CSS.escape(ptr)+'"]');if(el){el.scrollIntoView({block:'center'});focusQuiet(el);}}
 function peStillAfter(i){const tl=peTimeline(PE.plan);return i>=0&&tl[i]?tl[i].to:(tl.length?tl[0].to:0);}
 function peInsert(st){const next=peClone(PE.plan);next.timeline=next.timeline||[];const i=PE.sel.k==='step'?PE.sel.i+1:next.timeline.length;next.timeline.splice(i,0,st);PE.sel={k:'step',i};PE.focusNext='bar:'+i;peCommit(next);}
@@ -289,7 +292,8 @@ function variantsControl(full){const st=variantsState(full);const by={};full.for
   return '<table class="pe-var"><tr><th>include '+hintBtn('control.page_variants')+'</th><th>render</th><th>second look</th><th>md5</th><th>order</th></tr>'+rows+'</table><p class="muted">'+(vs.length?'The page lists '+listed.length+' of '+full.length+' full renders in this order: '+esc(vs.join(', '))+(builtin?'.':' (passes --variants '+esc(vs.join(','))+').'):(builtin?'All full renders.':'All full renders.'))+'</p>';}
 
 // ------------------------------------------------------------------ the events: delegated from #panel, which outlives every rebuild
-(function(){const panel=$('#panel');
+// The editor's right panel holds the same rows (editor.js), so it takes the same handlers.
+function peWire(panel){
   panel.addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(!b||b.disabled)return;const a=b.dataset.pa;
     if(a==='var'){const full=S.view.candidates.filter(c=>c.kind==='full');const st=variantsState(full);const i=st.order.indexOf(b.dataset.n),j=i+(+b.dataset.d);if(j<0||j>=st.order.length)return;[st.order[i],st.order[j]]=[st.order[j],st.order[i]];renderPanel();const nb=document.querySelector('[data-pa="var"][data-n="'+CSS.escape(b.dataset.n)+'"][data-d="'+b.dataset.d+'"]');if(nb&&!nb.disabled)focusQuiet(nb);return;}
     if(!b.closest('#pe'))return;
@@ -322,6 +326,9 @@ function variantsControl(full){const st=variantsState(full);const by={};full.for
     else if(e.key==='ArrowDown'&&b.classList.contains('pe-bar')){const f=document.querySelector('#pe .pe-fx');if(f){f.focus();e.preventDefault();}return;}
     else if(e.key==='ArrowUp'&&b.classList.contains('pe-bar'))return;
     if(j!==null){row.forEach(x=>x.tabIndex=-1);row[j].tabIndex=0;row[j].focus();e.preventDefault();}});
+}
+peWire($('#panel'));peWire($('#inspector'));
+(function(){
   document.addEventListener('keydown',e=>{if(S.stage!=='plan'||!PE.plan||!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z')return;const t=e.target;
     if(t&&t.matches&&(t.matches('textarea')||(t.matches('input')&&t.value!==(t.dataset.v||''))))return;  // a text field undoes its own typing
     e.preventDefault();if(e.shiftKey)peRedo();else peUndo();});})();

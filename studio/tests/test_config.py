@@ -47,6 +47,20 @@ def test_the_layers_and_mattes_roots_take_the_flag_then_the_environment(root: Pa
     assert not s2.layers_dir.exists()  # a missing root raises nothing: the loop flow runs without it
 
 
+def test_the_dialog_program_is_the_environments_then_the_paths_then_none(root: Path, tmp_path: Path) -> None:
+    """A test's Settings have an empty environment, so none finds the real program and opens a dialog on his screen.
+    Mutation: the lookup reading the process's own PATH, or the PATH read before REVEAL_STUDIO_DIALOG."""
+    assert resolve_settings(root=root, env={}).dialog is None
+    on_path = tmp_path / "bin" / "osascript"
+    on_path.parent.mkdir()
+    on_path.write_text("#!/bin/sh\n")
+    on_path.chmod(0o755)
+    env = {"PATH": str(on_path.parent)}
+    assert resolve_settings(root=root, env=env).dialog == on_path
+    env["REVEAL_STUDIO_DIALOG"] = "fakes/dialog"
+    assert resolve_settings(root=root, env=env, cwd=tmp_path).dialog == tmp_path / "fakes/dialog"
+
+
 def test_env_beats_discovery_and_args_beat_env(root: Path, tmp_path: Path) -> None:
     other = tmp_path / "other"
     (other / "benchmarks/runs").mkdir(parents=True)

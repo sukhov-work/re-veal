@@ -34,7 +34,8 @@ Subcommands
       the next still into place as cards, a lattice or chevrons, a wave through several stills, temporal motion blur;
       nothing generated), or `repaint` (2026-11-05: chain_luma.py's draw over a chain of stills: outside the change
       zone one dissolve from the first still to the last, inside it each still's repaint spreading in a per-pixel
-      order, the fronts of consecutive repaints overlapping; nothing generated). Post effects: `breath` (a push-in about a
+      order, the fronts of consecutive repaints overlapping; nothing generated). A leg's `curve` (2026-12-27: points
+      [u, t] joined by straight lines) sets its pace in place of its `ease`. Post effects: `breath` (a push-in about a
       point, sin² over the loop, the endpoints untouched). Writes OUT/loop.mp4, OUT/loop.gif (two-pass
       palette, 40 ms per frame at 25 fps), OUT/sheet.jpg, OUT/frames.json (what each frame is) and
       OUT/measure.json (the step series, the seam step, faces per frame, the double-exposure share per
@@ -604,6 +605,79 @@ EASES = {
     "sine": lambda t: 0.5 - 0.5 * math.cos(math.pi * t),
 }
 
+# A leg's `curve` (2026-12-27, the studio's timeline; default absent): points [u, t] in place of the leg's `ease`. u is the
+# share of the leg's frames, t how far the change has come. The studio's strict check (studio/src/reveal_studio/jobs/changes.py)
+# holds the same rules in the same words; studio/tests/integration/test_curve_script.py compares the two.
+NO_CURVE = {"snap": "it reads no ease", "cut": "it has no frames", "rewind": "it replays earlier frames at their own pace",
+            "morph": "transitions.py paces it with its own ease", "slices": "its ease shapes each card's slide, not the leg"}
+
+
+def curve_fault(step):
+    """Why a step cannot take its `curve`, as a sentence that names the point; None when it can. The rules: u rises from
+    point to point, t never falls, both lie in 0..1, and a point at u 0 or u 1 is [0, 0] or [1, 1]."""
+    curve, method = step["curve"], step.get("method", "rife")
+    if "key" in step:
+        return "a hold takes no curve: nothing changes in it"
+    if method in NO_CURVE:
+        return f"a {method} leg takes no curve: {NO_CURVE[method]}"
+    if not isinstance(curve, list):
+        return f"a curve is a list of points [u, t], not {json.dumps(curve)}"
+    if any(isinstance(p, list) and p and isinstance(p[0], list) for p in curve):
+        return "a chain takes one curve over all of its legs, not a list of curves, one per leg"
+    before = None
+    for k, p in enumerate(curve):
+        name = f"point {k + 1} of the curve, {json.dumps(p)},"
+        if not isinstance(p, list) or len(p) != 2 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in p):
+            return f"{name} is not two numbers [u, t]"
+        u, t = p
+        if not (0 <= u <= 1 and 0 <= t <= 1):
+            return f"{name} leaves the range: u and t run from 0 to 1"
+        if before is not None and not u > before[0]:
+            return f"{name} does not come after the point before it: u has to rise above {json.dumps(before[0])}"
+        if before is not None and t < before[1]:
+            return f"{name} goes back: t may not fall below {json.dumps(before[1])}, the t of the point before it"
+        if (u == 0 and t != 0) or (u == 1 and t != 1):
+            return f"{name} moves an end of the leg: a curve starts at [0, 0] and ends at [1, 1]"
+        before = p
+    return None
+
+
+def curve_points(curve):
+    """The curve with the two ends it implies."""
+    pts = [[float(u), float(t)] for u, t in curve]
+    return ([] if pts and pts[0][0] == 0 else [[0.0, 0.0]]) + pts + ([] if pts and pts[-1][0] == 1 else [[1.0, 1.0]])
+
+
+def curve_pace(curve):
+    """The pace u -> t of a `curve`: straight lines between its points. A u that is a point's own gives that point's t
+    exactly, so a curve through an ease's own values renders that ease's frames."""
+    pts = curve_points(curve)
+
+    def pace(u):
+        for (u0, t0), (u1, t1) in zip(pts, pts[1:]):
+            if u < u1:
+                return t0 + (t1 - t0) * ((u - u0) / (u1 - u0))
+        return pts[-1][1]
+    return pace
+
+
+def leg_pace(step, default):
+    """What paces a leg: the function of its `curve`, else the name of its `ease`."""
+    return curve_pace(step["curve"]) if step.get("curve") is not None else step.get("ease", default)
+
+
+def pace_of(ease):
+    """A pace as a function: a `curve` is one already, an ease is looked up by its name."""
+    return ease if callable(ease) else EASES[ease]
+
+
+def check_curves(plan):
+    """Refuses a plan with a `curve` its step cannot take, before a frame is rendered."""
+    for i, st in enumerate(plan["timeline"]):
+        why = curve_fault(st) if st.get("curve") is not None else None
+        if why:
+            fail(f"step {i}: {why}")
+
 
 def knot_soft(t, a):
     """Slow the motion near a knot without stopping: t' = t - a sin(2πt) / 2π; the speed at the knot is 1 - a."""
@@ -689,7 +763,7 @@ def frames_rife(A, B, n, ease, matte_cfg, out_rows, step=None):
     out = []
     for i in range(n):
         u = (i + 1) / (n + 1)
-        t = mg + (1 - 2 * mg) * EASES[ease](u)
+        t = mg + (1 - 2 * mg) * pace_of(ease)(u)
         t0 = time.perf_counter()
         X = _RIFE.at(A, B, t, sc)
         for bm, le in locals_:
@@ -790,7 +864,7 @@ def frames_chain(keys, knots, n, weights, ease, soft, method, matte_cfg, out_row
     import rife_probe as R
     out = []
     for j in range(1, n + 1):
-        u = EASES[ease](j / (n + 1))
+        u = pace_of(ease)(j / (n + 1))
         i = min(K - 1, int(np.searchsorted(b, u, side="right") - 1))
         t = (u - b[i]) / (b[i + 1] - b[i])
         if soft:
@@ -891,7 +965,7 @@ def frames_repaint(keys, knots, n, ease, step, matte_kw, out_rows, src):
     news = [keys[knots[k + 1]].astype(np.float32) for k in range(nseg)]
     out = []
     for j in range(1, n + 1):
-        u = EASES[ease](j / (n + 1))
+        u = pace_of(ease)(j / (n + 1))
         pos = u * nseg
         bg = first * (1 - u) + last * u
         fin = first
@@ -916,7 +990,7 @@ def frames_repaint(keys, knots, n, ease, step, matte_kw, out_rows, src):
 def frames_dissolve(A, B, n, ease, out_rows):
     out = []
     for i in range(n):
-        t = EASES[ease]((i + 1) / (n + 1))
+        t = pace_of(ease)((i + 1) / (n + 1))
         out.append(blend(A, B, t).round().astype(np.uint8))
         out_rows.append({"t": round(t, 4), "generated": "none (blend)"})
         tick(i + 1, 10)
@@ -1002,7 +1076,7 @@ def frames_teleport(A, B, n, ease, step, matte_cfg, out_rows):
     import rife_probe as R
     out = []
     for i in range(n):
-        t = EASES[ease]((i + 1) / (n + 1))
+        t = pace_of(ease)((i + 1) / (n + 1))
         if rest == "cut":                      # the rest of the frame stays the current still; the next hold is the cut
             X = A.astype(np.float32); base = X.copy()
         else:
@@ -1196,7 +1270,7 @@ def frames_slide(A, B, n, ease, step, matte_cfg, out_rows):
     out = []; prev_p = None
     mode = step.get("mode", "fly")
     for i in range(n):
-        t = EASES[ease]((i + 1) / (n + 1))
+        t = pace_of(ease)((i + 1) / (n + 1))
         X = _RIFE.at(A2, B2, t)
         base = m3 * X + (1 - m3) * blend(A2, B2, t)
         if mode == "dissolve":                    # no flight: the old cutout fades out in place, the new one fades in at the destination
@@ -1264,7 +1338,7 @@ def frames_rise(A, B, n, ease, step, matte_cfg, out_rows):
     import rife_probe as R
     out = []
     for i in range(n):
-        t = EASES[ease]((i + 1) / (n + 1))
+        t = pace_of(ease)((i + 1) / (n + 1))
         X = _RIFE.at(A2, B2, t)
         base = m3 * X + (1 - m3) * blend(A2, B2, t)
         q = min(1.0, max(0.0, (t - w0) / (w1 - w0)))
@@ -1537,7 +1611,7 @@ def frames_sheets(keys, cur, step, out_rows, src):
     uv = u[cy1:cy1 + ch, cx1:cx1 + cw]
     u_min, u_max = float(uv.min()), float(uv.max()); E = u_max - u_min; home = 0.5 * (u_min + u_max)
     E_full = float(u.max()) - float(u.min())                     # a whole picture spans the canvas extent, not the visible one
-    n = int(step["n"]); ease = EASES[step.get("ease", "linear")]
+    n = int(step["n"]); ease = pace_of(leg_pace(step, "linear"))
     vfeather = max(0.5, float(step.get("valid_feather", 1.0)) * sc_draft)   # the softness of a picture's own edge inside a sheet
     feather = max(0.5, float(step.get("feather", 1.5)) * sc_draft); shadow = float(step.get("shadow", 0.0)); shadow_px = float(step.get("shadow_px", 40)) * sc_draft
     overlap_alpha = float(step.get("overlap_alpha", 1.0)); shutter = float(step.get("shutter", 0.0)); K_MAX = int(step.get("samples_max", 24))
@@ -1801,6 +1875,7 @@ def apply_glow(frames, eff, draft_scale=1.0):
 
 
 def render_plan(plan, out, fps, draft=0, frames_jpg=False):
+    check_curves(plan)
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     src = ROOT / plan["in"]
     keys = {}
@@ -1814,6 +1889,7 @@ def render_plan(plan, out, fps, draft=0, frames_jpg=False):
     matte_cfg = plan.get("matte", {})
     matte_kw = {k: v for k, v in matte_cfg.items() if k != "all"}    # `all` is read by `rife` only; the other methods take the change matte's keys
     frames, rows = [], []
+    curves = {}                                # per step with a `curve`: its points with the two ends, for measure.json
     cur = None
     t_render = time.time()
     _PROG.update(i=0, n=sum(int(st.get("hold", 1)) if "key" in st else int(st.get("n", 0)) for st in plan["timeline"]))
@@ -1825,8 +1901,11 @@ def render_plan(plan, out, fps, draft=0, frames_jpg=False):
             cur = k
             _PROG["i"] = len(frames)
             continue
-        j = int(step["to"]); n = int(step.get("n", 0)); method = step.get("method", "rife"); ease = step.get("ease", "smooth")
+        j = int(step["to"]); n = int(step.get("n", 0)); method = step.get("method", "rife"); ease = leg_pace(step, "smooth")
         A, B = keys[cur], keys[j]
+        if callable(ease):
+            curves[str(si)] = curve_points(step["curve"])
+            log(f"render: step {si} curve {json.dumps(curves[str(si)])}")
         seg_rows = []
         if method == "sheets":
             assert j == cur, "sheets: the step returns to the base still (`to` = the current key)"
@@ -1937,6 +2016,8 @@ def render_plan(plan, out, fps, draft=0, frames_jpg=False):
     meas.update({"md5_mp4": md5(mp4), "md5_gif": md5(gif), "gif_bytes": gif.stat().st_size, "mp4_bytes": mp4.stat().st_size,
                  "draft": draft, "plan_sha256": hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()[:16],
                  "script_md5": md5(Path(__file__)), "rife_version": _rife_version()})
+    if curves:                                 # only with a `curve`: without one measure.json keeps its keys
+        meas["curves"] = curves
     (out / "frames.json").write_text(json.dumps(rows, indent=0))
     (out / "measure.json").write_text(json.dumps(meas, indent=1))
     (out / "plan.json").write_text(json.dumps(plan, indent=1))
@@ -2272,7 +2353,8 @@ def _timeline_text(plan):
         if "key" in st:
             parts.append(f"k{st['key']} ×{st.get('hold', 1)}")
         else:
-            parts.append(f"→k{st['to']} {st.get('method', 'rife')} n{st.get('n', 0)} {st.get('ease', 'smooth')}")
+            pace = "curve" if st.get("curve") is not None else st.get("ease", "smooth")
+            parts.append(f"→k{st['to']} {st.get('method', 'rife')} n{st.get('n', 0)} {pace}")
     eff = ", ".join(f"{e['kind']} {e.get('z', e.get('amp', e.get('gain', '')))}" for e in plan.get("effects", []))
     return " · ".join(parts) + (f" · effects: {eff}" if eff else " · no effects")
 

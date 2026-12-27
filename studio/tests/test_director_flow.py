@@ -26,13 +26,14 @@ from reveal_studio.registry.flows import ALL_FLOWS, FLOWS, identity_of, stage_de
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.hints_director import HINTS as DIRECTOR_HINTS
 from reveal_studio.runner.argv_director import set_flags
+from reveal_studio.runner.preview import preview_frames
 from reveal_studio.runner.process import Runner
 from reveal_studio.views import director as dviews
 from reveal_studio.views.job import job_view, stage_views
 from reveal_studio.views.page import build_page
 from reveal_studio.views.render import render_view
 
-from .conftest import HELPER, PAIR, wait_record, write_fixture_pair
+from .conftest import HELPER, PAIR, wait_for, wait_record, write_fixture_pair
 
 ORDER = ["import", "verdict", "resolve", "plan", "render", "skeptic", "page", "grades"]
 R12 = f"{PAIR}_r12"
@@ -245,8 +246,9 @@ def test_the_director_hints_use_the_flows_prefixes() -> None:
         k for k in DIRECTOR_HINTS if not k.startswith(prefixes)
     ]
     assert all(HINTS[k] is DIRECTOR_HINTS[k] for k in DIRECTOR_HINTS)
-    # 196 after phase B's fix round; next_knobs went on 2026-12-26, since no control names it (backlog T154)
-    assert len(DIRECTOR_HINTS) == 195
+    # 196 after phase B's fix round; next_knobs went on 2026-12-26, since no control names it (backlog T154); two
+    # came on 2026-12-27, the job from two photos and the plan from his marks
+    assert len(DIRECTOR_HINTS) == 197
     keys = {"pair", "concept", "canvas", "frames", "anchors", "layers", "info", "camera", "renderer_md5"}
     assert {k.split(".", 1)[1] for k in DIRECTOR_HINTS if k.startswith("anchors.")} == keys
     ro = DIRECTOR_HINTS["set.tr.edge"]["what"]
@@ -425,9 +427,335 @@ def test_a_plan_saved_in_the_job_renders_under_its_sources_frozen_stem(
     save_plan(settings, d, j, "mine", plan, f"frozen:{R12}", "a test")
     rec = run(runner, d, j, "render", {**DRAFT, "plan": "job:mine", "name": "mine"})
     assert rec["state"] == "done" and rec["out_final"].endswith(f"drafts/{R12}_c1-mine")
-    save_plan(settings, d, j, "orphan", plan, None, "no source")
-    with pytest.raises(StudioError, match="names no frozen director plan"):
-        runner.start_stage(d, j, stage_def("director", "render"), {**DRAFT, "plan": "job:orphan", "name": "o"})
+    save_plan(settings, d, j, "mine_v2", plan, "job:mine", "a plan from a plan")
+    rec = run(runner, d, j, "render", {**DRAFT, "plan": "job:mine_v2", "name": "two"})
+    assert rec["state"] == "done" and rec["out_final"].endswith(f"drafts/{R12}_c1-two")  # not mine_v2: it was one step
+
+
+def test_a_plan_made_in_the_job_renders_under_its_own_first_name(
+    settings: Settings, runner: Runner, djob: tuple[Path, Json]
+) -> None:
+    """2026-12-27: a plan without a frozen source was refused. It renders under the name its line of plans began with,
+    and the page stage says why it cannot show one (T110). Mutation: the stem of the newest version (every edit then
+    opens a new line of renders), the page started on it (director_page.py raises), or a frozen plan's name taken
+    without coming from it (the page then shows the frozen plan's words over another clip)."""
+    d, j = djob
+    plan = json.loads(json.dumps(PLAN_R12))
+    save_plan(settings, d, j, "own", plan, None, "no source")
+    save_plan(settings, d, j, "own_v2", plan, "job:own", "an edit")
+    rec = run(runner, d, j, "render", {**DRAFT, "plan": "job:own_v2", "draft": 0})
+    assert rec["state"] == "done" and rec["out_final"].endswith("run/own_c1")
+    assert dviews.plan_view(settings, d, "job:own_v2")["stem"] == "own"
+    with pytest.raises(StudioError, match="reads frozen plans only, and own_c1") as e:
+        build_page(runner, d, j, {"override": True})
+    assert e.value.code == 409
+    save_plan(settings, d, j, R12, plan, None, "a frozen plan's name")
+    with pytest.raises(StudioError, match="has the name of a frozen plan"):
+        runner.start_stage(d, j, stage_def("director", "render"), {**DRAFT, "plan": f"job:{R12}", "name": "o"})
+
+
+def test_a_plan_of_another_pair_is_refused(settings: Settings, runner: Runner, djob: tuple[Path, Json]) -> None:
+    """The renderer names photos and tables by the plan's pair. Mutation: the check dropped (another pair's photos are
+    rendered into this job)."""
+    d, j = djob
+    save_plan(settings, d, j, "other", {**PLAN_R12, "pair": "tiny_2"}, None, "")
+    for stage in ("resolve", "render"):
+        with pytest.raises(StudioError, match="the plan is for the pair tiny_2, this job is tiny_1"):
+            runner.start_stage(d, j, stage_def("director", stage), {"plan": "job:other"})
+
+
+# ---------------------------------------------------------------- a job from two picked photos, and his marks
+
+
+QUAD_FIT: Json = {
+    "quad": {"points": [[10, 5], [60, 5], [60, 40], [10, 40]], "overlap": 0.97},
+    "disc": {"center": [35, 22], "radius": 30, "overlap": 0.6},
+    "rect": {"box": [10, 5, 60, 40], "overlap": 0.97},
+    "best": "quad",
+}
+
+
+def paint(d: Path, *rows: Json) -> None:
+    """marks/marks.json with rows the fake marks_to_layers.py reads (`fake`: keys of a tables.json row)."""
+    marks = [
+        {"on": {"kind": "photo", "index": "AB".index(r["side"]), "role": r["side"]}, "colour": "red",
+         "meaning": "becomes", **r}
+        for r in rows
+    ]  # fmt: skip
+    write_json(d / "marks" / "marks.json", {"version": 1, "next": 9, "marks": marks})
+
+
+WINDOW_MARKS: tuple[Json, ...] = (
+    {"id": "m1", "side": "A", "partner": "m2", "fake": {"share": 0.96, "surface": True}},
+    {"id": "m2", "side": "B", "partner": "m1", "label": "window", "fake": {"surface": True, "fit": QUAD_FIT}},
+)
+
+
+@pytest.fixture
+def own(settings: Settings, tmp_path: Path) -> tuple[Path, Json]:
+    """A director job from two photos that lie outside the repo."""
+    import cv2
+    import numpy as np
+
+    folder = tmp_path / "Holiday photos"
+    folder.mkdir()
+    for name, grey in (("bar.jpg", 70), ("lounge.jpg", 150)):
+        cv2.imwrite(str(folder / name), np.full((48, 64, 3), grey, np.uint8))
+    j = create_director_job(settings, a=str(folder / "bar.jpg"), b=str(folder / "lounge.jpg"))
+    return settings.runs / "2026-11-05" / "studio" / j["id"], j
+
+
+def test_a_job_from_two_photos_links_them_and_has_no_plan_and_no_table(
+    settings: Settings, runner: Runner, own: tuple[Path, Json], dpair: str, tmp_path: Path
+) -> None:
+    """Mutation: a photo copied, the catalogued roots recorded (the renderer then finds no table of this pair), or the
+    name of a pair with frozen plans taken (they number the things of other tables)."""
+    d, j = own
+    assert (j["pair"], j["seq"], j["fixture"], j["helpers"]) == ("bar_lounge", "bar_lounge", None, [])
+    assert [(d / "raw/bar_lounge" / x).is_symlink() for x in ("A.jpg", "B.jpg")] == [True, True]
+    v = job_view(runner, d, j)
+    dv = v["director"]
+    assert dv["by_path"] is True and v["frozen_plans"] == [] and dv["tables"] == {"A": None, "B": None}
+    assert dv["painted"] == {"marked": False, "state": "none", "key": None, "marks": [], "skipped": []}
+    assert dv["photos"]["A"]["disparity"] is False
+    assert {t["name"]: t for t in v["stages"]}["import"]["detail"] == "A no table; B no table"
+    a = str(tmp_path / "Holiday photos/bar.jpg")
+    for kw, field in (
+        ({"a": a}, "b"),
+        ({"b": a}, "a"),
+        ({"a": a, "b": a, "seq": PAIR}, "seq"),
+        ({"a": a, "b": "no"}, "b"),
+    ):
+        with pytest.raises(StudioError) as e:
+            create_director_job(settings, **kw)
+        assert (e.value.code, e.value.extra["field"]) == (400, field)
+    cat = create_director_job(settings, dpair)
+    assert cat["fixture"] == dpair and cat["layers_dir"] == "benchmarks/runs/2026-09-28/layers_v3"
+
+
+def test_a_catalogued_jobs_table_folders_are_the_ones_of_the_photos_names(
+    settings: Settings, djob: tuple[Path, Json], own: tuple[Path, Json]
+) -> None:
+    """media/overlays.py named the folder by the photo's stem until 2026-12-27, the renderer by the pair. For a fixture
+    the two are one word, also in a job.json without the `fixture` key. Mutation: `_A` and `_B` for the sides, or the
+    stem kept (a job by path then looks for `bar` where the table is `bar_lounge_S`)."""
+    from reveal_studio.media.overlays import matte_dir, table_dir
+
+    _, j = djob
+    old = {k: v for k, v in j.items() if k != "fixture"}
+    for job in (j, old):
+        for side in ("A", "B"):
+            stem = Path(next(i for i in job["inputs"] if i["role"] == side)["path"]).stem
+            assert table_dir(settings, job, side) == settings.layers_dir / stem
+            assert matte_dir(settings, job, side) == settings.mattes_dir / stem
+    assert table_dir(settings, own[1], "A").name == "bar_lounge_S" and matte_dir(settings, own[1], "B").name.endswith(
+        "_F"
+    )
+
+
+def test_marks_become_tables_a_plan_and_a_draft(settings: Settings, runner: Runner, own: tuple[Path, Json]) -> None:
+    """The whole way with the fakes. Mutation: the photos not passed (the renderer looks in fixtures/ and stops), the
+    shared roots passed, or the record without the argv that made the tables."""
+    from reveal_studio.runner.tables import ensure_tables, plan_from_marks
+
+    d, j = own
+    with pytest.raises(StudioError, match="you have marked nothing yet"):
+        plan_from_marks(settings, d, j)
+    paint(d, *WINDOW_MARKS)
+    got = plan_from_marks(settings, d, j)
+    assert (got["ref"], got["recipe"], got["used"]) == ("job:through_the_window", "through_the_window", ["m1", "m2"])
+    prov = read_json(d / "plans/through_the_window.json")["provenance"]
+    assert prov["author"] == "generator" and "No generated still is used" in prov["words"]
+    assert plan_from_marks(settings, d, j)["name"] == "through_the_window_2"  # a saved plan is never overwritten
+    t = ensure_tables(settings, d, j)
+    root = rel(d, settings.root)
+    assert (
+        t.made is False and t.folder.parent == d / "tables" and (d / "tables/current").resolve() == t.folder.resolve()
+    )
+    for stage in ("resolve", "render"):
+        rec = run(runner, d, j, stage, {"plan": got["ref"], **({"draft": 480} if stage == "render" else {})})
+        assert rec["state"] == "done", rec.get("reason")
+        assert rec["argv"][-8:] == [
+            "--layers-dir", f"{root}/tables/{t.folder.name}/layers",
+            "--mattes-dir", f"{root}/tables/{t.folder.name}/mattes",
+            "--photo-a", f"{root}/raw/bar_lounge/A.jpg", "--photo-b", f"{root}/raw/bar_lounge/B.jpg",
+        ]  # fmt: skip
+        made = rec["inputs"][-1]
+        assert made["path"] == f"{root}/tables/{t.folder.name}/tables.json" and made["sha256"]
+        assert made["made_by"][1:4] == [
+            "scripts/research/marks_to_layers.py",
+            "bar_lounge",
+            f"{root}/tables/{t.folder.name}",
+        ]
+        assert made["made_by"][-2:] == ["--marks", f"{root}/marks/marks.json"]
+    assert (d / "drafts/through_the_window_c1/info.json").is_file()
+    dv = job_view(runner, d, j)["director"]
+    assert dv["painted"]["state"] == "fresh" and dv["tables"]["A"]["elements"] == 1
+    assert [e["id"] for e in dv["elements"]["B"]] == [2]
+
+
+def test_a_changed_mark_makes_new_tables_before_the_next_run_and_keeps_the_old_ones(
+    settings: Settings, runner: Runner, own: tuple[Path, Json]
+) -> None:
+    """Mutation: the tables made once (the next render then shows the old shape), a time compared in place of the
+    bytes (a mark saved twice in one second), or the old folder replaced (an old record's argv no longer
+    reproduces its clip)."""
+    from reveal_studio.runner.tables import plan_from_marks
+
+    d, j = own
+    paint(d, *WINDOW_MARKS)
+    ref = plan_from_marks(settings, d, j)["ref"]
+    one = run(runner, d, j, "render", {"plan": ref, "draft": 480, "name": "one"})
+    paint(d, *WINDOW_MARKS, {"id": "m3", "side": "B", "partner": None, "meaning": "stays in front"})
+    assert job_view(runner, d, j)["director"]["painted"]["state"] == "stale"
+    two = run(runner, d, j, "render", {"plan": ref, "draft": 480, "name": "two"})
+    a, b = (r["argv"][r["argv"].index("--layers-dir") + 1] for r in (one, two))
+    assert a != b and (settings.root / a).is_dir() and (settings.root / b).is_dir()
+    assert job_view(runner, d, j)["director"]["painted"]["state"] == "fresh"
+    paint(d, *WINDOW_MARKS)  # back to the first marks: the first tables again, nothing is made
+    again = run(runner, d, j, "render", {"plan": ref, "draft": 480, "name": "three"})
+    assert again["argv"][again["argv"].index("--layers-dir") + 1] == a
+    assert len([p for p in (d / "tables").iterdir() if p.is_dir() and not p.is_symlink()]) == 2
+
+
+def test_a_catalogued_job_reads_its_marks_only_for_a_plan_that_names_them(
+    settings: Settings, runner: Runner, djob: tuple[Path, Json]
+) -> None:
+    """A frozen plan renders the same clip whatever he painted since. The base holds the ids 1 to 3, so m1 is 4.
+    Mutation: every plan reading the merged tables (his old clips change), or the ids of the `--set` table not looked
+    at."""
+    d, j = djob
+    paint(d, {"id": "m1", "side": "B", "partner": None, "meaning": "stays in front"})
+    plain = run(runner, d, j, "resolve", {"plan": f"frozen:{R12}", "concept": "c1"})
+    assert plain["argv"][-3] == "benchmarks/runs/2026-09-28/layers_v3" and not (d / "tables").exists()
+    named = run(runner, d, j, "resolve", {"plan": f"frozen:{R12}", "concept": "c1", "set": {"front_ids": [1, 4]}})
+    assert named["state"] == "done", named.get("reason")
+    assert "/tables/" in named["argv"][-3] and "--photo-a" not in named["argv"]
+    argv = named["inputs"][-1]["made_by"]
+    assert argv[-4:] == [
+        "--base-layers", "benchmarks/runs/2026-09-28/layers_v3", "--base-mattes", "benchmarks/runs/2026-10-17/mattes",
+    ]  # fmt: skip
+    plan = json.loads(json.dumps(PLAN_R12))
+    plan["concepts"][0]["transforms"][0]["b"] = {"kind": "element", "ids": [4]}
+    save_plan(settings, d, j, "painted", plan, f"frozen:{R12}", "")
+    assert "/tables/" in run(runner, d, j, "resolve", {"plan": "job:painted"})["argv"][-3]
+
+
+def test_marks_that_make_no_tables_stop_the_run_with_the_scripts_reason(
+    settings: Settings, runner: Runner, own: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mutation: the run started on the old tables, or the reason lost in a 500."""
+    from reveal_studio.runner.tables import plan_from_marks
+
+    d, j = own
+    paint(d, *WINDOW_MARKS)
+    ref = plan_from_marks(settings, d, j)["ref"]
+    paint(d, *WINDOW_MARKS[::-1])
+    monkeypatch.setenv("FAKE_FAIL", "marks")
+    with pytest.raises(StudioError, match="did not become layer tables: the fake refused the marks on purpose") as e:
+        runner.start_stage(d, j, stage_def("director", "render"), {"plan": ref, "draft": 480})
+    assert e.value.code == 409 and not list((d / "stages").glob("*"))
+    (failed,) = [r for p in (d / "tables").glob("*.run.json") if (r := read_json(p))["exit_code"]]
+    assert failed["exit_code"] == 2 and "--photo-a" in failed["argv"] and "FAILED:" in failed["log"]
+
+
+# ---------------------------------------------------------------- single frames
+
+
+def test_a_preview_renders_the_effective_state_once(
+    settings: Settings, runner: Runner, djob: tuple[Path, Json]
+) -> None:
+    """The pending change is in the picture without a draft, and the same question is answered from disk. Mutation: the
+    saved plan rendered without the pending changes, the picture's key without the settings (an old picture for a new
+    value), or the frames written under drafts/ (a preview then stands among the candidates)."""
+    from reveal_studio.jobs.work import add_changes
+    from reveal_studio.runner.argv import coerce
+
+    d, j = djob
+    one = preview_frames(settings, d, j, {"frames": [45, 1, 45]})
+    assert one["n"] == 90 and [(f["frame"], f["made"]) for f in one["frames"]] == [(1, True), (45, True)]
+    at = one["argv"].index("--frames")
+    assert one["argv"][at + 1] == "1,45" and one["argv"][one["argv"].index("--max-long") + 1] == "480"
+    assert one["frames"][1]["url"] == f"/api/jobs/{j['id']}/file/cache/frames/{one['key']}/f0045.png"
+    assert (d / "cache/frames" / one["key"] / "f0045.png").is_file()
+    again = preview_frames(settings, d, j, {"frames": [45, 60]})
+    assert [f["made"] for f in again["frames"]] == [False, True] and again["key"] == one["key"]
+    assert preview_frames(settings, d, j, {"frames": [60]})["seconds"] == 0.0
+    change = {"target": "set", "stage": "render", "key": "pane.window", "from": [0.3, 0.92], "to": [0.4, 0.9]}
+    add_changes(settings, d, j, {"changes": [change], "by": "owner"}, coerce)
+    new = preview_frames(settings, d, j, {"frames": [45]})
+    assert new["key"] != one["key"] and "pane.window=[0.4, 0.9]" in new["argv"] and new["frames"][0]["made"]
+    assert job_view(runner, d, j)["candidates"] == [] and not (d / "stages").exists()
+
+
+@pytest.mark.parametrize(
+    ("body", "text"),
+    [
+        ({}, "frames is a list of frame numbers"),
+        ({"frames": []}, "frames is a list of frame numbers"),
+        ({"frames": [True]}, "frames is a list of frame numbers"),
+        ({"frames": [90]}, "the clip has the frames 0 to 89"),
+        ({"frames": [-1]}, "the clip has the frames 0 to 89"),
+        ({"frames": list(range(10))}, "9 frames at most"),
+        ({"frames": [1], "max_long": 4000}, "160 to 960"),
+        ({"frames": [1], "seconds": 0.05}, "a clip has 3 or more"),
+        ({"frames": [1], "set": {"pane.edge": 0.2}}, "SCHEMA.md:221"),
+        ({"frames": [1], "concept": "c9"}, "has no concept 'c9'"),
+    ],
+)
+def test_a_preview_that_shows_nothing_is_refused(
+    settings: Settings, djob: tuple[Path, Json], body: Json, text: str
+) -> None:
+    """Mutation: a frame outside the clip clamped (the page then shows another frame than the one it names)."""
+    d, j = djob
+    with pytest.raises(StudioError) as e:
+        preview_frames(settings, d, j, body)
+    assert e.value.code == 400 and text in str(e.value) and not (d / "cache/frames").exists()
+
+
+def test_a_preview_overtaken_by_a_newer_one_is_not_rendered(
+    settings: Settings, djob: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dragged slider asks many times. The first question runs, the second waits and is overtaken, the third is
+    answered. Mutation: every question rendered in its turn (the picture trails the slider by the whole queue)."""
+    import threading
+
+    from reveal_studio.runner import preview
+
+    d, j = djob
+    preview.NEWEST.pop(str(d), None)
+    lock = preview.LOCKS.setdefault(str(d), threading.Lock())
+    said: Json = {}
+
+    def ask(name: str, frame: int) -> None:
+        try:
+            said[name] = preview_frames(settings, d, j, {"frames": [frame]})["frames"][0]["made"]
+        except StudioError as e:
+            said[name] = e.extra
+
+    with lock:  # the first question is being rendered
+        threads = []
+        for n, (name, frame) in enumerate((("second", 20), ("third", 30)), start=1):
+            t = threading.Thread(target=ask, args=(name, frame))
+            t.start()
+            threads.append(t)
+            wait_for(lambda n=n: preview.NEWEST.get(str(d)) == n)
+    for t in threads:
+        t.join(30)
+    assert said == {"second": {"superseded": True}, "third": True}
+
+
+def test_a_preview_that_fails_says_the_renderers_last_line(
+    settings: Settings, djob: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mutation: an old picture left in place of the one that failed, or the traceback's first line shown."""
+    d, j = djob
+    monkeypatch.setenv("FAKE_FAIL", "render")
+    with pytest.raises(
+        StudioError, match="the preview did not render: RuntimeError: the fake render failed on purpose"
+    ):
+        preview_frames(settings, d, j, {"frames": [45]})
+    assert not list((d / "cache/frames").glob("*/f*.png")) and not list((d / "cache/frames").glob("*/part"))
 
 
 def answer(d: Path, name: str, md5: str, **extra: str) -> None:

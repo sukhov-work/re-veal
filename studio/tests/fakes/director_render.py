@@ -1,6 +1,8 @@
 """A fake scripts/research/director_render.py for the studio's unit tests: the real flags and --help text, the real
 output files in the real shapes, no depth model and no morph.
 
+The photos are fixtures/<pair>_S.* and _F.*, or --photo-a and --photo-b; a pair without either ends the run as the real
+find_pair does. Under --frames: the named frames as f0045.png and info.json, no clip (2026-12-27).
 Under --resolve-only: canvas_A.png, canvas_B.png, anchors.json (the nine keys of director_render.py:1801-1805), then
 info.json without the measures. A render: transition.mp4 (cv2's mp4v, a grey ramp from A to B), montage.jpg, then
 info.json with the keys of b_director_research.md §3, written last; `PROGRESS i n` on stderr every 5 frames and at the
@@ -90,6 +92,17 @@ def args() -> argparse.Namespace:
         "--layers-dir", default=None, help="the layer tables' root (default benchmarks/runs/2026-09-28/layers_v3)"
     )
     ap.add_argument("--mattes-dir", default=None, help="the mattes' root (default benchmarks/runs/2026-10-17/mattes)")
+    ap.add_argument(
+        "--photo-a", default=None, help="the start photo's file, in place of fixtures/<pair>_S.*; needs --photo-b"
+    )
+    ap.add_argument(
+        "--photo-b", default=None, help="the finish photo's file, in place of fixtures/<pair>_F.*; needs --photo-a"
+    )
+    ap.add_argument(
+        "--frames",
+        default=None,
+        help="write these frames of the clip as pictures (f0045.png) and no clip, e.g. 45 or 1,20,45",
+    )
     return ap.parse_args()
 
 
@@ -100,6 +113,9 @@ def scene(plan: Any, concept: Any, knobs: dict[str, Any], w: int, h: int) -> tup
     for tr in concept.get("transforms", []):
         if knobs.get(tr["name"] + ".skip"):
             unplaced.append({"name": tr["name"], "why": "skipped by the operator's knob"})
+            continue
+        if tr["name"] == "unplaced":  # what the real one says of a thing it does not find (tests/fakes/claude.py)
+            unplaced.append({"name": tr["name"], "why": "the a-mask is empty on this crop"})
             continue
         lay = {
             "name": tr["name"],
@@ -159,6 +175,12 @@ def main() -> None:
     plan = json.loads(Path(a.plan).read_text())
     concepts = plan["concepts"]
     concept = next((c for c in concepts if c["id"] == a.concept), concepts[0]) if a.concept else concepts[0]
+    fx = ROOT / "fixtures"
+    given = [Path(x) for x in (a.photo_a, a.photo_b) if x]
+    if not all(p.is_file() for p in given) or (
+        not given and not all(list(fx.glob(f"{plan['pair']}_{x}.*")) for x in "SF")
+    ):
+        sys.exit(f"fixture {plan['pair']} not found under {fx}")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     knobs = dict(parse_knob(s) for s in a.set)
@@ -208,6 +230,11 @@ def main() -> None:
         info["resolve_only"] = True
         (out / "info.json").write_text(json.dumps({**info, **stamp}, indent=1))
         print(json.dumps({"resolve_only": True, "canvas": [w, h]}))
+        return
+    if a.frames:
+        for i in (int(x) for x in a.frames.split(",")):
+            cv2.imwrite(str(out / f"f{i:04d}.png"), np.full((h, w, 3), 70 + round(80 * i / (n - 1)), np.uint8))
+        (out / "info.json").write_text(json.dumps({**info, **stamp, "frames": n, "knobs": knobs}, indent=1))
         return
     vw = cv2.VideoWriter(str(out / "transition.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), a.fps, (w, h))
     keep = []

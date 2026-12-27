@@ -6,6 +6,7 @@ opens, and its render view.
   `resolve` (the latest done resolve: the anchors, the camera, the layers' windows, motion.adjusted and motion.held,
   the canvases' URLs), `verdict` (Reveal's verdict, the shared branch) and `frozen_plans` (this pair's director plans,
   which the inspector's plan select lists).
+- painted_view: the job's own layer tables, made from his marks (runner/tables.py), under `director.painted`.
 - pairs_view: GET /api/pairs, the fixture pairs a director plan names, with each photo's layer and matte status.
 - plan_view: GET /api/plans/director/<stem> (and a job's saved plan): the plan's identity, idea and risk; the concept's
   knob map in both name forms; the `--set` rows of registry/director.SET_KEYS with this concept's effective defaults
@@ -18,6 +19,7 @@ opens, and its render view.
 from __future__ import annotations
 
 import re
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,9 +30,11 @@ from reveal_studio.fs import Json, md5_file, read_json, rel, sha256_file
 from reveal_studio.jobs.candidates import candidate, verdicts
 from reveal_studio.jobs.plans import frozen_plans, resolve_plan
 from reveal_studio.jobs.records import records
-from reveal_studio.jobs.store import fixture_photos
+from reveal_studio.jobs.store import by_path, fixture_photos, photo_tables
 from reveal_studio.media.overlays import matte_dir, photo_of, step_series, table_dir
 from reveal_studio.registry.director import GLOBAL_KEYS, SET_KEYS, TRANSFORM_KEYS
+from reveal_studio.runner.argv_director import frozen_stem
+from reveal_studio.runner.tables import MARKS, current_tables, fresh
 from reveal_studio.views.base import TileContext, TileFn, attempt_note, base_render_view, done_wall, skeptic_state
 
 DEFAULT_FPS = 30
@@ -454,8 +458,7 @@ def plan_view(settings: Settings, d: Path | None, ref: str) -> Json:
     if not isinstance(plan, dict) or not isinstance(plan.get("concepts"), list):
         raise StudioError(f"{rel(p, settings.root)} is no director plan (no concepts)", 400)
     prov = plan.get("provenance") or {}
-    src = prov.get("from")
-    stem = Path(src).stem if ref.startswith("job:") and isinstance(src, str) else p.stem
+    stem = frozen_stem(settings, p)  # the name its render folder carries
     planner = plan.get("planner")
     return {
         "ref": ref,
@@ -468,6 +471,7 @@ def plan_view(settings: Settings, d: Path | None, ref: str) -> Json:
         "reading": plan.get("reading"),
         "planner": planner if isinstance(planner, dict) else {"model": planner},
         "provenance": prov or None,
+        "rule": plan.get("rule"),
         "concepts": [concept_view(settings, stem, c) for c in plan["concepts"] if isinstance(c, dict)],
     }
 
@@ -539,8 +543,31 @@ def verdict_view(settings: Settings, d: Path, job: Json) -> Json | None:
     return {"record": rec["id"], "state": rec["state"], "reason": rec.get("reason"), "metrics": m}
 
 
+def painted_view(settings: Settings, d: Path, job: Json) -> Json:
+    """The layer tables made from his marks: `state` none (never made), fresh, or stale (the marks changed since; the
+    next scene check, render or preview makes them again), and what became of every mark."""
+    now = current_tables(d)
+    out: Json = {"marked": (d / MARKS).is_file(), "state": "none", "key": None, "marks": [], "skipped": []}
+    if now is not None:
+        doc = now.doc
+        out.update(state="fresh" if fresh(settings, d, job) else "stale", key=now.folder.name)
+        out.update({k: doc.get(k) for k in ("canvas", "crop", "first_id", "marks", "skipped")})
+    return out
+
+
+def _holds(npz: Path, name: str) -> bool:
+    """Whether a layers.npz holds an array of that name (a painted table has the element map alone)."""
+    try:
+        with zipfile.ZipFile(npz) as z:
+            return f"{name}.npy" in z.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
 def director_view(settings: Settings, d: Path, job: Json) -> Json:
-    """The pair, its photos with their tables and mattes, the element tables and the labels in both, the plans."""
+    """The pair, its photos with their tables and mattes, the element tables and the labels in both, the plans, and the
+    tables his marks made. `by_path`: made from two photos he picked, so no table and no plan existed before."""
+    tables, mattes = photo_tables(settings, job)
     elements = {side: element_rows(settings, job, side) for side in ("A", "B")}
     photos = {}
     for side in ("A", "B"):
@@ -552,20 +579,23 @@ def director_view(settings: Settings, d: Path, job: Json) -> Json:
             "sha256": i["sha256"],
             "bytes": i["bytes"],
             "readable": p.suffix.lower() in IMAGE,
-            "npz": (table_dir(settings, job, side) / "layers.npz").is_file(),
+            "npz": (npz := table_dir(settings, job, side) / "layers.npz").is_file(),
+            "disparity": _holds(npz, "disparity"),
         }
     return {
         "pair": job.get("pair"),
         "photos": photos,
-        "tables": job.get("tables") or {},
-        "mattes": job.get("mattes") or {},
+        "tables": tables,
+        "mattes": mattes,
+        "by_path": by_path(job),
+        "painted": painted_view(settings, d, job),
         "helpers": job.get("helpers") or [],
         "elements": elements,
         "overlap": label_overlap(elements["A"], elements["B"]),
         "plans": pair_plans(settings, str(job.get("pair"))),
         "overlay_url": f"/api/jobs/{job['id']}/overlay/",
         # the layer table's sha256 in the overlay's query: the cached picture changes when the table does
-        "overlay_v": {s: str(((job.get("tables") or {}).get(s) or {}).get("sha256") or "")[:8] for s in ("A", "B")},
+        "overlay_v": {s: str((tables.get(s) or {}).get("sha256") or "")[:8] for s in ("A", "B")},
     }
 
 
@@ -587,9 +617,10 @@ def tile_import(ctx: TileContext, v: Json, latest: Json | None) -> None:
     job = ctx.job
     v["state"] = "done"
     parts = []
+    tables, mattes = photo_tables(ctx.settings, job)
     for side in ("A", "B"):
-        t = (job.get("tables") or {}).get(side) or {}
-        m = (job.get("mattes") or {}).get(side) or {}
+        t = tables.get(side) or {}
+        m = mattes.get(side) or {}
         parts.append(f"{side} {t.get('elements', 0)} el. · {m.get('count', 0)} mattes" if t else f"{side} no table")
     v["detail"] = "; ".join(parts)
     resolved = ctx.once("resolve", lambda: _done(records(ctx.d), "resolve"))

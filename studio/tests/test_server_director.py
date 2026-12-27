@@ -1,4 +1,4 @@
-"""The director flow over HTTP on the live test server: its five routes (each hit, the route list counted), a job by
+"""The director flow over HTTP on the live test server: its eight routes (each hit, the route list counted), a job by
 pair name, the resolve, a draft and a full render through the stage runner, the page behind the gate, a grade in the
 picks shape and a marked frame. The fakes of tests/fakes/ play director_render.py and director_page.py.
 """
@@ -16,7 +16,7 @@ from reveal_studio.fs import Json, read_json
 from reveal_studio.server import routes, routes_director
 
 from .conftest import PAIR, Client
-from .test_director_flow import R12, write_director_pair
+from .test_director_flow import R12, WINDOW_MARKS, paint, write_director_pair
 
 HITS: set[str] = set()
 TERMINAL = ("done", "failed", "refused", "lost", "cancelled")
@@ -171,6 +171,40 @@ def test_a_draft_a_full_render_the_page_a_grade_and_a_mark_over_http(client: Cli
     assert tiles["grades"]["state"] == "graded" and tiles["page"]["detail"].endswith("round 1")
 
 
+def test_two_picked_photos_a_plan_from_the_marks_and_a_frame_over_http(
+    client: Client, settings: Settings, stills: Path
+) -> None:
+    """Mutation: POST /api/jobs dropping `a` and `b` for this flow, the undecided marks answered without `undecided`
+    (the page then offers no director), or the disparity of a painted table answered with a 500."""
+    a, b = (str(stills / f"IMG_000{i}.jpg") for i in (1, 2))
+    code, body, _ = client.post("/api/jobs", {"flow": "director", "a": a})
+    assert code == 400 and body["field"] == "b"
+    code, body, _ = client.post("/api/jobs", {"flow": "director", "a": a, "b": b, "seq": "my_pair"})
+    assert code == 201 and body["job"]["pair"] == "my_pair", body
+    jid = str(body["id"])
+    d = settings.root / body["job"]["root"].removesuffix("/run")
+    assert client.post(f"/api/jobs/{jid}/director/frames", {"frames": [1]})[0] == 409  # no plan yet
+    code, body, _ = client.post(f"/api/jobs/{jid}/director/plan_from_marks", {})
+    assert code == 409 and "undecided" not in body
+    paint(d, WINDOW_MARKS[0])
+    code, body, _ = client.post(f"/api/jobs/{jid}/director/plan_from_marks", {})
+    assert code == 409 and body["undecided"] is True and "has a partner" in body["error"]
+    paint(d, *WINDOW_MARKS)
+    code, t, _ = client.post(f"/api/jobs/{jid}/director/tables", {})
+    assert (
+        code == 200 and t["made"] is True and [m["element"] for m in t["marks"]] == [1, 2] and t["canvas"] == [64, 48]
+    )
+    code, plan, _ = client.post(f"/api/jobs/{jid}/director/plan_from_marks", {"name": "mine"})
+    assert code == 201 and plan["ref"] == "job:mine"
+    code, f, _ = client.post(f"/api/jobs/{jid}/director/frames", {"frames": [45]})
+    assert code == 200, f
+    code, png, h = client.get(f["frames"][0]["url"])
+    assert (code, h["content-type"], png[:4]) == (200, "image/png", b"\x89PNG")
+    assert client.get(f"/api/jobs/{jid}/overlay/A/elements.png")[0] == 200
+    code, body, _ = client.get(f"/api/jobs/{jid}/overlay/A/disparity.png")
+    assert code == 404 and "no depth" in body["error"]
+
+
 def test_every_director_route_is_hit(client: Client, settings: Settings, dpair: str) -> None:
     """One walk over the flow's list, so the coverage holds when this test runs alone. Mutation: a row added to
     routes_director.ROUTES without a test that reaches it turns this red."""
@@ -186,7 +220,10 @@ def test_every_director_route_is_hit(client: Client, settings: Settings, dpair: 
         f"/api/jobs/{jid}/thumb/canvas/B?r={rec['id']}",
     ):
         assert client.get(path)[0] == 200, path
+    assert client.post(f"/api/jobs/{jid}/director/tables", {})[0] == 200
+    assert client.post(f"/api/jobs/{jid}/director/plan_from_marks", {})[0] == 409
+    assert client.post(f"/api/jobs/{jid}/director/frames", {"frames": [1]})[0] == 200
     missing = sorted(r.name for r in routes_director.ROUTES if r.name not in HITS)
     assert not missing, f"director routes no test reaches: {missing}"
-    assert len(routes_director.ROUTES) == 5
+    assert len(routes_director.ROUTES) == 8
     assert all(r in routes.ROUTES for r in routes_director.ROUTES) and routes.ROUTES[-2:] == routes.FALLBACKS

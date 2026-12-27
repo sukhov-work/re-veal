@@ -9,6 +9,10 @@ the previous one beside its record and under its round. After a restart a `runni
 is gone is reconciled from its files (done, refused, cancelled) or marked lost, never left pending. A record names the
 server that runs it (`server_pid`, `server_started`): another server leaves it alone while that one lives, and takes it
 over once it is gone (backlog T88, T119).
+
+A run that starts takes its stage's pending changes out of the job's working state (jobs/work.py `run_started`), whoever
+started it. A run that ended moves the job's chain on (runner/chain.py), after its record is written and outside the
+state lock.
 """
 
 from __future__ import annotations
@@ -46,7 +50,9 @@ from reveal_studio.jobs.plans import run_warnings
 from reveal_studio.jobs.records import outputs_of, progress_of, record_dir, records
 from reveal_studio.jobs.rounds import open_round
 from reveal_studio.jobs.store import job_dirs
+from reveal_studio.jobs.work import run_started
 from reveal_studio.registry.flows import identity_of
+from reveal_studio.runner import chain
 from reveal_studio.runner.argv import ScriptFlags, argv_for, coerce
 
 __all__ = ["Runner", "progress_of"]
@@ -125,6 +131,19 @@ def copied_anyway(settings: Settings, rec: Json) -> str:
     return f"; the copy had finished: both photos are in fixtures/ as {name}, and no request for their row was written"
 
 
+def ungraded_round(d: Path, stage: str, knobs: Json) -> list[Json]:
+    """The warning of a full render that starts while the last round has no grade: one row {text, key, round}, which the
+    page shows as a chip. Until 2026-12-27 it was a refusal (a new round's first full render waited for the words). The
+    review page keeps its own gate (views/page.py)."""
+    if stage != "render" or int(knobs.get("draft", 0) or 0):
+        return []
+    rs = rounds(d)
+    if not rs or rs[-1].get("grade") or rs[-1].get("ungraded_by_his_word"):
+        return []
+    n = rs[-1]["n"]
+    return [{"text": f"round {n} has no grade yet", "key": "chip.ungraded", "round": n}]
+
+
 def _written_since(p: Path, term: str | None, rec: Json) -> bool:
     """Whether the stage's terminal file (`p` itself for a file, else `p/term`) was written after the record started:
     a run that finished, not an output an earlier run left (an in-place page, a relation or a prep that a rerun
@@ -156,20 +175,14 @@ class Runner:
     def _rel(self, p: Path) -> str:
         return rel(p, self.settings.root)
 
-    def start_stage(self, d: Path, job: Json, stage: Json, knobs: Json | None) -> Json:
-        """Starts one run of a script stage into a new record; refuses (409) what the gates refuse."""
+    def start_stage(self, d: Path, job: Json, stage: Json, knobs: Json | None, extra: Json | None = None) -> Json:
+        """Starts one run of a script stage into a new record; refuses (409) what the gates refuse. `extra` adds keys to
+        the record before its first write: `changes` (the pending changes this run took), `part` (it renders some steps
+        of a plan alone; `knobs` then names the whole plan, so the next run starts from that one) and `chain` (the
+        chain that started it)."""
         knobs = coerce(stage, knobs)
         if stage["kind"] != "script":
             raise StudioError(f"the {stage['name']} stage is not a process", 400)
-        if stage["name"] == "render" and not int(knobs.get("draft", 0)):
-            rs = rounds(d)
-            if rs and not rs[-1].get("grade") and not rs[-1].get("ungraded_by_his_word"):
-                raise StudioError(
-                    f"round {rs[-1]['n']} has no grade text: save your words, or leave the round ungraded, "
-                    "before the next round's first full render",
-                    409,
-                    {"round": rs[-1]["n"]},
-                )
         if stage["name"] == "registration":
             busy = [r["id"] for r in records(d) if r["state"] in ("running", "cancelling")]
             if busy:
@@ -184,7 +197,9 @@ class Runner:
         rec_dir.mkdir(parents=True)
         try:
             argv, out_final, out_part, inputs = argv_for(self.settings, self.flags, stage, d, job, knobs, rec_dir)
-            warnings = run_warnings(self.settings, d, stage["name"], knobs, job["flow"])  # rulings warn, never refuse
+            # what a run warns about never refuses it: the rulings, and a last round without a grade
+            warnings = run_warnings(self.settings, d, stage["name"], knobs, job["flow"])
+            warnings += ungraded_round(d, stage["name"], knobs)
             script = self.settings.root / argv[1]  # the record stamps the md5 of the script it runs
             if not script.is_file():
                 raise StudioError(f"{argv[1]} is missing: the {stage['name']} stage cannot start", 409)
@@ -247,8 +262,10 @@ class Runner:
             rec["previous"] = previous
         if links or stage.get("scratch"):
             rec["work"] = links + list(stage.get("scratch") or [])  # finalize takes these out of the finished folder
+        rec |= extra or {}
         self.procs[d.name, rid] = p  # before the record: a poll that reads a running record finds its child here
         write_json(rec_dir / "stage.json", rec)
+        run_started(d, job, rec)
         threading.Thread(target=self._wait, args=(d, rid, p), daemon=True).start()
         log(f"{job['id']} {rid}: pid {p.pid}: {' '.join(argv)}")
         return rec
@@ -259,6 +276,13 @@ class Runner:
             self.finalize(d, rid, rc)
         finally:  # after the record: a poll that found neither the child nor its process would write "lost"
             self.procs.pop((d.name, rid), None)
+        self.advance_chain(d)
+
+    def advance_chain(self, d: Path) -> Json | None:
+        """The job's chain, moved on when the record at its cursor has ended (runner/chain.py); None without one. Safe
+        to call at any time and from any thread: a chain whose record still runs, or that another live server drives,
+        is only read."""
+        return chain.advance(self, d)
 
     def finalize(self, d: Path, rid: str, rc: int | None) -> Json | None:
         """Writes the terminal state of a record from its exit code (None: unknown, after a restart) and its files."""
@@ -493,6 +517,7 @@ class Runner:
             time.sleep(1)
         self.watching.discard((d.name, rid))
         self.finalize(d, rid, None)
+        self.advance_chain(d)
 
     @staticmethod
     def _owner(rec: Json) -> tuple[int, str] | None:
@@ -501,7 +526,8 @@ class Runner:
         return None if pid is None else (int(pid), str(rec.get("server_started")))
 
     def _owned_elsewhere(self, rec: Json) -> bool:
-        """Whether another server that still lives runs the record: its pid runs and started when the record says."""
+        """Whether another server that still lives runs the record (or drives the chain, which names its server the same
+        way): its pid runs and started when the record says."""
         owner = self._owner(rec)
         if owner is None or owner == self.me:
             return False
@@ -548,16 +574,20 @@ class Runner:
                 threading.Thread(target=self._watch_pid, args=(d, rec["id"], rec["pid"]), daemon=True).start()
                 log(f"{d.name} {rec['id']}: pid {rec['pid']} still runs after a restart; re-attached")
             return rec
-        return self.finalize(d, rec["id"], None) or rec
+        out = self.finalize(d, rec["id"], None) or rec
+        self.advance_chain(d)
+        return out
 
     def reconcile_all(self) -> int:
-        """Reconciles every running or cancelling record of every job; returns how many it found."""
+        """Reconciles every running or cancelling record of every job, then moves every chain that a server left
+        running; returns how many records it found."""
         n = 0
         for d in job_dirs(self.settings):
             for r in records(d):
                 if r.get("state") in ("running", "cancelling"):
                     self.reconcile(d, r)
                     n += 1
+            self.advance_chain(d)
         if n:
             left = f", {len(self.left)} of them left to the server that runs them" if self.left else ""
             log(f"reconciled {n} running record(s) at start{left}")

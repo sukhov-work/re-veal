@@ -10,6 +10,7 @@ from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, now_iso, read_json, rel, sha256_file, write_json
 from reveal_studio.registry.rulings import plan_hits, stage_warnings
 from reveal_studio.registry.schema import NAME_RE, validate_plan
+from reveal_studio.registry.signals import signals_for
 
 
 def frozen_dir(settings: Settings, flow: str = "loop") -> Path:
@@ -61,17 +62,23 @@ def validate_director_plan(plan: Any) -> None:
             raise StudioError(f"concept {i} needs an id", 400)
 
 
-AUTHORS = ("owner", "session", "generator")
-"""Who wrote a saved plan (STUDIO.md §4): his edit on the page, the session's or a test's, a script's."""
+AUTHORS = ("owner", "session", "generator", "director")
+"""Who wrote a saved plan (STUDIO.md §4): his edit on the page, the session's or a test's, a script's, the director's
+(the Claude run whose changes he applied, 2026-12-27)."""
 VALIDATORS = {"loop": validate_plan, "director": validate_director_plan}
 """The plan validator per flow, read by save_plan from the job's flow."""
 
 
 def plans_of(settings: Settings, d: Path) -> list[Json]:
+    """The job's saved plans as the page lists them. A plan cut out of another one to render some of its steps alone
+    (`provenance.part`, jobs/work.py) is left out: nobody goes on from it, and the page takes the newest plan of this
+    list for the next render."""
     out = []
     for pj in sorted((d / "plans").glob("*.json")):
         p = read_json(pj) or {}
         prov = p.get("provenance") or {}
+        if prov.get("part"):
+            continue
         out.append(
             {
                 "name": pj.stem,
@@ -128,9 +135,11 @@ def frozen_plans(settings: Settings, flow: str = "loop") -> list[Json]:
 
 def run_warnings(settings: Settings, d: Path, stage: str, knobs: Json, flow: str = "loop") -> list[Json]:
     """The rulings a run warns about (STUDIO.md §4): the stage's own knobs, and for a loop render the loop plan it
-    reads (another flow's render names its own kind of plan, which the loop's folder does not hold)."""
+    reads (another flow's render names its own kind of plan, which the loop's folder does not hold). The job's signals
+    go along, so a ruling that holds under a condition warns where the condition does."""
     plan = read_json(resolve_plan(settings, d, knobs.get("plan"))) if flow == "loop" and stage == "render" else None
-    return [dict(h) for h in stage_warnings(stage, knobs, plan)]
+    signals = signals_for(d, read_json(d / "job.json") or {})
+    return [dict(h) for h in stage_warnings(stage, knobs, plan, signals)]
 
 
 def plan_diff(old: Any, new: Any, path: str = "", out: list[Json] | None = None, cap: int = 300) -> list[Json]:
@@ -170,9 +179,10 @@ def save_plan(
     from_ref: Any = None,
     words: Any = "",
     author: Any = "owner",
+    part: Json | None = None,
 ) -> Json:
     """Writes plans/<name>.json with a provenance block; refuses a name that exists (a saved plan stays as saved) and
-    an author that is none of AUTHORS.
+    an author that is none of AUTHORS. `part` marks a plan that holds some steps of another one.
     The plan is checked by the job's flow (the loop grammar, or a director plan's pair and concepts)."""
     if not NAME_RE.match(name or ""):
         raise StudioError("a plan name is letters, digits, dash and underscore", 400)
@@ -196,6 +206,8 @@ def save_plan(
     else:
         prov["from"] = None
         prov["changes"] = []
+    if part:
+        prov["part"] = part
     plan = dict(plan)
     plan["provenance"] = prov
     write_json(dest, plan)

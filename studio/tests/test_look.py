@@ -86,7 +86,8 @@ def test_the_look_is_a_shared_stage_that_no_flow_lists() -> None:
     assert all(s["name"] != "look" for f in ALL_FLOWS.values() for s in f["stages"])
     assert all(stage_def(flow, "look") is LOOK_STAGE for flow in ALL_FLOWS)
     knobs = {k["key"]: k for k in LOOK_STAGE["knobs"]}
-    assert list(knobs) == ["request", "model"] and knobs["model"]["default"] == "claude-opus-5-6"
+    assert list(knobs) == ["request", "model", "usd"] and knobs["model"]["default"] == "claude-opus-5-6"
+    assert (knobs["usd"]["default"], knobs["usd"]["flag"]) == (1.0, "--usd")
     assert knobs["model"]["choices"] == ["claude-opus-5-6", "claude-sonnet-5-6"]
     with pytest.raises(StudioError) as e:  # the fallback holds the look alone, not the verdict of two photos
         stage_def("loop", "verdict")
@@ -150,12 +151,14 @@ def test_a_run_answers_the_request(looker: Runner, job: tuple[Path, Json]) -> No
     s = looker.settings
     assert rec["argv"] == [
         *(str(s.python), SCRIPT, "--request", rel, "--out", answer),
-        *("--claude", str(s.claude), "--model", "claude-opus-5-6"),
+        *("--claude", str(s.claude), "--model", "claude-opus-5-6", "--usd", "1.0"),
     ]
     assert (rec["state"], rec["exit_code"]) == ("done", 0) and [o["path"] for o in rec["outputs"]] == [answer]
     assert [i["path"].rsplit("/", 1)[-1] for i in rec["inputs"]] == [f"{request}.json", "c1", "c2"]
     got = read_json(s.root / answer)
-    assert set(got) == {"at", "by", "candidates", "report"} and got["by"].startswith("claude-opus-5-6")
+    assert set(got) == {"at", "by", "candidates", "proposals", "cost", "report"}
+    assert got["by"].startswith("claude-opus-5-6") and got["proposals"] == []
+    assert got["cost"] == {"cap_usd": 1.0, "usd": 0.2018, "turns": 7, "ms": 83400}
     assert got["candidates"]["c1"]["note"] == "c1 doubles at the middle."  # the note is one line, whatever Claude wrote
     assert (d / got["report"]).read_text() == "a report\n"
     assert {c["name"]: c["verdict"]["verdict"] for c in candidates(s, d, j)} == dict.fromkeys(
@@ -163,7 +166,7 @@ def test_a_run_answers_the_request(looker: Runner, job: tuple[Path, Json]) -> No
     )
     assert not any(c["unjudged"] for c in candidates(s, d, j))
     work = d / "answers" / request
-    assert sorted(p.name for p in work.iterdir()) == ["answer.json", "crop.jpg", "report.md", "seen.json"]
+    assert sorted(p.name for p in work.iterdir()) == ["answer.json", "crop.jpg", "photos", "report.md", "seen.json"]
     assert sorted(p.name for p in (d / "answers").iterdir()) == [request, f"{request}.json"]
 
 
@@ -210,9 +213,9 @@ def test_the_child_is_as_narrow_as_the_trial_proved(
         *("-p", "--model", "claude-sonnet-5-6", "--output-format", "stream-json", "--verbose"),
         *("--safe-mode", "--setting-sources"),
     ]
-    assert argv[8:15] == [
-        *("", "--strict-mcp-config", "--no-session-persistence", "--permission-mode", "dontAsk", "--tools"),
-        "Read,Write,Edit,Bash",
+    assert argv[8:17] == [
+        *("", "--strict-mcp-config", "--no-session-persistence", "--max-budget-usd", "1"),
+        *("--permission-mode", "dontAsk", "--tools", "Read,Write,Edit,Bash"),
     ]
     given = json.loads(argv[argv.index("--settings") + 1])
     assert given["disableAllHooks"] is True and given["autoMemoryEnabled"] is False
@@ -417,7 +420,8 @@ def test_the_job_view_carries_the_newest_run_of_each_request(
     """Mutation: the earlier attempt shown for a request that was tried again, the last line read from a PROGRESS line,
     a tile or a graph line for a stage the flow does not list, or a key added to the rail's row."""
     d, j = job
-    assert job_view(looker, d, j)["look"] == {"off": "", "runs": []}
+    first_view = job_view(looker, d, j)["look"]
+    assert (first_view["off"], first_view["runs"]) == ("", []) and len(first_view["stamp"]) == 12
     before = set(job_row(looker.settings, d, looker) or {})
     request = ask(looker, d, j)
     monkeypatch.setenv("FAKE_CLAUDE", "silent")
@@ -427,7 +431,8 @@ def test_the_job_view_carries_the_newest_run_of_each_request(
     wait_for(lambda: job_view(looker, d, j)["look"]["runs"][0]["line"] == "runs: Cut crops of c1")
     v = job_view(looker, d, j)
     (run,) = v["look"]["runs"]
-    keys = {"id", "request", "model", "state", "started", "wall_s", "reason", "log_bytes", "progress", "line"}
+    keys = {"id", "request", "kind", "model", "usd", "state", "started", "wall_s", "reason", "log_bytes"}
+    keys |= {"progress", "line"}
     assert set(run) == keys and run["log_bytes"] == len((d / "stages" / run["id"] / "log.txt").read_bytes())
     assert (run["id"], run["state"], run["request"]) == (second["id"], "running", request) and first["id"] != run["id"]
     assert (run["progress"]["i"], run["progress"]["n"]) == (0, 2)

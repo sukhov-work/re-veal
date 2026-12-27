@@ -128,8 +128,15 @@ the detector, the prose pass) before the owner's eye.
   through `scripts/research/fixture_import.py`, which refuses an existing name; the
   `fixtures/MANIFEST.md` row stays the session's. One stage's child does open a connection, on
   the owner's press only (his order of 2026-12-27): `look` runs `scripts/research/second_look.py`,
-  which starts the `claude` program, and the frames of the clips its request names go to
-  Anthropic through the account that program is signed in with.
+  which starts the `claude` program. What it sees goes to Anthropic through the account that
+  program is signed in with: the frames of the clips the request names, reduced copies of the
+  job's photos, the pictures of his marks, and the request itself, which holds the job's
+  settings, its plan and what the studio measured (since 2026-12-27 evening; he was told the
+  same day). One press may start several runs, one after another (the chain `improve`): never
+  more than the number of looks on the button, and each ends at the dollars on the button
+  (`--max-budget-usd`). On his press the server also starts the system's file dialog as a
+  child (`osascript`, `server/pick.py`; his order of 2026-12-27); it opens no connection and
+  reads none of the files he picks, and the route that takes a path checks it as before.
 - `transitions.py` never imports `reveal`, `reveal.py` never imports `transitions`, and
   `transitions.py` imports nothing that can reach the network or load weights at module level;
   torch and transformers appear only inside its depth section, behind `transitions.py warmup` +

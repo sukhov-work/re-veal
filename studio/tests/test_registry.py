@@ -13,13 +13,19 @@ import pytest
 
 from reveal_studio.errors import StudioError
 from reveal_studio.registry import loop
+from reveal_studio.registry.director import SET_KEYS, TRANSFORM_KINDS
 from reveal_studio.registry.entries import merge_hints
 from reveal_studio.registry.flows import ALL_FLOWS, FLOWS, STAGE_NAMES, stage_def, stage_order
 from reveal_studio.registry.hints import HINTS, LOOP_HINTS
 from reveal_studio.registry.hints_align import HINTS as ALIGN_HINTS
 from reveal_studio.registry.hints_director import HINTS as DIRECTOR_HINTS
+from reveal_studio.registry.hints_editor import HINTS as EDITOR_HINTS
+from reveal_studio.registry.hints_look import HINTS as LOOK_HINTS
+from reveal_studio.registry.hints_marks import HINTS as MARKS_HINTS
 from reveal_studio.registry.hints_pair import HINTS as PAIR_HINTS
+from reveal_studio.registry.hints_pick import HINTS as PICK_HINTS
 from reveal_studio.registry.hints_shell import HINTS as SHELL_HINTS
+from reveal_studio.registry.hints_start import HINTS as START_HINTS
 from reveal_studio.registry.loop import LOOP_STAGES, STAGE_ORDER
 from reveal_studio.registry.rulings import RULINGS, Ruling, is_stage_knob
 from reveal_studio.registry.schema import (
@@ -88,7 +94,7 @@ LOOP_ORDER_2026_11_05 = [
 # round), the two still-count chips of phase B's slice (chip.above_6, chip.above_10) and the four keys of its repaint
 # leg (plan.timeline.repaint.through, front, overlap, zone_erode); on 2026-12-26 the three rife keys of 2026-12-24
 # (plan.timeline.rife_scale, rife_scales, leg_anchors; backlog T133).
-LOOP_HINT_COUNT = 297  # 299 until the fix round of 2026-12-26 dropped two rows without a reader (backlog T154)
+LOOP_HINT_COUNT = 298  # 299 until the fix round of 2026-12-26 dropped two rows without a reader (backlog T154)
 
 
 def test_the_loop_flow_has_its_stages_in_order() -> None:
@@ -172,7 +178,10 @@ def test_the_hint_tables_are_disjoint_and_merged_into_one() -> None:
     already holds fails the import (merge_hints raises); a merge that dropped a table turns the count red."""
     assert len(LOOP_HINTS) == LOOP_HINT_COUNT
     # 2026-12-26: the shell's table joins (hints_shell.py: the start screen, the next bar, the folding inspector)
-    tables = (LOOP_HINTS, PAIR_HINTS, DIRECTOR_HINTS, SHELL_HINTS, ALIGN_HINTS)
+    # 2026-12-27: the file dialog's (hints_pick.py), then the editor's (hints_editor.py),
+    # the marks' (hints_marks.py), the first cut's (hints_start.py) and the director's (hints_look.py)
+    tables = (LOOP_HINTS, PAIR_HINTS, DIRECTOR_HINTS, SHELL_HINTS, ALIGN_HINTS, PICK_HINTS, EDITOR_HINTS, MARKS_HINTS)
+    tables += (START_HINTS, LOOK_HINTS)
     assert len(HINTS) == sum(len(t) for t in tables)
     assert set(HINTS) == set().union(*tables)
     assert all(HINTS[k] is LOOP_HINTS[k] for k in LOOP_HINTS)
@@ -284,8 +293,9 @@ def test_every_schema_entry_is_complete(entry: dict[str, Any]) -> None:
 
 
 def test_the_schema_paths_are_unique_and_the_view_serves_them() -> None:
-    # 151 on 2026-11-05, the repaint leg's 4 of phase B and the 3 rife keys of 2026-12-26 (T133)
-    assert len(BY_PATH) == len(PLAN_SCHEMA) == 158
+    # 151 on 2026-11-05, the repaint leg's 4 of phase B, the 3 rife keys of 2026-12-26 (T133) and a leg's `curve` of
+    # 2026-12-27
+    assert len(BY_PATH) == len(PLAN_SCHEMA) == 159
     v = schema_view()
     assert (v["date"], v["source"]) == ("2026-11-05", "scripts/research/plans/loops/SCHEMA.md")
     assert v["entries"] is PLAN_SCHEMA and [g["group"] for g in v["groups"]] == list(GROUPS)
@@ -333,16 +343,25 @@ from registry/rulings.py on 2026-11-05: this test was its only reader)."""
 
 
 def test_the_rulings_table_has_its_shape_and_every_knob_names_something() -> None:
+    """The loop's seven rows of 2026-11-05 and the eight of 2026-12-27 on two photos. The page reads this table without
+    a condition, so a value is a plain one or a range js/plan.js knows. Mutation: a row on `render.set.sky.colour`, one
+    with a `when`, or one whose value is no choice of its setting turns this red."""
     assert set(Ruling.__annotations__) == {"knob", "value", "since", "why", "source"}
-    assert len(RULINGS) == 7
-    knobs = {f"{s['name']}.{k['key']}" for s in LOOP_STAGES for k in s["knobs"]}
+    assert len(RULINGS) == 15
+    knobs = {f"{s['name']}.{k['key']}": k for f in ("loop", "pair") for s in ALL_FLOWS[f]["stages"] for k in s["knobs"]}
+    knobs |= {f"render.set.{r['set_key']}": r for r in SET_KEYS if not r["readonly"]}
     for r in RULINGS:
         assert set(r) == set(Ruling.__annotations__), r
-        assert re.fullmatch(r"2026-1[01]-\d\d", r["since"]), r
-        assert r["source"].startswith("DECISIONS 2026-") and "loops.md §" in r["source"], r
+        assert re.fullmatch(r"2026-(09|1[012])-\d\d", r["since"]), r
+        assert ".md" in r["source"] and ("§" in r["source"] or "row" in r["source"]), r
         assert r["why"].strip().endswith("."), r
+        assert not isinstance(r["value"], dict) or set(r["value"]) <= {"min", "above"}, r
         if is_stage_knob(r["knob"]):
             assert r["knob"] in knobs, r["knob"]
+            choices = knobs[r["knob"]]["choices"]
+            assert choices is None or r["value"] in choices, r
+        elif r["knob"].startswith("concepts["):
+            assert (r["knob"], r["value"] in TRANSFORM_KINDS) == ("concepts[*].transforms[*].by", True)
         else:  # a schema path, or a key loop_seq.py reads that SCHEMA.md does not list
             assert r["knob"] in BY_PATH or r["knob"] in CODE_ONLY_KNOBS, r["knob"]
 
@@ -439,14 +458,18 @@ def _digest(obj: Any) -> str:
 # tests/test_loop_snapshot.py pins them (T155).
 # 2026-12-27 reworded two rows on purpose, since Claude now answers a request from the studio itself as well as from a
 # session: control.request_skeptic and chip.answered (digest 25abd6159b4dcd95 before).
+# 2026-12-27 moved the rulings on purpose for the first time (7 to 15 rows; digest b533b58ecedcb25e before): eight rows
+# on a pair's and a director's settings. The seven loop rows keep every character (tests/test_rulings.py holds them).
+# 2026-12-27 added a leg's `curve` on purpose: one hint (295 to 296; digest 331d640ce01846de before) and one schema row
+# (158 to 159; digest ee1a36d257a03964 before). The stages and the rulings held.
 LOOP_REGISTRY_2026_11_05 = {
     "stages": "83b7f497d40f9380",
-    "hints": "331d640ce01846de",
-    "hint_count": 295,
-    "schema": "ee1a36d257a03964",
-    "schema_rows": 158,
-    "rulings": "b533b58ecedcb25e",
-    "rulings_rows": 7,
+    "hints": "2f020005f0fd2439",
+    "hint_count": 296,
+    "schema": "b4adee769f811003",
+    "schema_rows": 159,
+    "rulings": "95cab006ed1a36a1",
+    "rulings_rows": 15,
 }
 
 
