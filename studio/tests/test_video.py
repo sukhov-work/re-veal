@@ -1,22 +1,19 @@
-"""media/video.py over the fake join_clips.py, and the arithmetic of the real script as functions (its module level
-needs cv2 and numpy only, which this venv holds). Whole runs of the real script: integration/test_join_clips.py."""
+"""The arithmetic of the real join_clips.py as functions (its module level needs cv2 and numpy only, which this venv
+holds), and the two lines of it that the studio copies. Whole runs of the real script:
+integration/test_join_clips.py."""
 
 from __future__ import annotations
 
 import importlib.util
 import sys
 from fractions import Fraction
-from pathlib import Path
 from typing import Any
 
-import cv2
-import numpy as np
 import pytest
 
-from reveal_studio.config import Settings
-from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json
-from reveal_studio.media.video import probe, still
+from reveal_studio.jobs.sequence import canvas_of
+from reveal_studio.registry.sequence import CANVAS_LONG, count_at
 
 from .conftest import REPO
 
@@ -35,43 +32,6 @@ def J() -> Any:
         del sys.modules[spec.name]
 
 
-def clip(path: Path, n: int = 12, fps: float = 25, size: tuple[int, int] = (64, 48)) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
-    for i in range(n):
-        vw.write(np.full((size[1], size[0], 3), 10 + 20 * i, np.uint8))
-    vw.release()
-    return path
-
-
-# ------------------------------------------------------------------ the package's reader
-def test_probe_and_still_ask_the_script(settings: Settings, tmp_path: Path) -> None:
-    """Mutation: the canvas left out of still's argv, or `at` sent as "first" always."""
-    f = clip(settings.root / "benchmarks/runs/a.mp4")
-    doc = probe(settings, f)
-    assert (doc["kind"], doc["size"], doc["fps"], doc["frames"]) == ("clip", [64, 48], 25, 12)
-    out = tmp_path / "joints/j1/a.png"
-    assert still(settings, f, "last", out)["frame"] == 11
-    whole = cv2.imread(str(out))
-    assert whole is not None and whole.shape == (48, 64, 3) and abs(float(whole.mean()) - 230) < 6
-    assert still(settings, f, 3, out, (32, 40))["frame"] == 3
-    cut = cv2.imread(str(out))
-    assert cut is not None and cut.shape == (40, 32, 3) and abs(float(cut.mean()) - 70) < 6
-
-
-def test_a_refusal_keeps_the_scripts_sentence(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A refusal is a 409 with the FAILED: line's words, any other end a 500 that points at the log. Mutation: the exit
-    code ignored (the JSON of an empty stdout), or the prefix kept."""
-    f = clip(settings.root / "a.mp4")
-    with pytest.raises(StudioError) as e:
-        still(settings, f, 12, settings.root / "x.png")
-    assert e.value.code == 409 and str(e.value) == "a.mp4 holds 12 frames; frame 12 is not one of them"
-    monkeypatch.setenv("FAKE_FAIL", "probe")
-    with pytest.raises(StudioError) as e:
-        probe(settings, f)
-    assert e.value.code == 500 and "log" in str(e.value)
-
-
 # ------------------------------------------------------------------ the script's arithmetic
 @pytest.mark.parametrize(
     ("n", "rate", "fps", "frames"),
@@ -83,7 +43,20 @@ def test_how_many_frames_a_part_becomes(J: Any, n: float, rate: float, fps: floa
     """25 at 30 fps are 20.83 at 25, and a hold of 0.35 s is 10.5 frames: a half goes up. Mutation: the half left out,
     round() in its place (10), or the floor of 1. The last three are halves that floats put just below: exact fractions
     turn them red, and the timeline, which computes the same line, would then be one frame off."""
-    assert J.count_at(n, rate, fps) == frames
+    assert J.count_at(n, rate, fps) == count_at(n, rate, fps) == frames
+
+
+def test_the_timeline_counts_every_hold_and_trim_as_the_script_does(J: Any) -> None:
+    """The timeline has a line of its own, since the package imports no script. Mutation: round() in it, whose halves go
+    to the even number, or the division done first."""
+    for fps in (24, 25.0, 29.97003, 30, 50, 60):
+        for tenths in range(1, 600):
+            assert count_at(tenths / 10, 1, fps) == J.count_at(tenths / 10, 1, fps)
+        for n in range(1, 400, 3):
+            for rate in (23.97602, 25.0, 29.97003, 60.0):
+                assert count_at(n, rate, fps) == J.count_at(n, rate, fps)
+    for size in ((4000, 3000), (641, 479), (1080, 1921), (1920, 1080), (3, 7000)):
+        assert canvas_of([*size]) == [*J.canvas_of(size, CANVAS_LONG)]
 
 
 def test_which_source_frame_each_output_frame_shows(J: Any) -> None:

@@ -1,4 +1,4 @@
-"""The editor's timeline as data, for the four flows (the design note of 2026-12-27, section 7), and the structure edits
+"""The editor's timeline as data, for every flow (the design note of 2026-12-27, section 7), and the structure edits
 of a loop plan. The page draws the model and posts what a handle or an op gives it; every rule stands here, since no
 test runs the page's JavaScript.
 
@@ -26,7 +26,7 @@ from __future__ import annotations
 import copy
 import math
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -41,6 +41,8 @@ from reveal_studio.jobs.marks import load as load_marks
 from reveal_studio.jobs.marks import on_photo
 from reveal_studio.jobs.plans import resolve_plan
 from reveal_studio.jobs.records import records
+from reveal_studio.jobs.sequence import GUESS_S
+from reveal_studio.jobs.sequence import view as sequence_view
 from reveal_studio.jobs.store import prep_dir
 from reveal_studio.jobs.work import Working, add_changes, cut_plan, effective, of_stage, read_work, record_of_clip
 from reveal_studio.media import overlays
@@ -50,12 +52,15 @@ from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.flows import stage_def
 from reveal_studio.registry.ranges import Range, ranges_view
 from reveal_studio.registry.schema import GROUPS, METHODS, PLAN_SCHEMA, element_groups
+from reveal_studio.registry.sequence import PHOTO_FPS
 from reveal_studio.runner.argv import coerce
 from reveal_studio.views.base import render_fps
 from reveal_studio.views.director import DEFAULT_END, motion_marks
 from reveal_studio.views.measures import STALL_BAR, frame_kinds, stalls_and_jumps
 from reveal_studio.views.pair import BASKET, THUMB_SUFFIXES, relation_view
 from reveal_studio.views.render import LOOP_FPS
+from reveal_studio.views.sequence import OPS as SEQUENCE_OPS
+from reveal_studio.views.sequence import behind, joined, sequence_op
 
 EXPORT_FPS = 30
 """reveal.py's CFG video_fps: every clip of the align flow runs at it."""
@@ -118,7 +123,7 @@ def _held(settings: Settings, d: Path, job: Json, c: Json, rec: Json | None) -> 
     plan = None
     if flow == "loop":
         plan = _authored(read_json(c["dir"] / "plan.json"))
-    elif flow == "director" and ref:
+    elif flow in ("director", "sequence") and ref:
         plan = read_json(resolve_plan(settings, d, ref, flow))
     return State(ref, plan, knobs, dict(knobs.get("set") or {}))
 
@@ -585,11 +590,84 @@ def align_clips(s: Scene) -> Json:
     )
 
 
+def _sequence_item(s: Scene, i: int, it: Json, a: int, n: int, fps: float, many: int) -> Json:
+    """A photo with the handle of its hold, or a clip with a handle at each end: `in` and `out` count the clip's own
+    frames, so one of them is `frames_per_unit` frames of the joined clip."""
+    raw: Json = (s.state.plan or {})["items"][i]
+    pic = f"{s.url}/file/{it['picture']}" if it["picture"] else None
+    moves = [w for w, ok in (("left", i > 0), ("right", i < many - 1)) if ok]
+    edit = _no_edit() | {"remove": many > 1, "moves": moves}
+    more: Json = {"thumb": pic, "thumbs": [pic] if pic else [], "est": it["n"] is None, "error": it["error"]}
+    select = _select("render", None, [], []) | {"item": it["id"]}
+    row = ranges_view("sequence")["items[*].hold_s"]
+
+    def handle(key: str, value: Any, unit: str, per: float, low: float, high: float) -> Json:
+        change = {"target": "plan", "path": f"/items/{i}/{key}", "from": raw.get(key)}
+        return _handle(change, value, unit, row, per, low, high)
+
+    if it["kind"] == "photo":
+        held = float(it["hold_s"])
+        edit["length"] = handle("hold_s", it["hold_s"], "seconds", fps, row["min"], max(row["max"], held))
+        return _item(it["id"], "hold", a, a + n, it["name"], f"photo, {held:g} s", select, edit=edit, **more)
+    sub = "not read yet"
+    if it["n"] is not None:
+        per, last = fps / it["fps"], it["frames"]
+        edit["start"] = handle("in", it["in"], "frames", per, 0, it["out"] - 1) | {"step": 1}
+        edit["end"] = handle("out", it["out"], "frames", per, it["in"] + 1, last) | {"step": 1}
+        sub = f"{it['out'] - it['in']} of {_count(last, 'frame')}, {it['fps']:g} a second"
+    return _item(it["id"], "clip", a, a + n, it["name"], it["error"] or sub, select, edit=edit, **more)
+
+
+def _sequence_joint(j: Json, a: int, n: int, fps: float) -> Json:
+    """A joint as a bar as long as its transition, or as a mark of no length for a plain cut. `select.job` is the job
+    that makes the transition; its length is a request to that job, so the bar shows the clip's own until one is
+    made."""
+    edit, c = _no_edit(), j["clip"] or j.get("was")
+    seconds = j["asked"] if j["asked"] and j["state"] in ("new", "moved", "length") else c["seconds"] if c else None
+    if j["state"] not in ("cut", "none"):
+        row = ranges_view("sequence")["joints.*"]
+        change = {"target": "plan", "path": f"/joints/{j['id']}", "from": j["asked"]}
+        value = round(float(seconds or j["asked"] or GUESS_S), 3)
+        edit["length"] = _handle(change, value, "seconds", row, fps, row["min"], max(row["max"], value))
+    cut = n == 0
+    label = "plain cut" if cut else "transition"
+    sub = "" if cut else f"{edit['length']['value']:g} s" + (", kept" if c and c["kept"] else "")
+    select = _select("joints", None, [], []) | {"item": j["id"], "job": j["job"]}
+    more = {"est": j["est"], "state": j["state"], "why": j["why"], "asked": j["asked"]}
+    return _item(j["id"], "cut" if cut else "transition", a, a + n, label, sub, select, edit=edit, **more)
+
+
+def sequence_clips(s: Scene) -> Json:
+    """The items in their order and each joint between its two. A joined clip on screen is counted in its own frames
+    (join.json), and the sequence that waits by the line the script counts with (registry/sequence.py count_at)."""
+    v = sequence_view(s.settings, s.d, s.job, s.state.plan) if s.state.plan else None
+    if v is None:
+        return _made(PHOTO_FPS, 0, [])
+    fps = float(v["canvas"]["fps"] or PHOTO_FPS)
+    parts = joined(s.c) if s.c is not None else None
+    items: list[Json] = []
+    at = 0
+
+    def length(row: Json) -> int:
+        if parts is not None:
+            return int((parts.get(row["id"]) or {"frames": 0})["frames"])
+        return int(row["n"] if row["n"] is not None else round(GUESS_S * fps))
+
+    for i, it in enumerate(v["items"]):
+        items.append(_sequence_item(s, i, it, at, length(it), fps, len(v["items"])))
+        at = items[-1]["b"]
+        if i < len(v["joints"]):
+            items.append(_sequence_joint(v["joints"][i], at, length(v["joints"][i]), fps))
+            at = items[-1]["b"]
+    return _made(fps, at, items)
+
+
 CLIPS: dict[str, Callable[[Scene], Json]] = {
     "loop": loop_clips,
     "pair": pair_clips,
     "director": director_clips,
     "align": align_clips,
+    "sequence": sequence_clips,
 }
 
 
@@ -640,7 +718,7 @@ def _director_measure(s: Scene, c: Json) -> Json:
     return {"series": series, "unit": GREY_255, "lines": [], "flags": _flags(_runs(pauses), jumps)}
 
 
-def _align_measure(s: Scene, c: Json) -> Json:
+def _plain_measure(s: Scene, c: Json) -> Json:
     return {"series": step_series(s.d, c).get("steps") or [], "unit": GREY_1, "lines": [], "flags": []}
 
 
@@ -648,7 +726,8 @@ MEASURES: dict[str, Callable[[Scene, Json], Json]] = {
     "loop": _loop_measure,
     "pair": _pair_measure,
     "director": _director_measure,
-    "align": _align_measure,
+    "align": _plain_measure,
+    "sequence": _plain_measure,
 }
 
 
@@ -743,6 +822,8 @@ def _shown(settings: Settings, d: Path, job: Json, kind: str, name: str, now: St
     if c.get("stage") == "finish":  # a completed export reads no setting of the export, so there is nothing to compare
         return Shown(c, held)
     apart = _differs(flow, now, held)
+    if flow == "sequence" and not apart and now.plan and behind(sequence_view(settings, d, job, now.plan), c):
+        return Shown(c, held, stale=True)  # a transition was changed in its own job
     ahead = any(p.get("stage") == READS.get(flow, "") for p in pending)
     waits = bool(of_stage(pending, "render"))  # a change of the probe or of the page waits for no clip
     if ahead or waits or not apart:
@@ -794,7 +875,7 @@ def timeline_view(settings: Settings, d: Path, job: Json, kind: str | None = Non
             "go_on": shown.go_on,
         },
         "length": None if shown.other else made["length"],
-        "ops": list(OPS) if flow == "loop" and now.plan and not shown.other else [],
+        "ops": list(OPS_OF.get(flow, ())) if now.plan and not shown.other else [],
         "tracks": _tracks(scene, flow, made, shown, marks),
         "tables": {"ranges": ranges_view(flow), "affects": affects_view(flow)},
     }
@@ -1026,6 +1107,10 @@ OPS: dict[str, Callable[[Steps, Any, Json, int], Edited]] = {
 }
 
 
+OPS_OF: dict[str, Iterable[str]] = {"loop": OPS, "sequence": SEQUENCE_OPS}
+"""The flows whose timeline has parts to add, move or take away."""
+
+
 def _place(plan: Json, item: Any, op: str) -> tuple[str, int | None]:
     """The list and the index an item id names (`t2`, `e0`); no item means the end, for the two ops that add."""
     if item is None and op in ("add_hold", "add_leg"):
@@ -1090,6 +1175,11 @@ def timeline_op(settings: Settings, d: Path, job: Json, body: Json) -> Json:
     """POST /api/jobs/<id>/timeline/op: one structure edit on the effective plan, stored as a pending change
     (jobs/work.py checks it again and refuses a plan that moved meanwhile). Answers the change, the item to select, the
     note and the new work view."""
+    if job.get("flow") == "sequence":
+        args = body.get("args") or {}
+        if not isinstance(args, dict):
+            raise StudioError("args is an object", 400)
+        return sequence_op(settings, d, job, str(body.get("op")), body.get("item"), args)
     if job.get("flow") != "loop":
         raise StudioError("this job has no steps to add or move; its lengths are settings", 400)
     now, _pending = _effective(settings, d, job)

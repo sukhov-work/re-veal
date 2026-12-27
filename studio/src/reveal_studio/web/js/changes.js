@@ -128,7 +128,7 @@ function workList(c){const one=c.path==='/effects'?'effect':'part',a=c.from||[],
 // a whole plan put in place of the one before it: whose it is, by its title (a recipe's is the one the bar names)
 function workWhole(c){const t=(c.by==='recipe'&&((S.choice||{}).now||{}).title)||(c.to||{}).title||'',who={recipe:'from the recipe',director:'the director\'s',marks:'from your marks'}[c.by]||'another one';return {what:'the whole plan',from:'as it was',to:(who+(t?' '+t:'')).slice(0,60)};}
 // where a change sits: the bar's own words for a step, the setting's key, and the two values
-function workWords(c){const at=/^\/(timeline|effects)\/(\d+)\/(.+)$/.exec(c.path||'');let what=c.key||'';
+function workWords(c){const own=flowUI().words&&flowUI().words(c);if(own)return own;const at=/^\/(timeline|effects)\/(\d+)\/(.+)$/.exec(c.path||'');let what=c.key||'';
  if(c.target==='plan'){if(at){const eff=((wk().view||{}).effective||{}).plan||{},x=(eff[at[1]]||[])[+at[2]]||{};what=(at[1]==='effects'?x.kind||'effect '+at[2]:tlStepWords(eff,+at[2]))+', '+(WORK_KEYS[at[3]]||at[3].replace(/\//g,' '));}else if(/^\/(timeline|effects)$/.test(c.path))return workList(c);else if(!c.path)return workWhole(c);else what=(c.path||'').slice(1).replace(/\//g,' ');}
  else if(c.target==='knob'&&c.stage==='align'){const t=AL_TUNE.find(t=>t[0]===c.key);if(t){const say=x=>x==null?'not set':+(x*t[3]).toFixed(2)+' '+t[4];return {what:t[1],from:say(c.from),to:say(c.to)};}}
  // a beat's window is dragged by its ends, so it is named by them
@@ -164,7 +164,7 @@ async function workStart(stage,over,s){const v=S.view,o=Object.assign({},over);s
 // the row of the next bar while changes wait: it stands before a flow's own row, but a run under way speaks first
 function workRow(v,row){const W=wk(v);if(W.held&&v.job.flow!=='align'&&!(row&&/^running/.test(row.key)))return {key:'held:'+W.held.text,stage:'render',bad:true,say:count(W.held.n,'change is','changes are')+' not kept yet.',why:W.held.text,act:null,also:[{id:'workHeld',label:'take it back',hint:'control.work_undo',must:true,run:()=>workUndo()}]};
  // a plan loaded in the plan panel and changed there speaks first: only its own save keeps it
- if(row&&row.key==='unsaved'||!['loop','pair','director'].includes(v.job.flow)||!workWaits(v,'render')||(row&&/^running/.test(row.key)))return row;const n=workPending(v).length,s=stageIn(v,'render'),acts=ownActs(Object.assign({},s,{state:'done'})),w=workWords(workPending(v)[n-1]);
+ if(row&&row.key==='unsaved'||!['loop','pair','director','sequence'].includes(v.job.flow)||!workWaits(v,'render')||(row&&/^running/.test(row.key)))return row;const n=workPending(v).length,s=stageIn(v,'render'),acts=ownActs(Object.assign({},s,{state:'done'})),w=workWords(workPending(v)[n-1]);
  // a preview holds them already, and they still wait: the full size takes them, or you take them back
  if(pvHolds())return {key:'look:'+S.cand.name,stage:'render',say:'The preview holds your '+count(n,'change')+'.',why:'Render the full size to keep '+(n>1?'them':'it')+', or take '+(n>1?'them':'it')+' back.',act:acts[1],also:[acts[0],{id:'workDiscard',label:'discard',hint:'control.work_discard',run:()=>workDrop(null)}]};
  return {key:'work:'+n+JSON.stringify(workPending(v)[n-1]),stage:'render',say:v.candidates.length?'Changed since the last clip: '+count(n,'change')+'.':count(n,'change')+' to the first plan.',why:(n>1?'The last one: ':'')+w.what+', '+w.from+' → '+w.to+'.',act:acts[0],also:[acts[1],{id:'workDiscard',label:'discard',hint:'control.work_discard',run:()=>workDrop(null)}]};}
@@ -173,12 +173,14 @@ function workRow(v,row){const W=wk(v);if(W.held&&v.job.flow!=='align'&&!(row&&/^
 function chainOf(v){return v.chain&&v.chain.steps?v.chain:null;}
 const CHAIN_WORDS={first_cut:['Making a first cut','The first cut'],improve:['Improving the clip','The director\'s rounds']};
 const STEP_WORDS={waiting:['waits','chip.step_waiting'],running:['running','chip.step_running'],done:['done','chip.step_done'],skipped:['skipped','chip.step_skipped'],failed:['stopped','chip.step_failed']};
-function chainRow(v,row){const c=chainOf(v);if(!c)return row;const i=Math.min(c.cursor||0,c.steps.length-1),st=c.steps[i]||{},[say,noun]=CHAIN_WORDS[c.kind]||['Running the steps','The steps'];
+function chainRow(v,row){const c=chainOf(v);if(!c)return row;const i=Math.min(c.cursor||0,c.steps.length-1),st=c.steps[i]||{},[say,noun]=CHAIN_WORDS[v.job.flow+':'+c.kind]||CHAIN_WORDS[c.kind]||['Running the steps','The steps'];
  if(c.state==='running')return {key:'running:chain:'+c.id+i,stage:st.stage,say:say+': step '+(i+1)+' of '+c.steps.length+'.',tail:row&&/^running/.test(row.key)?row.tail:'',why:'It goes on when you leave this page.',progress:(i+((row&&row.progress)||0))/c.steps.length,chain:c,also:[{id:'chainStop',label:'stop',hint:'control.chain_stop',must:true,run:async()=>{await api(jobUrl()+'/chain/cancel',{});await openJob(S.jid,true);}}]};
  // a chain that ended well and says why (the clip is ready, a cap is reached): its reason, over the flow's own next step
  if(c.state==='done'&&c.stopped&&!pageFacts(v).goneOn.includes('chain:'+c.id)&&!(row&&/^running/.test(row.key))&&!workWaits(v,'render')&&!v.stages.some(s=>s.history.some(h=>h.started>c.ended)))
   return Object.assign({},row||{},{key:'chainend:'+c.id,stage:(row||st).stage,say:noun+(c.kind==='improve'?' are done.':' is done.'),why:plainReason(c.stopped),also:((row||{}).also||[]).concat([{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn('chain:'+c.id)}])});
- if(c.state==='done'||pageFacts(v).goneOn.includes('chain:'+c.id)||row&&/^running/.test(row.key)||workWaits(v,'render'))return row;
+ // the changes of a sequence wait until its last step, so with one waiting a transition that failed before it was never said
+ const told=v.job.flow==='sequence'&&c.state==='failed';
+ if(c.state==='done'||pageFacts(v).goneOn.includes('chain:'+c.id)||row&&/^running/.test(row.key)||workWaits(v,'render')&&!told)return row;
  return Object.assign({},row||{},{key:'chain:'+c.id,stage:(row||st).stage,bad:c.state==='failed',say:c.state==='cancelled'?'You stopped it at step '+(i+1)+' of '+c.steps.length+'.':noun+' stopped at step '+(i+1)+' of '+c.steps.length+'.',why:plainReason(c.stopped)||'The job\'s record holds no reason.',chain:c,also:((row||{}).also||[]).concat([{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn('chain:'+c.id)}])});}
 // its steps with their notes, under the bar's sentence
 function drawSteps(r){const el=$('#nextSteps'),c=r.chain;el.hidden=!c;const html=c?c.steps.map(s=>'<li class="'+esc(s.state)+'"><span class="label">'+esc((stageOf(s.stage)||(S.reg.shared||{})[s.stage]||{title:s.stage}).title)+'</span> '+chip((STEP_WORDS[s.state]||[s.state])[0],stateClass(s.state),(STEP_WORDS[s.state]||[])[1])+(s.note?' <span class="muted">'+esc(s.note)+'</span>':'')+'</li>').join(''):'';if(el.innerHTML!==html)el.innerHTML=html;}

@@ -434,3 +434,19 @@ Three keys, all off unless a plan names them. A plan without them renders as bef
     the exact fit's own move. The coarse ellipse shield pulled the head's landmarks 25 to 111 px apart at mid-leg on
     these legs; with the grid they land 0 to 3 px apart on 9→10 and 2 to 18 px on 10→11 (the gun stays 162 to 203 px).
 
+## 2026-12-27 (the studio's editor): a speed curve inside a leg
+
+One key, off unless a plan names it. A plan without it renders as before: a2 gave `c302623f293eacd069218fd7518e0967` and s6
+`5908af3d5300046579548848679b0cbb` with the new script (md5 5f9208a96369772d4b2eec57aeb41021).
+- `curve` paces a leg by points in place of its `ease`: `"curve": [[0.4, 0.5], [0.6, 0.5]]`. A point is `[u, t]`: `u` is the share of
+  the leg's frames, `t` how far the change has come, both from 0 to 1. `u` rises from point to point and `t` never falls. Straight
+  lines join the points, and two points with one `t` are a rest.
+  - `[0, 0]` and `[1, 1]` are added when absent; another `t` at `u` 0 or 1 is refused. An empty list is the straight line, not the ease.
+    The leg's `ease` stays in the plan and is not read while a curve is there.
+  - A `through` chain takes one curve over the whole chain; a list of curves, one per leg, is refused. On `sheets` the curve paces each
+    sheet's sweep, as the ease does.
+  - `margin`, `soft` and `knot_margin` work as before. A `local` box keeps its own ease, so a rest in the leg does not stop it.
+  - `snap`, `cut`, `rewind`, `morph` and `slices` refuse the key: they read no ease of the leg. A hold refuses it too. The refusal is a
+    `FAILED:` line that names the point and exit code 2, before a frame is rendered.
+  - The log prints the points, and `measure.json` holds them under `curves`, by the step's number. Both appear only with a curve.
+- UNVERIFIED by his eye: no clip with a curve was shown to him. Source: `research/2026-12-27/agents/e_bc_leg_curve.md`.

@@ -278,3 +278,18 @@ from A or B (A re-coloured where a `colour` transform says so); nothing is gener
 - Still missing (the round-13 planner on the zoom-out): a rate for the camera (`pullback.ease` is smootherstep or
   linear and spans the clip); `end_scale` is read under a disc only, so a rect's end size is `container.spec.box`;
   the colour lead does not reach a lifted layer's content.
+
+## Addition of 2026-12-27 (the studio's editor): a chain without a generated still
+
+- `params.direct` on `by: "keyframe_chain"` (default false; read by `director_render.py` md5 0318a86e…). With `"direct": true` and no
+  `keyframes` the chain runs from A to B in one segment over its whole window. Without the key a chain that names no keyframes is
+  recorded as `unplaced`, as before. `info.json` then holds `chain.keyframes: []`, so no frame counts as generated.
+  - Why it exists: a directed clip made from painted marks has no generated still. The main thread ruled for this key on 2026-12-27, in
+    place of naming photo A as a still. The studio writes it in the plans it makes from marks (`jobs/marks_plan.py`).
+  - What it looks like: with no picture between them, A and B lie over each other in the pane. On `mismatch_3`, with marks painted
+    in the studio, two pictures show through each other in frames 32 to 62 of 90 at 480 px. His rule calls that a crossfade. He has not seen it.
+  - The default path is unchanged: four plans at 480 px gave the same `transition.mp4` before and after the key, among them
+    `mismatch_3_r12` c1 with two knobs (01b3cf3c769ee45e44a73f1ade36a3b6) (`research/2026-12-27/agents/e_b4_directed_any_pair.md`).
+- Three flags of the same day, off unless named. `--photo-a` with `--photo-b` reads the two photos by path in place of
+  `fixtures/<pair>_S.*` and `_F.*`; the pair's name still names the layer tables. `--frames "1,20,45"` writes those frames as
+  `f0045.png` and no clip; it excludes `--resolve-only`.

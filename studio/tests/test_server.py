@@ -30,6 +30,7 @@ from reveal_studio.server import (
     routes_pair,
     routes_preview,
     routes_proposals,
+    routes_sequence,
     routes_start,
     routes_timeline,
 )
@@ -115,6 +116,7 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "timeline",
         "editor",
         "marks",  # 2026-12-27: painting on the photos, over the editor's picture
+        "sequence",  # 2026-12-27: photos and clips in one list, over every script it borrows from
         "boot",
     ]
     assert re.findall(r'href="/static/css/([a-z]+)\.css"', page) == [
@@ -131,6 +133,7 @@ def test_the_page_and_its_assets(client: Client) -> None:
         "look",  # 2026-12-27: the director's proposals, a card each
         "marks",
         "start",  # 2026-12-27: the picked photos of a form, the recipe in the bar
+        "sequence",
     ]
     for asset, ctype in (
         ("js/core.js", "text/javascript; charset=utf-8"),
@@ -450,6 +453,7 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
     spliced += routes_preview.ROUTES  # 2026-12-27: its one row is walked in tests/test_routes_preview.py
     spliced += routes_proposals.ROUTES  # 2026-12-27: walked and counted in tests/test_proposals.py
     spliced += routes_start.ROUTES  # 2026-12-27: walked in tests/test_pick.py and tests/test_first_cut.py
+    spliced += routes_sequence.ROUTES  # 2026-12-27: its one row is walked in tests/test_server_sequence.py
     assert spliced + routes.FALLBACKS == routes.ROUTES
     assert routes.ROUTES[-2:] == routes.FALLBACKS and {r.method for r in routes.FALLBACKS} == {"GET", "POST"}
 
@@ -485,7 +489,7 @@ def test_post_jobs_refuses_a_flow_that_is_not_enabled_and_passes_its_fields(
     code, body, _ = client.post("/api/jobs", {"flow": "pair", "fixture": fixture_pair})
     assert (code, body["error"]) == (
         400,
-        "the flow is one of ['loop'] (pair and director and align are registered but not built yet)",
+        "the flow is one of ['loop'] (pair and director and align and sequence are registered but not built yet)",
     )
     monkeypatch.setattr(store, "FLOWS", dict(ALL_FLOWS))
     code, body, _ = client.post("/api/jobs", {"flow": "pair", "fixture": fixture_pair})

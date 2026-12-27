@@ -1,7 +1,7 @@
 """The job as the page reads it: the strip's stage tiles (with the stale rule), the rail's row, the view, a record.
 
 The tiles come from each flow's table of tile functions (views/tiles_loop.py, views/pair.py, views/director.py,
-views/align.py) over
+views/align.py, views/sequence.py) over
 the base tile of views/base.py; the job view is the keys every flow shares, the second look's runs (views/look.py)
 among them, plus the flow's own (its `extras`).
 """
@@ -22,7 +22,7 @@ from reveal_studio.jobs.work import work_brief
 from reveal_studio.registry.common import OFF_STRIP
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.runner.process import Runner
-from reveal_studio.views import align, director, pair, tiles_loop
+from reveal_studio.views import align, director, pair, sequence, tiles_loop
 from reveal_studio.views.base import ExtrasFn, TileContext, TileFn, base_tile, mark_stale
 from reveal_studio.views.look import look_view
 from reveal_studio.views.measures import probe_view
@@ -34,6 +34,7 @@ TILES: dict[str, dict[str, TileFn]] = {
     "pair": pair.TILES,
     "director": director.TILES,
     "align": align.TILES,
+    "sequence": sequence.TILES,
 }
 """Each flow's tile functions by stage name; a stage without one shows its base tile."""
 EXTRAS: dict[str, ExtrasFn] = {
@@ -41,6 +42,7 @@ EXTRAS: dict[str, ExtrasFn] = {
     "pair": pair.extras,
     "director": director.extras,
     "align": align.extras,
+    "sequence": sequence.extras,
 }
 """Each flow's own keys on the job view."""
 CANDIDATE_KEYS: dict[str, Callable[[Json], Json]] = {"director": director.candidate_keys}
@@ -227,6 +229,9 @@ def job_row(settings: Settings, d: Path, runner: Runner | None = None) -> Json |
         "last_render": last_state,
         "last_attempt": last_render["state"] if last_render and last_render["state"] != last_state else None,
         "running": running,
+        # the job that makes a sequence's transition: the rail and the start screen leave it out, since the sequence
+        # opens it and a row for each would bury the scenes (web/js/rail.js jobGroups)
+        **({"joint_of": job["joint_of"]["job"]} if job.get("joint_of") else {}),
     }
 
 

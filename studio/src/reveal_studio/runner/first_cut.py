@@ -7,6 +7,9 @@ can answer (design note of 2026-12-27, section 6).
   align      the strict match, the loose one after a refusal, then the clip with its defaults. With an outline drawn the
              surface fit comes first
   director   a plan from his marks when the job has none, the scene check, a 480 px draft of the plan's first concept
+  sequence   the files, the frames at the joints, each joint's transition in a job of its own, all of it joined at 480
+  px
+             (runner/joints.py)
 
 A step that a run of the job has answered already is passed over. A change that waits for a stage goes with its run and
 wins over a recipe's start value.
@@ -35,6 +38,7 @@ from reveal_studio.registry.recipes import BY_ID, choose, no_fit, open_recipes, 
 from reveal_studio.registry.recipes import Choice as Fit
 from reveal_studio.registry.signals import Signals, full_read, relation_signals, signals_for
 from reveal_studio.runner.choosers import CHOOSERS, Choice, Pass, Stop, prepare, save_starter
+from reveal_studio.runner.joints import sequence_steps
 from reveal_studio.runner.tables import plan_from_marks
 
 if TYPE_CHECKING:
@@ -114,6 +118,8 @@ def first_cut(runner: Runner, d: Path, job: Json, caps: Json) -> list[Json]:
             step("align", "loose_after_refusal", refusal_ok="The loose match found too little detail too."),
             step("render", "align_clip"),
         ]
+    if job["flow"] == "sequence":
+        return sequence_steps(runner, d, job, DRAFT)
     planned = bool(effective(runner.settings, d, job)["plan"])
     return [
         *([] if planned else [step("plan", "marks_plan")]),
@@ -202,8 +208,13 @@ def pair_recipe(runner: Runner, d: Path, job: Json, step: Json) -> Choice | Stop
     state = effective(runner.settings, d, job, fresh=True)
     start = {c["key"]: c["to"] for c in start_of(fit["recipe"], s, state)["changes"] if c.get("stage") == "render"}
     waits = {p.get("key") for p in of_stage(read_work(d)["pending"], "render")}
-    given = {k: v for k, v in {**start, **points}.items() if k not in waits} | (step.get("knobs") or {})
+    # the job of a sequence's joint starts from what the sequence asks of it, over the recipe (runner/joints.py)
+    held: Json = job.get("start") or {}
+    given = {k: v for k, v in {**start, **points, **held}.items() if k not in waits} | (step.get("knobs") or {})
     got = prepare(runner, d, job, stage_def("pair", "render"), given, fresh=True)
+    look = start.get("preset", "morph")  # the registry's default, which a recipe's changes do not repeat
+    if held.get("preset", look) != look:  # another technique: not this recipe's name
+        return Choice(got.knobs, "The settings of the transition that stood here before.", got.extra, got.saved)
     keep_made(d, fit)
     return Choice(got.knobs, _said(fit), got.extra, got.saved)
 

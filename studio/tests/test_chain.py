@@ -280,7 +280,7 @@ def test_cancelling_the_run_itself_cancels_its_chain(
 @pytest.mark.parametrize(
     ("body", "code", "says"),
     [
-        ({"kind": "polish"}, 400, "a chain is one of ['first_cut', 'improve', 'apply']"),
+        ({"kind": "polish"}, 400, "a chain is one of ['first_cut', 'improve', 'apply', 'full']"),
         ({}, 400, "a chain is one of"),
         ({"kind": "improve"}, 409, "there is no clip to improve yet"),  # its rounds: tests/test_proposals.py
         ({"kind": "first_cut", "caps": {"looks": 0}}, 400, "looks is a whole number, 1 or more, not 0"),

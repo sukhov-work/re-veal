@@ -23,6 +23,7 @@ async function openJob(id,keep,stage){if(!keep){S.jid=id;S.stage=stage||null;S.c
  $('#title').textContent=v.job.seq;$('#subtitle').textContent=[flowWord(v.job.flow),stillCount(v)+' '+(flowUI().inputsWord||'inputs'),v.job.id].join(' · ')+(v.job.adopted?' · adopted from '+v.job.root:'');
  if(!v.stages.find(s=>s.name===S.stage))S.stage=landingStage(v);
  if(edOn())S.stage=edStage(v,S.stage);
+ sqHead(v);
  applyViewMode(true);workLoad(v);
  // the open job comes back after a reload of this tab, on this stage, and in a new tab on its next step (boot.js)
  try{localStorage.setItem('studio_job',id);}catch(e){}keepOpen();

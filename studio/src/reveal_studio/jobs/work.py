@@ -73,7 +73,7 @@ from reveal_studio.registry.signals import signals_for
 
 FILE = "work.json"
 PLAN_FLOWS = frozenset(VALIDATORS)
-"""The flows whose render reads a plan: the loop and the director."""
+"""The flows whose render reads a plan: the loop, the director and the sequence, whose plan is its list of items."""
 AUTHOR_OF = {"owner": "owner", "marks": "owner", "director": "director", "recipe": "generator"}
 """A saved plan's author by who wrote its changes; the marks are his. Changes of more than one author make a plan of the
 owner's: he put them together."""
@@ -429,6 +429,10 @@ def _plan_faults(w: Working, pending: list[Json]) -> list[Problem]:
         return []
     if w.flow == "loop":
         return plan_problems(plan, w.stills())
+    if w.flow == "sequence":
+        from reveal_studio.jobs.sequence import plan_faults  # it imports this module
+
+        return plan_faults(w.d, w.job, plan)
     try:
         VALIDATORS[w.flow](plan)
     except StudioError as e:

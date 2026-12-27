@@ -390,7 +390,7 @@ def test_create_job_refuses_a_flow_that_is_not_enabled(
             create_job(settings, flow, **kw)
         assert e.value.code == 400
         assert str(e.value) == (  # "and align" since phase C, 2026-12-26
-            "the flow is one of ['loop'] (pair and director and align are registered but not built yet)"
+            "the flow is one of ['loop'] (pair and director and align and sequence are registered but not built yet)"
         )
     assert not (settings.runs / "2026-11-05" / "studio").exists()
 

@@ -4,9 +4,9 @@
 free name. The route `work/render` and the chain's `defaults` both go through it.
 
 A chooser is a function named in a chain's step (`choose`). It gets the runner, the job's folder, the job and the step,
-and answers with a `Choice` (the knobs and one sentence that says why), a `Pass` (this step is not needed) or a `Stop`
-(the reason the chain ends here, and the ways on that the page offers as buttons). A step's own `knobs` win over what
-its chooser returns.
+and answers with a `Choice` (the knobs and one sentence that says why), a `Pass` (this step is not needed), a `Wait`
+(another job does it) or a `Stop` (the reason the chain ends here, and the ways on that the page offers as buttons). A
+step's own `knobs` win over what its chooser returns.
 
 - `defaults`: the registry's defaults, with the changes that wait for this stage. A stage that needs a plan takes the
   job's base plan (jobs/work.py).
@@ -77,6 +77,15 @@ class Pass:
     """Why a step is not needed: the chain skips it and goes on."""
 
     note: str
+
+
+@dataclass(frozen=True)
+class Wait:
+    """Another job does this step's work: the step stays running, and the chain asks `what` (runner/chain.py WAITS)
+    how it goes each time it is moved."""
+
+    note: str
+    what: str
 
 
 # ------------------------------------------------------------------ one run of the working state
@@ -163,7 +172,7 @@ def _note(stage: Json, knobs: Json, changes: int) -> str:
 
 # ------------------------------------------------------------------ the choosers
 
-Chooser = Callable[["Runner", Path, Json, Json], Choice | Pass | Stop]
+Chooser = Callable[["Runner", Path, Json, Json], Choice | Pass | Stop | Wait]
 
 
 def defaults(runner: Runner, d: Path, job: Json, step: Json) -> Choice | Stop:

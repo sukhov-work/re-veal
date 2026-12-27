@@ -24,6 +24,10 @@ const S={reg:null,jobs:[],jid:null,view:null,stage:null,cand:null,render:null,fr
 //               (state, A, B) => nothing, what lies over the picture; wireSide: fn after a render's side column is drawn;
 //               plots: fn drawing the axis plots; candRow: render => its row; candList: fn => the list in their place;
 //               candActs: render => what stands under it
+//  the editor   props: (view, the chosen bar or null) => the right panel's properties in place of the shared ones, with
+//               wireProps: (view, bar, panel) => nothing; adds: fn => what stands over the timeline beside its own buttons;
+//               words: change => {what, from, to} | null, a waiting change in words; figures: view => the inputs as pictures
+//               while there is no clip
 //  the numbers  measures: render => its measures; numbers: stage => the Numbers part of any stage; record: render => its
 //               provenance; skepticPlaceholder: the example in the second look's brief field
 //  the graph    graph: {hosts: the stages whose node can show a picture, cost: {stage: what a rerun costs}}

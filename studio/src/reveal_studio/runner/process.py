@@ -281,8 +281,25 @@ class Runner:
     def advance_chain(self, d: Path) -> Json | None:
         """The job's chain, moved on when the record at its cursor has ended (runner/chain.py); None without one. Safe
         to call at any time and from any thread: a chain whose record still runs, or that another live server drives,
-        is only read."""
-        return chain.advance(self, d)
+        is only read. A sequence that waits for this job is told when nothing of it runs any more."""
+        c = chain.advance(self, d)
+        if c is None or c["state"] != "running":
+            self._tell_sequence(d)
+        return c
+
+    def _tell_sequence(self, d: Path) -> None:
+        """Moves the chain of the sequence whose joint this job makes (job.json `joint_of`), when it waits for this
+        job. In a thread of its own: the caller may hold that chain's lock (runner/joints.py reads a joint's job while
+        it does)."""
+        of = (read_json(d / "job.json") or {}).get("joint_of")
+        if not of:
+            return
+        up = next(self.settings.runs.glob(f"*/studio/{of['job']}/job.json"), None)
+        c = chain.read_chain(up.parent) if up else None
+        if up is None or c is None or c["state"] != "running" or c["cursor"] >= len(c["steps"]):
+            return
+        if c["steps"][c["cursor"]].get("job") == d.name:
+            threading.Thread(target=self.advance_chain, args=(up.parent,), daemon=True).start()
 
     def finalize(self, d: Path, rid: str, rc: int | None) -> Json | None:
         """Writes the terminal state of a record from its exit code (None: unknown, after a restart) and its files."""

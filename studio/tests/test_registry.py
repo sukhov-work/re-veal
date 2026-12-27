@@ -24,6 +24,7 @@ from reveal_studio.registry.hints_look import HINTS as LOOK_HINTS
 from reveal_studio.registry.hints_marks import HINTS as MARKS_HINTS
 from reveal_studio.registry.hints_pair import HINTS as PAIR_HINTS
 from reveal_studio.registry.hints_pick import HINTS as PICK_HINTS
+from reveal_studio.registry.hints_sequence import HINTS as SEQUENCE_HINTS
 from reveal_studio.registry.hints_shell import HINTS as SHELL_HINTS
 from reveal_studio.registry.hints_start import HINTS as START_HINTS
 from reveal_studio.registry.loop import LOOP_STAGES, STAGE_ORDER
@@ -181,7 +182,7 @@ def test_the_hint_tables_are_disjoint_and_merged_into_one() -> None:
     # 2026-12-27: the file dialog's (hints_pick.py), then the editor's (hints_editor.py),
     # the marks' (hints_marks.py), the first cut's (hints_start.py) and the director's (hints_look.py)
     tables = (LOOP_HINTS, PAIR_HINTS, DIRECTOR_HINTS, SHELL_HINTS, ALIGN_HINTS, PICK_HINTS, EDITOR_HINTS, MARKS_HINTS)
-    tables += (START_HINTS, LOOK_HINTS)
+    tables += (START_HINTS, LOOK_HINTS, SEQUENCE_HINTS)  # the sequence's (hints_sequence.py), 2026-12-27
     assert len(HINTS) == sum(len(t) for t in tables)
     assert set(HINTS) == set().union(*tables)
     assert all(HINTS[k] is LOOP_HINTS[k] for k in LOOP_HINTS)

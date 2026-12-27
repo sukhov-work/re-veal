@@ -64,6 +64,8 @@ def look_at(settings: Settings, d: Path, job: Json, keys: list[str], at: float) 
         return {"what": "draft"}
     if flow == "director":
         return _frames_of(settings, d, job, key, at)
+    if flow == "sequence":  # a trim, a hold, an item more: the timeline has it already
+        return _wait("length")
     return _leg_of(settings, d, job, keys) if flow == "loop" else _wait("whole")
 
 

@@ -57,7 +57,7 @@ function detailWords(s){const d=String(s.detail||'');if(s.state==='none')return 
 // photos show what it is done to.
 const SHOWN_PHOTO=/\.(jpe?g|png|webp|bmp|tiff?)$/i;
 function photoUrl(v,i){return v.job.adopted||!SHOWN_PHOTO.test(((v.job.inputs[i]||{}).name)||'')?null:'/api/jobs/'+encodeURIComponent(v.job.id)+'/photo/'+i+'.jpg';}
-function photoFigures(v,words){return '<div class="photos">'+v.job.inputs.slice(0,10).map((i,k)=>{const u=photoUrl(v,k),w=words?words[k]:'still '+k;return '<figure>'+(u?'<img src="'+esc(u)+'" alt="'+esc(w)+'">':'<div class="nopic muted">This format shows after the first run.</div>')+'<figcaption><b>'+esc(w)+'</b> <span class="muted">'+esc(i.name)+'</span></figcaption></figure>';}).join('')+'</div>';}
+function photoFigures(v,words){const own=(FLOW_UI[v.job.flow]||{}).figures;if(own)return own(v);return '<div class="photos">'+v.job.inputs.slice(0,10).map((i,k)=>{const u=photoUrl(v,k),w=words?words[k]:'still '+k;return '<figure>'+(u?'<img src="'+esc(u)+'" alt="'+esc(w)+'">':'<div class="nopic muted">This format shows after the first run.</div>')+'<figcaption><b>'+esc(w)+'</b> <span class="muted">'+esc(i.name)+'</span></figcaption></figure>';}).join('')+'</div>';}
 // a stage whose flow registers no panel for it: its sentence (the inspector holds its knobs, record and command)
 function plainPanel(s){return '<p class="muted">'+esc(s.what)+'</p>';}
 // the registration, readers and probe panels: the tables beside the viewer when the window is wide, else under it

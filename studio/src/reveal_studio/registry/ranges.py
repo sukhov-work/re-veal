@@ -130,11 +130,19 @@ ALIGN_RANGES: list[Range] = [
     _r("finish.field", 0, 200, 10, "e_recipes_pairs.md E row 54: 0 is the fit alone, 200 accepted on two walls"),
 ]
 
+SEQUENCE_RANGES: list[Range] = [
+    # keys of the sequence's plan (registry/sequence.py PLAN_KEYS); where a trim ends is the clip's to say
+    _r("items[*].hold_s", 0.1, 10, 0.1, "a choice of this table: no hold of a photo in a sequence was graded yet"),
+    _r("joints.*", 0.1, 10, 0.1, f"{PAIRS}.1: 0.1 to 10, a transition's seconds"),
+    _r("render.crf", 0, 40, 1, "registry/sequence.py: 0 to 40"),
+]
+
 RANGES: dict[str, list[Range]] = {
     "loop": LOOP_RANGES,
     "pair": PAIR_RANGES,
     "director": DIRECTOR_RANGES,
     "align": ALIGN_RANGES,
+    "sequence": SEQUENCE_RANGES,
 }
 
 

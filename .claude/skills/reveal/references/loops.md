@@ -351,3 +351,12 @@ lists every plan under `plans/loops/`, and its integration test refuses keys its
 schema holds `rife_scale`, `rife_scales` and `leg_anchors`, and `snowman_c3.json` and `snowman_c4.json` lie under
 `plans/loops/` (they lay under `plans/pins/` until then). The registry holds
 the bars of §6 and seven rulings; a search of `studio/src/reveal_studio/` found no table of the recipes of §4.
+Amended 2026-12-27 (commit a337c86): that table exists now. Under `studio/src/reveal_studio/registry/`, `recipes.py` holds
+eight loop recipes with their triggers and start values, and `faults.py` 42 loop faults with what was done. `rulings.py` holds
+the rulings of §3 and §5, some under a condition; a ruled value warns and is never refused. A first cut in the studio runs
+the prep, a plan by recipe and a 480 px draft (`STUDIO.md §13`). A session still does by hand:
+- the pin of one subject over many photos, with its readers' contact points (`loop_pin.py`); the recipe waits for it;
+- the crop and the tone match of a wide still (`loop_develop.py --wide --ref`).
+Points on a leg can be painted in the studio. The new plan key `curve` on a leg, `[[u, t], ...]`, sets its pace in place of
+`ease`: `u` is the share of the leg's frames, `t` how far the change has come. `morph`, `snap`, `cut`, `rewind` and `slices`
+refuse it (`plans/loops/SCHEMA.md`, section 2026-12-27; `research/2026-12-27/agents/e_bc_leg_curve.md`).

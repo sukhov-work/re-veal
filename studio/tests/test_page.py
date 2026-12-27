@@ -30,7 +30,7 @@ def groups_of(flow: str) -> list[tuple[str, list[str]]]:
     return [(g[0], g[1]) for g in json.loads(m.group(1).replace("'", '"'))]
 
 
-@pytest.mark.parametrize("flow", ["loop", "pair", "director", "align"])
+@pytest.mark.parametrize("flow", ["loop", "pair", "director", "align", "sequence"])
 def test_every_stage_stands_in_one_group_or_rides_its_parent(flow: str) -> None:
     """Mutation: 'plan' dropped from the loop's Make group (its tile vanishes from the compact strip), or a stage named
     twice."""
@@ -44,7 +44,8 @@ def test_one_amber_button_a_screen() -> None:
     """The next bar draws the amber button of a job's screen, and each start form its own. Mutation: `btn primary` put
     back on a panel's button (the plan's save, the grade's save, the graph's yes)."""
     found = {n: t.count("btn primary") + t.count("' primary'") for n, t in JS.items()}
-    assert {n: c for n, c in found.items() if c} == {"next": 1, "look": 2, "pair": 1, "director": 1, "align": 1}
+    want = {"next": 1, "look": 2, "pair": 1, "director": 1, "align": 1, "sequence": 1}
+    assert {n: c for n, c in found.items() if c} == want
     assert (WEB / "index.html").read_text().count("btn primary") == 2
 
 
@@ -709,3 +710,91 @@ def test_every_setting_says_what_it_acts_on() -> None:
     assert m
     kinds = {x.split(":")[0] for x in m.group(1).split(",")}
     assert kinds <= set(ITEM_KINDS) and {"hold", "leg", "chain", "beat", "transition"} == kinds
+
+
+# ---------------------------------------------------------------- the sequence flow (2026-12-27)
+
+
+def test_a_sequence_starts_from_files_he_picks_and_shows_their_order() -> None:
+    """Mutation: the dialog that takes one file, a field for a path, or the list of names left out."""
+    sq = JS["sequence"]
+    pick = sq.split("PICKS.sqFiles=")[1].split(";")[0]
+    assert "kind:'photo_or_clip',multiple:true" in pick and "after:sqPicked" in pick
+    form = body_of("sequence", "sqFormHTML")
+    assert "pickField('sqFiles'" in form and 'id="sqList"' in form and form.count("<input") == 1  # the name alone
+    assert "o.multiple?r:[r[i]]" in JS["home"]  # "used before" fills in every file again
+
+
+def test_both_presses_of_a_sequence_start_its_chain() -> None:
+    """A bare render would join what is there. Mutation: either press sent to `work/render`."""
+    acts = body_of("sequence", "sqActs")
+    assert "sqMake('first_cut')" in acts and "sqMake('full')" in acts and "startRun(" not in JS["sequence"]
+    assert "'/chain',{kind}" in body_of("sequence", "sqMake") and "await workSync();" in body_of("sequence", "sqMake")
+    assert "'pair','director','sequence'].includes(v.job.flow)" in body_of("changes", "workRow")
+
+
+def test_a_joint_leads_to_its_job_and_that_job_back() -> None:
+    """Mutation: the way back drawn for every job, or a joint's job left in the rail."""
+    assert 'id="sqBack"' in (WEB / "index.html").read_text() and "b.hidden=!of" in body_of("sequence", "sqHead")
+    assert "sqHead(v);" in body_of("strip", "openJob") and "goJob(of.job)" in body_of("sequence", "sqGoBack")
+    assert "jobs.filter(j=>!j.joint_of)" in body_of("rail", "jobGroups")
+    assert "(j.clip||{}).job||j.job" in body_of("sequence", "sqGoJoint")
+
+
+def test_the_panel_of_an_item_posts_the_timelines_own_change() -> None:
+    """One change for a drag, a slider and a typed number. Mutation: a path written by the page for a trim or a hold, or
+    the seconds of a frame count (`[` then asks for 0.8 of a frame)."""
+    wire = body_of("sequence", "sqWire")
+    assert "tlSend([tlChange(h,x)])" in wire and "sqHold:e.length,sqIn:e.start,sqOut:e.end,sqSec:e.length" in wire
+    assert "h.unit==='frames'?1:1/(h.frames_per_unit||1)" in body_of("timeline", "tlTrim")
+    assert "if(flowUI().props)return flowUI().props(v,it);" in body_of("editor", "edProps")
+
+
+def test_a_press_that_leaves_a_changed_field_is_not_lost() -> None:
+    """He types a length and presses "a plain cut here" or "render a 480 draft". The field's change drew the panel again
+    under the press (from 40 ms), or was on its way when the press came: 9 of 9 presses were dropped in a real browser,
+    2026-12-27. No test runs the page, so this holds the three parts. Mutations: the change sent while the pointer is
+    down, a press that does not wait for it, or a refused change that lets the press go on."""
+    sq = JS["sequence"]
+    post = body_of("sequence", "sqPost")
+    assert "if(SQP.down){" in post and "wkOf(jid).busy" in post  # one request at a time (changes.js workPost)
+    assert "sqPost(()=>tlSend([tlChange(h,x)]))" in body_of("sequence", "sqWire")
+    assert "sqPost(()=>tlSend([{target:'plan',path:'/joints/'+id" in body_of("sequence", "sqAsk")
+    assert "const b=(SQP.held||SQP.out)&&e.target.closest('button');if(!b)return;" in sq
+    assert "e.stopImmediatePropagation();" in sq and "ok!==false&&document.querySelector(at)" in sq
+    assert "return ok;}" in body_of("timeline", "tlSend")
+
+
+def test_a_change_of_the_sequence_asks_for_the_job_again_at_once() -> None:
+    """The timeline had the new order at once and the job's view after up to 5 s, so the joint that a move had made
+    showed no settings, and "show the whole clip" counted the items of the old order. Mutations: the view left to the
+    poll, or an item's place read from it."""
+    take = JS["sequence"].split("WORK_FLOW.sequence=")[1].split("\n")[0]
+    assert "if(was&&!wkSame(was,W.plan))" in take and "openJob(v.job.id,true)" in take
+    assert "const i=sqPlace(x.id)" in body_of("sequence", "sqProps")
+    assert "(wk().plan||{}).items" in body_of("sequence", "sqPlace")
+
+
+def test_a_length_that_was_not_made_is_said_in_the_bar() -> None:
+    """The server keeps the transition as it was (state `short`). Mutation: the row left out, so the bar says that the
+    draft is ready."""
+    row = body_of("sequence", "sqNext")
+    assert "s.joints.find(j=>j.state==='short')" in row and row.index("'short'") < row.index("'The draft is ready.'")
+
+
+def test_a_failed_draft_of_a_sequence_is_said_while_changes_wait() -> None:
+    """A sequence takes its changes with the last step, so they still wait when a transition fails before it. Mutation:
+    the row that speaks of the waiting change alone (the reason then stands in no place of the page)."""
+    row = body_of("changes", "chainRow")
+    assert "const told=v.job.flow==='sequence'&&c.state==='failed';" in row
+    assert "workWaits(v,'render')&&!told)return row;" in row
+
+
+def test_the_page_says_what_a_join_leaves_out() -> None:
+    """The brief: motion that stops at a joint, sound, uneven times and HDR are said where he meets them. Mutation: the
+    notes left out of an item or a joint, or a note the server names and the page has no sentence for."""
+    assert {"note.sound", "note.hdr", "note.uneven", "note.damaged", "note.untried", "note.raw", "note.motion"} <= set(
+        PLAN_HINTS
+    )
+    assert "sqNotes(['note.motion'])" in body_of("sequence", "sqJointProps")
+    assert "sqNotes(x.notes||[])" in body_of("sequence", "sqProps")

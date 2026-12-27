@@ -10,6 +10,7 @@ from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, now_iso, read_json, rel, sha256_file, write_json
 from reveal_studio.registry.rulings import plan_hits, stage_warnings
 from reveal_studio.registry.schema import NAME_RE, validate_plan
+from reveal_studio.registry.sequence import validate_sequence_plan
 from reveal_studio.registry.signals import signals_for
 
 
@@ -25,7 +26,15 @@ def frozen_dir(settings: Settings, flow: str = "loop") -> Path:
 
 def resolve_plan(settings: Settings, d: Path | None, ref: Any, flow: str = "loop") -> Path:
     """`job:<name>` (a plan saved in the job `d`) or `frozen:<name>` (the flow's frozen folder: the loop's
-    scripts/research/plans/loops/<name>.json, the director's scripts/research/plans/<name>.json)."""
+    scripts/research/plans/loops/<name>.json, the director's scripts/research/plans/<name>.json). A sequence is of one
+    job's files, so it has no frozen plan."""
+    if flow == "sequence":
+        if d is None or not isinstance(ref, str) or not ref.startswith("job:") or not NAME_RE.match(ref[4:]):
+            raise StudioError("a version of the sequence is job:<name>", 400)
+        own = d / "plans" / f"{ref[4:]}.json"
+        if not own.exists():
+            raise StudioError(f"no plan {rel(own, settings.root)}", 404)
+        return own
     folder = frozen_dir(settings, flow)
     if not isinstance(ref, str) or ":" not in ref:
         raise StudioError(
@@ -65,7 +74,7 @@ def validate_director_plan(plan: Any) -> None:
 AUTHORS = ("owner", "session", "generator", "director")
 """Who wrote a saved plan (STUDIO.md §4): his edit on the page, the session's or a test's, a script's, the director's
 (the Claude run whose changes he applied, 2026-12-27)."""
-VALIDATORS = {"loop": validate_plan, "director": validate_director_plan}
+VALIDATORS = {"loop": validate_plan, "director": validate_director_plan, "sequence": validate_sequence_plan}
 """The plan validator per flow, read by save_plan from the job's flow."""
 
 

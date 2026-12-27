@@ -24,6 +24,7 @@ from reveal_studio.jobs.records import record_dir
 from reveal_studio.jobs.store import create_job, job_dirs, load_job
 from reveal_studio.media.pictures import frames_dir, photo_picture, thumb_path
 from reveal_studio.registry.flows import stage_def
+from reveal_studio.registry.hints_sequence import say
 from reveal_studio.runner.improve import ask
 from reveal_studio.server import (
     routes_align,
@@ -33,6 +34,7 @@ from reveal_studio.server import (
     routes_pair,
     routes_preview,
     routes_proposals,
+    routes_sequence,
     routes_start,
     routes_timeline,
 )
@@ -167,6 +169,7 @@ def post_job(h: Handler, m: re.Match[str], body: Json) -> None:
         a=body.get("a"),
         b=body.get("b"),
         pair=body.get("pair"),
+        files=body.get("files"),
     )
     h._send(201, {"id": job["id"], "job": job})
 
@@ -208,6 +211,8 @@ def post_plan(h: Handler, m: re.Match[str], body: Json) -> None:
 
 def post_request(h: Handler, m: re.Match[str], body: Json) -> None:
     d, job = load_job(h.app.settings, m.group(1))
+    if job["flow"] == "sequence":  # its transitions are looked at in their own jobs
+        raise StudioError(say("sequence.one_at_a_time"), 400)
     h._send(201, ask(h.app.runner, d, job, m.group(2), body))
 
 
@@ -274,6 +279,7 @@ FLOW_ROUTES: list[Route] = (
     + routes_preview.ROUTES
     + routes_proposals.ROUTES
     + routes_start.ROUTES
+    + routes_sequence.ROUTES
 )
 ROUTES: list[Route] = [r for r in CORE if r not in FALLBACKS] + routes_edit.ROUTES + FLOW_ROUTES + FALLBACKS
 

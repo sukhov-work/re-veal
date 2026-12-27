@@ -80,3 +80,12 @@ Edit-only.
 - No test runs the page's JavaScript. Text tests hold what a later edit could drop, each with its mutation applied to a copy, and a drive with real clicks on a clone of the repo proves the behaviour. The drive found two defects that reading had not.
 - An acceptance line written weeks before is measured again before it is pinned. Of section 14's lines one rule fired on a correct pair, four md5s held for pixels only, and one reading had no definition.
 - The reviews, the critique and the documents start from a commit, never from a moving tree, and the fix round follows them. A document that quotes a count gives its commit or its date, so the refresh after the fix round knows what moved.
+
+## What the editor session taught the routine (2026-12-27)
+- A builder's report and its brief live in the tracked folder `.claude/claude-docs/research/<date>/agents/`, from the first line on. The owner deleted two run folders at 15:20 while seven builders worked, with every report in them, and 20 files were rebuilt from the transcripts (`RECOVERY.md` there). Pictures of his photos stay out of a tracked folder: they go to `benchmarks/runs/<date>/studio/agents/pictures/<name>/`. This replaces the place named under "Routing" above.
+- Each agent has a subfolder of its own name in the scratch folder. A copy for mutations holds real files and no link into the repo: one mutation went through a linked `scripts/` into the real file, and one builder's copy was overwritten by another's.
+- A builder fills its report as it goes. The builder of the sequence flow ran out of room at its last step and left the gates and the processes as placeholders. A second agent took over from the report and the tree, and began with the gates (`e_b5c_sequence_verify.md`).
+- The acceptance drives run between two waves. They were skipped here, because the second wave was editing already. The anchors were then checked one by one by three agents, and the moved pins of the pair and director drives stood unrun until the end of the second wave.
+- An acceptance test that skips on a changed md5 turns nothing red: the director drive pinned the renderer's old md5. Whoever changes a script moves its pin, and the run is read for skips.
+- Reviewers read and serve a frozen worktree of the commit (`git worktree`, `PYTHONPATH`, a port and a lock of their own) while a builder edits the live tree. Two servers on one run folder still move each other's chains.
+- A time in a brief or a report is read from `date`, never guessed.

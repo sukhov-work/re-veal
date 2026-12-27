@@ -29,6 +29,7 @@ from reveal_studio.views import director as director_views
 from reveal_studio.views import job as job_views
 from reveal_studio.views import pair as pair_views
 from reveal_studio.views import render as render_module
+from reveal_studio.views import sequence as sequence_views
 from reveal_studio.views import tiles_loop
 from reveal_studio.views.base import TileContext, base_render_view
 from reveal_studio.views.job import job_row, job_view, record_view, stage_views
@@ -572,6 +573,7 @@ def test_the_render_view_dispatches_by_flow() -> None:
         "pair": pair_views.render_view,
         "director": director_views.render_view,
         "align": align_views.render_view,
+        "sequence": sequence_views.render_view,
     } == render_module.RENDER_VIEWS
 
 

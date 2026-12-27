@@ -34,7 +34,7 @@ testing · naming · error-handling · verify · contracts). Known debt lives in
 
 | Generic term | In this repo |
 |---|---|
-| **artifact** | a section of `reveal.py` or `transitions.py` (the `# ----` blocks mapped in `conventions/architecture.md`), a lettered section of `harness.py` or `transitions_harness.py`, a module of `studio/src/reveal_studio/` with its test (`conventions/studio.md`), a doc |
+| **artifact** | a section of `reveal.py` or `transitions.py` (the `# ----` blocks mapped in `conventions/architecture.md`), a lettered section of `harness.py` or `transitions_harness.py`, a module of `studio/src/reveal_studio/` with its test (`conventions/studio.md`); since 2026-12-27 also a recipe row or a fault row (`registry/recipes.py`, `registry/faults.py`) and a chain, the runs one press starts (`runner/chain.py`); a doc |
 | **gate** | Gate 0 `py_compile` (the four tool files plus the bench and research scripts touched) · Gate 1 `harness.py` (count in `HANDOFF.md §7`) · Gate 1b `transitions_harness.py` (count in `TRANSITIONS.md §5`) · Gate 2 `reveal.py check` + `transitions.py check` · Gate 3 `make -C studio qa` (ruff, mypy strict, the unit tests, import-linter, deptry, vulture, pip-audit, radon, the prose check; `make -C studio test` adds the integration layer) |
 | **verify** | harnesses green, then a catalogued real pair (`fixtures/MANIFEST.md`) through `align` or the page with `metrics.json` quoted, or through `transitions.py pair` with `report.json` quoted and the strip looked at; for the studio, `make -C studio acceptance` (the owner's stills through the served page: the a2 md5 c302623f… reproduced) and the routine of `references/studio.md` before his eye |
 | **live drive** | `reveal.py align` on a real pair, or the served page (`conventions/verify.md`); the studio served on a free port with its own lock path (`reveal-studio serve --port <free> --lock <tmp> --no-browser`), never on the owner's 8380 |
@@ -72,9 +72,9 @@ order ⇒ **Audit**, not Review.
 
 | Tier | Trigger | What runs |
 |---|---|---|
-| **Quick** | one section; "see if…"; a one-function fix; a constant; a new transitions preset (a `PRESETS` entry + one section-F assertion); a studio hint, chip or knob default | No fan-out. Inline evidence. One refutation attempt. Inline answer. |
+| **Quick** | one section; "see if…"; a one-function fix; a constant; a new transitions preset (a `PRESETS` entry + one section-F assertion); a studio hint, chip or knob default; a recipe or fault row with its source and its test | No fan-out. Inline evidence. One refutation attempt. Inline answer. |
 | **Standard** | one pipeline stage plus its harness section; a normal plan slice; a new video style; a new transitions style (an `iter_frames` branch + a decoded-mp4 observable); a measured performance pass on one stage; a studio stage, panel, route or view (one module and its test) | Fan out only on real gaps (memory/docs first). Standard gate. |
-| **Deep** | a new matching mode or estimator (touches ladder + arbitration + harness + page + CLI); a residual-field change; a new correspondence method, dense matcher or generative backend in `transitions.py` (weights, device, offline proof); a doc critique; a new studio flow, a change to the runner's rules or the job folder layout; "very heavy" | Full fan-out + escalation (see Heavy-task escalation). Full gate. |
+| **Deep** | a new matching mode or estimator (touches ladder + arbitration + harness + page + CLI); a residual-field change; a new correspondence method, dense matcher or generative backend in `transitions.py` (weights, device, offline proof); a doc critique; a new studio flow, a change to the runner's rules or the job folder layout; a new target of a change (`jobs/changes.py`) or kind of chain; "very heavy" | Full fan-out + escalation (see Heavy-task escalation). Full gate. |
 
 Calibrate silently and record the tier as a tag in the DECISIONS line (`[tier: Standard]`). Two
 failure shapes: ballooning a "see if" into an XL apparatus; under-scoping a Deep task into a thin pass.
@@ -356,3 +356,6 @@ remain the OUTER loop; the engine's gate complements them, never replaces them.
 | A studio change on the retired script, or a page sentence no test checks | The package under `studio/` with its test; the hints table (the prose test runs the checker over every sentence) |
 | A studio server started on the owner's port 8380 for a drive | A free port with its own `--lock` path; the owner's server is his to close |
 | A UI change shown to the owner after `make qa` alone | The routine of `references/studio.md`: the acceptance drive, the Fable review, the critique with the detector at 0, the prose pass |
+| A report, or a brief for the next agent, kept only in a run folder | The tracked `research/<date>/agents/`; the owner may delete a run folder at any time, and did so with every report of the day in it (2026-12-27) |
+| A copy of the tree for mutations that holds a link into the repo | Real copies only: through a linked `scripts/` four mutations stood in the real file (2026-12-27) |
+| A picture of his photos in a tracked folder | `benchmarks/runs/<date>/studio/agents/pictures/`, which is gitignored; a report names it by path |

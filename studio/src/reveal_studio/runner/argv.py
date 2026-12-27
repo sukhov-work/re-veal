@@ -1,8 +1,8 @@
 """From a stage and its knobs to the argv of its script: knobs coerced, flags, the output and its .part twin.
 
 argv_for dispatches: a shared stage (registry/common.py) to runner/argv_common.py, any other stage to its job's flow
-module (argv_loop.py, argv_pair.py, argv_director.py, argv_align.py), each holding one function per script stage. The
-loop's script flags are probed from `loop_seq.py --help` at start (ScriptFlags).
+module (argv_loop.py, argv_pair.py, argv_director.py, argv_align.py, argv_sequence.py), each holding one function per
+script stage. The loop's script flags are probed from `loop_seq.py --help` at start (ScriptFlags).
 """
 
 from __future__ import annotations
@@ -183,7 +183,7 @@ ArgvFn = Callable[[Settings, ScriptFlags, Json, Path, Json, Json, Path], Argv]
 def builder_of(flow: str, name: str) -> ArgvFn:
     """The argv function of a stage: the shared stage's of that name, else the job's flow module's."""
     # imported here: each flow module imports ScriptFlags, flags_of and the script names from this module
-    from reveal_studio.runner import argv_align, argv_common, argv_director, argv_loop, argv_pair
+    from reveal_studio.runner import argv_align, argv_common, argv_director, argv_loop, argv_pair, argv_sequence
 
     if name in argv_common.ARGV:
         return argv_common.ARGV[name]
@@ -192,6 +192,7 @@ def builder_of(flow: str, name: str) -> ArgvFn:
         "pair": argv_pair.argv_for,
         "director": argv_director.argv_for,
         "align": argv_align.argv_for,
+        "sequence": argv_sequence.argv_for,
     }
     if flow not in flows:
         raise StudioError(f"no argv for the {flow} flow", 501)

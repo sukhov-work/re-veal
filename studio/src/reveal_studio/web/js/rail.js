@@ -7,7 +7,7 @@ Object.assign(S,{openGroups:{},filter:'',jobTab:null,stands:{}});
 // same name (2026-12-27). `tops` holds the newest job of each flow, the newest first; the group with the newest job is on top.
 // The rail and the start screen draw the same groups; GET /api/jobs holds every field.
 function jobStamp(j){return String(j.created||'');}
-function jobGroups(jobs){const by=new Map();jobs.slice().sort((a,b)=>jobStamp(a)<jobStamp(b)?1:-1).forEach(j=>{const k=j.seq;if(!by.has(k))by.set(k,{key:k,seq:j.seq,jobs:[],tops:[],rest:[]});const g=by.get(k);(g.tops.some(x=>x.flow===j.flow)?g.rest:g.tops).push(j);g.jobs.push(j);});return [...by.values()];}
+function jobGroups(jobs){const by=new Map();jobs.filter(j=>!j.joint_of).sort((a,b)=>jobStamp(a)<jobStamp(b)?1:-1).forEach(j=>{const k=j.seq;if(!by.has(k))by.set(k,{key:k,seq:j.seq,jobs:[],tops:[],rest:[]});const g=by.get(k);(g.tops.some(x=>x.flow===j.flow)?g.rest:g.tops).push(j);g.jobs.push(j);});return [...by.values()];}
 function jobDay(j){return jobStamp(j).slice(0,16).replace('T',' ');}
 // Where a job stands. GET /api/jobs says nothing of an alignment or of a still that would not line up, so the rail read "no
 // render yet" for a refused pair and a calm count beside a red bar (the critique of 2026-12-26, 18; T149). A flow's `stands`

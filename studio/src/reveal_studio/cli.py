@@ -140,6 +140,9 @@ def flow_rows(settings: Settings) -> list[str]:
         _script_row("fixture copy", s.fixture_import, root),
         _script_row("wall pairs", s.wall_pairs, root),
         _script_row("second look", s.second_look, root),
+        _script_row("regions", s.select_region, root),
+        _script_row("marks", s.marks_to_layers, root),
+        _script_row("join clips", s.join_clips, root),
         f"{'claude':<13} {'MISSING: ' + no_claude(s) if no_claude(s) else s.claude}",
     ]
     plans = len(list(s.director_plans.glob("*.json"))) if s.director_plans.is_dir() else 0

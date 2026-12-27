@@ -14,6 +14,7 @@ from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.flows import ALL_FLOWS
 from reveal_studio.registry.ranges import RANGES, Range, ranges_view
 from reveal_studio.registry.schema import PLAN_SCHEMA
+from reveal_studio.registry.sequence import PLAN_KEYS
 
 ROWS = [(flow, r) for flow, rows in RANGES.items() for r in rows]
 SETS = {r["hint"]: r for r in SET_KEYS if not r["readonly"]}
@@ -24,7 +25,7 @@ def settings_of(flow: str) -> dict[str, dict[str, Any]]:
     out = {f"{s['name']}.{k['key']}": k for s in ALL_FLOWS[flow]["stages"] for k in s["knobs"]}
     if flow == "loop":
         out |= {e["path"]: dict(e) for e in PLAN_SCHEMA}
-    return out | (SETS if flow == "director" else {})
+    return out | (SETS if flow == "director" else PLAN_KEYS if flow == "sequence" else {})
 
 
 def numbers(x: Any) -> list[float]:
@@ -65,7 +66,7 @@ def test_a_range_the_registry_states_is_repeated_as_it_is() -> None:
             assert key in rows, f"{flow}: {key} states a range and has no row"
             assert [rows[key]["min"], rows[key]["max"]] == entry["range"], key
             assert rows[key].get("by_mode", {}) == (entry.get("range_by_mode") or {}), key
-    assert stated == 1 + 5 + 2 + 8  # the loop's schema, the pair, the director's table, align
+    assert stated == 1 + 5 + 2 + 8 + 1  # the loop's schema, the pair, the director's table, align, the sequence
 
 
 def test_no_key_has_two_rows() -> None:
@@ -84,7 +85,12 @@ def test_every_setting_the_editor_shows_says_what_it_acts_on() -> None:
     turns this red."""
     assert {e["path"] for e in PLAN_SCHEMA} <= set(AFFECTS["loop"])
     assert set(SETS) <= set(AFFECTS["director"]) and len(SETS) == 104
-    for flow, stages in {"loop": ("render",), "pair": ("render",), "align": ("align", "render", "finish")}.items():
+    for flow, stages in {
+        "loop": ("render",),
+        "pair": ("render",),
+        "align": ("align", "render", "finish"),
+        "sequence": ("render",),
+    }.items():
         knobs = {k for k in settings_of(flow) if k.split(".")[0] in stages and "[" not in k}
         assert knobs <= set(AFFECTS[flow]), flow
     assert {k for k in settings_of("director") if k.startswith("render.")} - set(AFFECTS["director"]) == {"render.set"}

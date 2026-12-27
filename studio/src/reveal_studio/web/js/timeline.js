@@ -69,7 +69,7 @@ function tlBar(v){const n=tlClip(),m=TL.model,N=m?m.frames:n;
 // The structure's buttons: what adds a bar stands over the timeline; what changes the chosen one stands under its name in the
 // properties, so a choice never moves the picture. The model says what an item may take.
 function tlOpBtn(op,label,hint,on){return ((TL.model||{}).ops||[]).includes(op)&&on?'<button class="btn" data-op="'+op+'" data-hint="'+hint+'">'+label+'</button>':'';}
-function tlAdds(){return tlOpBtn('add_hold','+ hold','control.tl_add_hold',true)+tlOpBtn('add_leg','+ transition','control.tl_add_leg',true);}
+function tlAdds(){return tlOpBtn('add_hold','+ hold','control.tl_add_hold',true)+tlOpBtn('add_leg','+ transition','control.tl_add_leg',true)+(flowUI().adds&&!tlBaseDiffers()?flowUI().adds():'');}
 function tlOps(it){const e=it.edit||{},h=tlOpBtn('split','split','control.tl_split',e.split)+tlOpBtn('duplicate','duplicate','control.tl_duplicate',e.duplicate)+tlOpBtn('remove','remove','control.tl_remove',e.remove)+(tlAlone(it)?'<button class="btn" data-tl="part" data-hint="control.tl_part">render this part</button>':'');return (h?'<div class="ed-acts">'+h+'</div>':'')+tlPace(it);}
 // One leg alone gives the same pixels as in the whole clip, less the plan's effects, which run over all of it. A leg that
 // reads the frames before it cannot stand alone.
@@ -153,11 +153,12 @@ async function tlDrop(d,it,ed){TL.sel=it.id;
  const cs=[tlChange(d.h,d.now)];if(d.end==='body')cs.push(tlChange(ed.end,tlRound(ed.end,ed.end.value+(d.now-d.h.value))));await tlSend(cs);}
 function tlChange(h,to){return Object.assign({},h.change,{to});}
 // The bar keeps the length it was given until the server's model has it. A refusal puts it back and says why.
-async function tlSend(cs,quiet){const ok=await tlKeep(cs,quiet);TL.drag=TL.nudge=null;if(!ok)tlDraw();await tlLoad(true);edTab('properties');}
+async function tlSend(cs,quiet){const ok=await tlKeep(cs,quiet);TL.drag=TL.nudge=null;if(!ok)tlDraw();await tlLoad(true);edTab('properties');return ok;}
 async function tlKeep(cs,quiet){const W=wk();if(W.off){setMsg('Not kept: '+W.off,'bad');return false;}const ok=await workPost(cs,{loud:true,quiet});if(!ok&&W.held)W.held=null;return ok;}
 // `[` and `]`: the selected item one frame shorter or longer; the presses of one moment make one change
 let tlTimer=0;
-function tlTrim(d){const it=tlSel(),ed=it&&it.edit,h=ed&&(ed.length||ed.end);if(!h||TL.drag||tlBaseDiffers())return;const one=1/(h.frames_per_unit||1),from=TL.nudge?TL.nudge.now:h.value,now=+Math.min(Math.max(h.max??1e9,h.value),Math.max(h.min??0,from+d*one)).toFixed(4);if(now===from)return;
+function tlTrim(d){const it=tlSel(),ed=it&&it.edit,h=ed&&(ed.length||ed.end);if(!h||TL.drag||tlBaseDiffers())return;// a clip's own frames are whole, whatever the rate of the joined clip
+ const one=h.unit==='frames'?1:1/(h.frames_per_unit||1),from=TL.nudge?TL.nudge.now:h.value,now=+Math.min(Math.max(h.max??1e9,h.value),Math.max(h.min??0,from+d*one)).toFixed(4);if(now===from)return;
  TL.nudge={id:it.id,end:ed.length?'length':'end',h,now};tlPaint();const b=document.querySelector('#edTime [data-item="'+CSS.escape(it.id)+'"]'),r=b.getBoundingClientRect();tlSay(TL.nudge,r.right,r.top);clearTimeout(tlTimer);tlTimer=setTimeout(async()=>{const n=TL.nudge;tlQuiet();if(n)await tlSend([tlChange(n.h,n.now)]);},450);}
 
 // ------------------------------------------------------------------ the pace of a leg, drawn in its bar

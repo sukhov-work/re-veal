@@ -22,9 +22,13 @@ Reveal aligns an AFTER photo onto a BEFORE photo and shows the pair behind a com
 
 Since 2026-12-26 the studio is one page for four tasks: line up a before and an after, make a loop, turn one photo into another, direct a planned clip. The first brings Reveal's own features to the studio: the slider, the fine-tuning by hand, the exports. It also lines up a subject that was painted over, by its surface ("all 3 variants look amazing", the wall pairs, 2026-11-18). His order for the page on 2026-12-26: "make it intuitive and straightforward ( without loosing functions)".
 
+Since 2026-12-27 the studio is an editor. It was built from his order of that day, which calls the studio of the day before a "very complex metadata viewer and previewer"; he has seen none of it (`STUDIO.md §13`, commit a337c86). He picks files in the system's dialog, and one press makes a first cut that names its technique and the numbers behind it. A timeline sits under the picture; the length, the pace and the settings of each part are changed on it and beside it. The director looks at a clip and proposes changes, and one press applies them. He paints marks on the photos to say what becomes what. A fifth task joins photos and clips into one sequence; it stands uncommitted. For a before and after, and for two unrelated photos, the critique of that evening says that the editor does not work as a tool yet (`e_critique.md`).
+
 ## Positioning
 
 Every pixel comes from the owner's own photographs; nothing is generated except declared helpers (in-between frames inside a matte, a keyframe on the remote box) under his 2026-09-29 conditions. Every run is reproducible from a plan file plus the renderer's version (md5s recorded), offline on the laptop, and judged by measures on the decoded clip before his eye sees it.
+
+This still holds with the editor of 2026-12-27, with one exception to "offline". On his press the director's look sends material to Anthropic: frames of the clip, reduced copies of the photos, the pictures of his marks, and the job's settings and plan (`AGENTS.md`). A first cut and a preview draw from his photographs alone, with the same helpers. The record of each clip keeps its plan or its settings and the md5 of the script that made it.
 
 ## Operating Context
 
@@ -38,6 +42,19 @@ The owner asks for a transition or a loop in words; the session registers the ph
 - Permanently out (`AGENTS.md`): LoFTR, GPU inference for Reveal, a settings file, ffmpeg xfade, dense residual flow in the alignment output, a pixel-similarity score term, lazy model download at runtime.
 - Terminology: a pair (two photos), a sequence (two to six stills), a plan (the JSON that drives a render), a round (one page of candidates and his grades), a candidate (one render on the page), a draft (a 480 or 960 px render), the skeptic (a review pass before the page; on the page, "a second look"), a watch (a reproduction check by md5).
 - Terms of the before and after since 2026-12-26. The match is how alike two photos are: strict, loose or surface. The outline is the polygon drawn round the subject on the before photo. An export is a saved clip with its two photos. A completed export is Before warped onto After's whole frame, with its missing part filled in and marked.
+- Terms of the editor since 2026-12-27:
+
+  | Term | Meaning |
+  |---|---|
+  | a change | one edit of one setting; it is checked and kept, and it waits until a render holds it |
+  | a take | one clip of a job that he asked for; a preview is none. The page does not use the word yet; the brief of that evening's fix round asks for it |
+  | a first cut | the first clip of a new job, made from one press |
+  | a recipe | a technique that worked, with what calls for it, its start values and his words on it |
+  | a proposal | a titled list of changes with a reason, written by the director or by a measured rule |
+  | a mark | a region he paints on a photo or a frame, in a colour that names one thing |
+  | a joint | the place between two items of a sequence job, where a transition or a plain cut stands |
+
+- The word "sequence" has two uses since that day. In a loop it is the stills that the loop is made from. In the studio's fifth task it is a list of photos and clips joined into one clip.
 - Decided 2026-11-05 (his order of that day; `STUDIO.md §13`): the studio is a Python package, `reveal-studio` under `studio/`, with its own venv, tests and gates, a third surface beside the two single-file tools. `ui_design.md §9 Q1` had answered "research script" for phase 1 on 2026-10-21.
 
 ## Evidence on Hand
@@ -46,7 +63,7 @@ Real photo pairs under `fixtures/` (14 catalogued rows in `fixtures/MANIFEST.md`
 
 ## Product Principles
 
-1. His eye grades; measures gate. A render reaches him only after a skeptic pass and a measure on the decoded clip.
+1. His eye grades; measures gate. A render reaches him only after a skeptic pass and a measure on the decoded clip. Since 2026-12-27 this holds for a review page. In the editor he sees a first cut and each draft at once, and a full render no longer waits for the last round's grade. Both are rulings of the main thread from his words "tediouslty rank each round"; he has not judged them.
 2. Everything reproducible: a plan plus a renderer version gives the same md5; every knob rides the plan or the render record, never a hidden default.
 3. The honest mechanism beats the clever one: a dissolve in place beat a flight; a registered wipe beat drifting pictures; a locked anchor beat a blended warp.
 4. Universal, never overfit: a knob is a general mechanism (a box, an ease, a depth range), not a fix for one photo.

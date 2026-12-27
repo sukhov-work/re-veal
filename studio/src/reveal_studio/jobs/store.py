@@ -96,11 +96,12 @@ def create_job(
     a: str | None = None,
     b: str | None = None,
     pair: str | None = None,
+    files: Any = None,
 ) -> Json:
     """A new job of an enabled flow (POST /api/jobs): a loop job from a folder of developed JPGs or an adopted run
     folder, a pair or an align job from a fixture pair or two photos, a director job from a pair a director plan
-    names or from two photos. A flow that is registered but not enabled is refused here; its creator below is what
-    its builder and the tests call."""
+    names or from two photos, a sequence job from its photos and clips (`files`). A flow that is registered but not
+    enabled is refused here; its creator below is what its builder and the tests call."""
     if flow not in FLOWS:
         off = [f for f in ALL_FLOWS if f not in FLOWS]
         later = f" ({' and '.join(off)} {'is' if len(off) == 1 else 'are'} registered but not built yet)" if off else ""
@@ -109,6 +110,10 @@ def create_job(
         return create_pair_job(settings, fixture=fixture, a=a, b=b, seq=seq, flow=flow)
     if flow == "director":
         return create_director_job(settings, pair or fixture, a, b, seq)
+    if flow == "sequence":
+        from reveal_studio.jobs.sequence import create_sequence_job  # it imports this module
+
+        return create_sequence_job(settings, files, seq)
     if adopt:
         return adopt_loop_job(settings, adopt, seq)
     return create_loop_job(settings, folder, seq)

@@ -34,6 +34,7 @@ HINTS: dict[str, dict[str, Any]] = {
     "prompt.run_folder": H("Choose an older run folder, under benchmarks/runs."),
     "prompt.clip": H("Choose a clip."),
     "prompt.photo_or_clip": H("Choose a photo or a clip."),
+    "prompt.sequence": H("Choose the photos and clips of the sequence. Hold Command or Shift to take more than one."),
     # what the page shows when no path came back
     "pick.open": H("A file dialog is already open. Choose there or cancel it, then press again."),
     "pick.left_open": H("The file dialog stood open for 10 minutes, so the studio closed it. Press again to choose."),

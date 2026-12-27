@@ -50,14 +50,15 @@ function edShowItem(it){const pt=(it.select||{}).pointer;if(tlClip()||S.view.job
 // ------------------------------------------------------------------ the right panel
 // Between a press on another job and its answer the view is still the old job's and no step is open: whatever comes late
 // (a timeline, a working state, a plan) draws nothing then, and openJob draws the new job.
-function edSide(){mkSync();if(S.view.job.id!==S.jid||!S.stage)return;const ins=$('#inspector'),v=S.view,at=ins.scrollTop,fk=focusKey(ins),dir=S.edTab==='director';inspectorOpen(true);
- ins.innerHTML='<div class="ed-tabs">'+seg([['properties','properties','control.ed_tab_properties'],['director','director'+(propsOpen(v).length?' · '+propsOpen(v).length:''),'control.ed_tab_director']],S.edTab,'data-edtab','the right panel')+'</div>'+(dir||mkOn()?'':pvBar(v))+'<div id="edWork">'+workBox(v)+'</div><div class="ed-body">'+(dir?edDirector(v):edProps(v))+'</div>';
+function edSide(){mkSync();if(S.view.job.id!==S.jid||!S.stage)return;const ins=$('#inspector'),v=S.view,at=ins.scrollTop,fk=focusKey(ins),dir=S.edTab==='director'&&!!stageOf('skeptic');inspectorOpen(true);
+ // a flow without a second look has no director's tab, and one whose changes the timeline shows has no previews
+ ins.innerHTML=(stageOf('skeptic')?'<div class="ed-tabs">'+seg([['properties','properties','control.ed_tab_properties'],['director','director'+(propsOpen(v).length?' · '+propsOpen(v).length:''),'control.ed_tab_director']],S.edTab,'data-edtab','the right panel')+'</div>':'')+(dir||mkOn()||flowUI().props?'':pvBar(v))+'<div id="edWork">'+workBox(v)+'</div><div class="ed-body">'+(dir?edDirector(v):edProps(v))+'</div>';
  ins.querySelectorAll('[data-edtab]').forEach(b=>b.onclick=()=>edTab(b.dataset.edtab));
  if(!dir)edWireProps(v,ins);restoreFocus(ins,fk);ins.scrollTop=at;if(dir)drawLook();S.insSig=inspectorSig();}
 // the list of changes alone, while a field under your hand keeps the rest of the panel as it is
 function edWorkDraw(){const b=$('#edWork');if(b)b.innerHTML=workBox(S.view);}
 function edHead(t,sub,key){return '<div class="ed-title"><h2>'+esc(t)+(key?hintBtn(key):'')+'</h2>'+(sub?'<span class="muted small">'+esc(sub)+'</span>':'')+'</div>';}
-function edProps(v){if(mkOn())return mkProps();const it=tlSel(),flow=v.job.flow;if(!it)return edWhole(v);
+function edProps(v){if(mkOn())return mkProps();const it=tlSel(),flow=v.job.flow;if(flowUI().props)return flowUI().props(v,it);if(!it)return edWhole(v);
  if(it.track==='marks')return edMark(v,it);
  if(it.kind==='photo')return edHead(it.label,it.sub)+'<p class="muted small">The clip '+(it.a?'ends':'starts')+' on this photo, whole. It has no settings of its own.</p>';
  const sel=it.select||{},off=edOther();
@@ -84,7 +85,7 @@ function edFlowPart(v){const s=S.stage;if(!flowUI().side||s==='render')return s=
 function edMark(v,it){if(it.kind==='painted')return mkPainted(it);if(it.kind==='generated')return edHead('a generated still','at frame '+it.a)+(it.thumb?'<img class="ed-thumb" src="'+esc(it.thumb)+'" alt="">':'')+'<p class="small">'+esc(it.label)+'</p><p class="muted small">The plan names it; a model drew it.</p>';
  return edHead('a mark','at frame '+it.a+', '+tlTime(it.a))+'<label class="label muted" for="markText">what you see at this frame</label><input id="markText" class="ed-note" data-hint="control.mark_frame" value="'+esc(it.label||'')+'" data-v="'+esc(it.label||'')+'" autocomplete="off"><div class="ed-acts"><button class="btn ghost" data-ed="unmark" data-hint="control.unmark_frame">take the mark off</button></div>';}
 
-function edWireProps(v,ins){if(mkOn()){mkWire(ins);return;}const it=tlSel();if(!it||it.track==='clips'&&['pair','align'].includes(v.job.flow)){const s=stageOf(it?'render':S.stage);if(settingsHTML(v,s))wireSettings(v,s,ins);wireRecord(ins,s);}
+function edWireProps(v,ins){if(mkOn()){mkWire(ins);return;}const it=tlSel();if(flowUI().wireProps&&(it||{}).track!=='marks'){flowUI().wireProps(v,it,ins);return;}if(!it||it.track==='clips'&&['pair','align'].includes(v.job.flow)){const s=stageOf(it?'render':S.stage);if(settingsHTML(v,s))wireSettings(v,s,ins);wireRecord(ins,s);}
  if(it&&v.job.flow==='director'&&it.track!=='marks')dWireSet(ins);const n=$('#markText');if(n){n.onchange=()=>{tlGo(tlFrameAt(it.a+.5));tlMark(n.value).then(()=>{});};}
  edSliders(ins);edPlaces(ins);edWas(ins);edTidy(ins);edActsOn(ins);}
 // What the plan does not set stands behind one line, so the first screen of a bar is what it holds: its length, its kind, its

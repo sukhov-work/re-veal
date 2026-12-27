@@ -153,6 +153,8 @@ def open_sibling(settings: Settings, d: Path, job: Json, flow: str, recipe: str 
         sd, sibling = found
     else:
         sibling = {**_made(settings, job, flow), "sibling_of": job["id"]}
+        if job.get("joint_of"):  # the transition of a sequence's joint, made another way (jobs/sequence.py)
+            sibling["joint_of"] = job["joint_of"]
         sd = find_job(settings, sibling["id"])
         write_json(sd / "job.json", sibling)
     marks = copy_marks(d, job, sd, sibling)

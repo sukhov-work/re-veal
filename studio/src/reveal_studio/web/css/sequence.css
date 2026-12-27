@@ -1,0 +1,24 @@
+/* sequence.css (2026-12-27): the sequence flow's few parts of its own: the fifth task on the start screen, a plain cut on the
+   timeline, a setting's row in the right panel, the pictures of a joint. DESIGN.md holds: no new colour, font or shadow. */
+@media (min-width:1101px){.starts{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#sqFilesPics{display:none}
+.sq-list{flex:1 1 100%;list-style:none;margin:0;padding:0;max-width:560px;max-height:210px;overflow:auto}
+.sq-list:empty{display:none}
+.sq-list li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}
+.sq-list .sq-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sq-list .btn{padding:2px 8px}
+/* the right panel without the tabs of the director */
+.editor .inspector>#edWork:first-child{padding-top:12px}
+/* a plain cut has no length: its bar is a mark over the line between two items, wide enough for a press. It stands in the
+   lower half of the track, so the ends of its two neighbours can be taken over it */
+.tl-it.cut{min-width:16px;width:16px!important;height:18px!important;margin:27px 0 0 -8px;padding:0;z-index:2;background:var(--ground);border-style:dashed;border-color:var(--muted)}
+.tl-it.cut .tl-t{display:none}
+.tl-it.clip img,.tl-it.hold img{border-radius:2px}
+.sq-row{display:flex;flex-direction:column;gap:3px;padding:7px 0;border-bottom:1px solid var(--line)}
+.sq-row .slide{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;align-items:center}
+.sq-row .slide input{width:100%}
+.sq-row select{width:100%}
+.sq-note{margin:8px 0 0}
+.sq-pair{display:flex;gap:12px;margin-bottom:12px}
+.sq-pair figure,.sq-figs figure{margin:0;min-width:0}
+.sq-pair img{max-height:260px;max-width:100%}

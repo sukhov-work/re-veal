@@ -21,6 +21,7 @@ from reveal_studio.registry.hints_look import HINTS as LOOK_HINTS
 from reveal_studio.registry.hints_marks import HINTS as MARKS_HINTS
 from reveal_studio.registry.hints_pair import HINTS as PAIR_HINTS
 from reveal_studio.registry.hints_pick import HINTS as PICK_HINTS
+from reveal_studio.registry.hints_sequence import HINTS as SEQUENCE_HINTS
 from reveal_studio.registry.hints_shell import HINTS as SHELL_HINTS
 from reveal_studio.registry.hints_start import HINTS as START_HINTS
 
@@ -1227,4 +1228,5 @@ HINTS: dict[str, dict[str, Any]] = merge_hints(
     MARKS_HINTS,
     LOOK_HINTS,
     START_HINTS,
+    SEQUENCE_HINTS,
 )

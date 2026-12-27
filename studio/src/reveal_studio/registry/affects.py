@@ -23,8 +23,8 @@ from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.schema import PLAN_SCHEMA
 
 ITEM_KINDS = ("hold", "leg", "chain", "transition", "beat", "clip", "effect")
-"""The kinds of item views/timeline.py puts on the clips and the effects tracks (a pair's photos and the marks have no
-setting of their own)."""
+"""The kinds of item views/timeline.py puts on the clips and the effects tracks (a pair's photos, a sequence's plain
+cuts and the marks have no setting of their own)."""
 Region = Literal["frame"] | list[str] | None
 Shows = Literal["picture", "timeline", "measure"] | None
 
@@ -176,6 +176,18 @@ ALIGN_KNOBS: dict[str, Affect] = {
 }
 
 
+SEQUENCE_KEYS: dict[str, Affect] = {
+    "items[*].hold_s": _a("hold", "", "timeline"),
+    "items[*].in": _a("clip", "", "timeline"),
+    "items[*].out": _a("clip", "", "timeline"),
+    "joints.*": _a("transition", "", "timeline"),
+    "render.name": NOTHING,
+    "render.draft": _a("", "frame", "picture"),
+    "render.plan": _a("hold clip transition", "frame", "picture"),
+    "render.crf": _a("", "frame", "picture"),
+}
+
+
 def set_affect(set_key: str) -> Affect:
     """The row of a `--set` key in the table's own spelling (`<name>.fade`, `sky.key_band`, `end_band`)."""
     return next(row for prefix, row in SET_PREFIXES if set_key.startswith(prefix))
@@ -195,6 +207,7 @@ AFFECTS: dict[str, dict[str, Affect]] = {
     "pair": PAIR_KNOBS,
     "director": _director(),
     "align": ALIGN_KNOBS,
+    "sequence": SEQUENCE_KEYS,
 }
 
 

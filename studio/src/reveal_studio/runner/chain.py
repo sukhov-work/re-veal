@@ -1,6 +1,6 @@
 """A chain: several runs of a job, one after another, from one press. `<job>/chain.json`:
 
-  {"id": "chain_<stamp>", "kind": "first_cut" | "improve" | "apply",
+  {"id": "chain_<stamp>", "kind": "first_cut" | "improve" | "apply" | "full",
    "state": "running" | "done" | "failed" | "cancelled", "cursor": 1, "caps": {"looks": 2, "usd": 1.0},
    "stopped": null | "<why it ended>", "at": ..., "ended": null | ..., "given": {"brief", "clip", "model"},
    "server_pid": ..., "server_started": ...,
@@ -18,12 +18,16 @@ server's start and on every read of the job, so a chain that a stopped server le
 written as running before its run starts, and the run's record names its chain: a server that stopped between the two
 finds the run again.
 
+A step that waits for another job (`wait`; the joints of a sequence, runner/joints.py) has no record: WAITS is asked how
+it goes, and a chain that is stopped then stops that job too.
+
 A step with `choose` asks a function of runner/choosers.py for its knobs. The step of a builtin stage (the loop's plan)
 starts no process: its chooser has saved the plan, which becomes the job's base plan.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -34,10 +38,12 @@ from reveal_studio.jobs.changes import number, shown, whole
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.work import locked, set_base_plan, write_whole
 from reveal_studio.registry.flows import stage_def
-from reveal_studio.runner.choosers import CHOOSERS, Choice, Pass, Stop, not_lined_up, start
+from reveal_studio.registry.hints_sequence import say
+from reveal_studio.runner.choosers import CHOOSERS, Choice, Pass, Stop, Wait, not_lined_up, start
 from reveal_studio.runner.first_cut import first_cut
 from reveal_studio.runner.first_cut import step as step  # the kinds beside the first cut write their steps with it
 from reveal_studio.runner.improve import GIVEN, apply_steps, improve, last_word
+from reveal_studio.runner.joints import carry_on, full_size, stop_waiting
 
 if TYPE_CHECKING:
     from reveal_studio.runner.process import Runner
@@ -60,10 +66,17 @@ KINDS: dict[str, Callable[[Runner, Path, Json, Json], list[Json]]] = {
     "first_cut": first_cut,
     "improve": improve,
     "apply": apply_steps,
+    "full": full_size,
 }
 """The chains by name, each with the function that writes its steps from the job and the chain's caps, with what the
 press sent beside them under `given` (runner/improve.py GIVEN). `improve` is the director's rounds and `apply` a
-proposal that needs more than one stage (both runner/improve.py)."""
+proposal that needs more than one stage (both runner/improve.py). `full` joins a sequence at its own size
+(runner/joints.py)."""
+OF_SEQUENCE = ("first_cut", "full")
+"""The chains of a sequence. A look at a clip and a proposal belong to the job of one transition."""
+WAITS: dict[str, Callable[[Runner, Path, Json], tuple[bool, str | None]]] = {"joint": carry_on}
+"""What a step that another job works for is asked while the chain moves: (whether it still waits, why the chain has to
+end or None). It writes the step's own state; it is called with the chain's lock held."""
 ENDS: dict[str, Callable[[Path, Json], str | None]] = {"improve": last_word}
 """What a chain says when all its steps ran, for the kinds that end by a cap."""
 
@@ -88,6 +101,8 @@ def start_chain(runner: Runner, d: Path, job: Json, body: Json) -> Json:
     kind = body.get("kind")
     if kind not in KINDS:
         raise StudioError(f"a chain is one of {list(KINDS)}, not {shown(kind)}", 400)
+    if job["flow"] == "sequence" and kind not in OF_SEQUENCE:
+        raise StudioError(say("sequence.one_at_a_time"), 400)
     caps = read_caps(body.get("caps"))
     steps_of = KINDS[kind]
     given = {k: body[k] for k in GIVEN if body.get(k)}
@@ -168,6 +183,9 @@ def _begin(runner: Runner, d: Path, job: Json, c: Json, st: Json) -> None:
         if isinstance(got, Pass):
             st["state"], st["note"] = "skipped", got.note
             return
+        if isinstance(got, Wait):
+            st["note"], st["wait"] = got.note, got.what
+            return
         st["note"] = got.note
         if stage["kind"] != "script":
             st["knobs"], st["state"] = got.knobs, "done"
@@ -185,6 +203,8 @@ def _begin(runner: Runner, d: Path, job: Json, c: Json, st: Json) -> None:
 
 def _runs(runner: Runner, d: Path, c: Json, st: Json) -> bool:
     """Reads the run of the step at the cursor: true while it lives; a run that ended is written into the step."""
+    if st.get("wait"):
+        return _waits(runner, d, c, st)
     recs = records(d)
     if st["record"] is None:  # a server stopped between the step's write and its record's
         used = {s["record"] for s in c["steps"]}
@@ -212,6 +232,22 @@ def _runs(runner: Runner, d: Path, c: Json, st: Json) -> bool:
     return False
 
 
+def _waits(runner: Runner, d: Path, c: Json, st: Json) -> bool:
+    """Asks how a step goes that another job works for: true while it goes on. What it says is on disk before this
+    returns, so a server that stops here leaves the name of that job behind."""
+    before = json.dumps(st)
+    try:
+        on, why = WAITS[st["wait"]](runner, d, st)
+    except Exception as e:  # as in `_begin`: an error let out would leave the chain running for good
+        log(f"{d.name}: {c['id']} {st['stage']}: {type(e).__name__}: {e}")
+        on, why = False, f"{st['note'].rstrip('.')}: the step {st['stage']} stopped: {type(e).__name__}: {e}"
+    if why is not None:
+        _end(d, c, "failed", why)
+    elif json.dumps(st) != before:
+        write_whole(d / FILE, c)
+    return on
+
+
 def _end(d: Path, c: Json, state: str, stopped: str | None = None) -> None:
     c["state"], c["stopped"], c["ended"] = state, stopped, now_iso()
     for s in c["steps"]:
@@ -233,8 +269,11 @@ def cancel_chain(runner: Runner, d: Path) -> Json:
         c = read_chain(d)
         if c is None or c["state"] != "running":
             raise StudioError("no chain of this job is running", 409)
-        rid = c["steps"][c["cursor"]]["record"] if c["cursor"] < len(c["steps"]) else None
+        st = c["steps"][c["cursor"]] if c["cursor"] < len(c["steps"]) else {}
+        rid = st.get("record")
         _end(d, c, "cancelled", "cancelled by you")
+    if st.get("wait"):
+        stop_waiting(runner, st)
     rec = next((r for r in records(d) if r["id"] == rid), None)
     if rec is not None and rec["state"] == "running":
         try:

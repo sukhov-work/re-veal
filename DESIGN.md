@@ -97,7 +97,7 @@ components:
 
 # Design System: Reveal studio
 
-<!-- Written 2026-11-04 by the Claude Code session as the committed visual world for the UI rebuild; amended the same day after the comp build (`research/2026-11-04/comp_build.md`: the strip's height, the faint and failed colours' contrast, the selected-and-generated rule) and its critique (`comp_critique.md`: the viewer's hierarchy, the tick floor, the focus ring on the thumb) (the "replace" path of impeccable's new-work: the incumbent pages are evidence, not the system). The build session applies it; the owner's eye on the first screens may amend it (a dated note here). Amended 2026-12-26 after the restructure he ordered ("Restructure inside the light table (Recommended)"; `research/2026-12-26/c_page_build.md`, `c_align_panels.md`): Layout, the stage strip, Buttons, Navigation, Inputs, the viewer, and four new components (the start screen, the next bar, the Judge panel, the drawing tool). No token in the frontmatter changed: the built sheets use the same values. Amended again that evening after the critique of the rebuilt page and its fix round (`c_critique_final.md`, `c_studio_fixes.md`): the bar on a narrow window, hints, refused fields, a changed setting, the "?" and the plan's bars. -->
+<!-- Written 2026-11-04 by the Claude Code session as the committed visual world for the UI rebuild; amended the same day after the comp build (`research/2026-11-04/comp_build.md`: the strip's height, the faint and failed colours' contrast, the selected-and-generated rule) and its critique (`comp_critique.md`: the viewer's hierarchy, the tick floor, the focus ring on the thumb) (the "replace" path of impeccable's new-work: the incumbent pages are evidence, not the system). The build session applies it; the owner's eye on the first screens may amend it (a dated note here). Amended 2026-12-26 after the restructure he ordered ("Restructure inside the light table (Recommended)"; `research/2026-12-26/c_page_build.md`, `c_align_panels.md`): Layout, the stage strip, Buttons, Navigation, Inputs, the viewer, and four new components (the start screen, the next bar, the Judge panel, the drawing tool). No token in the frontmatter changed: the built sheets use the same values. Amended again that evening after the critique of the rebuilt page and its fix round (`c_critique_final.md`, `c_studio_fixes.md`): the bar on a narrow window, hints, refused fields, a changed setting, the "?" and the plan's bars. Amended 2026-12-27 after the editor build (commit a337c86; reports `e_*.md` in `research/2026-12-27/agents/`): the eight mark colours, the amber on a proposal, eight components from "The editor" on, and three rules from that evening's critique. No token in the frontmatter changed: `studio.css` is as it was, and the new sheets use its values. The fix round of the same evening changes parts of it; the entries say which. -->
 
 ## Overview
 
@@ -140,11 +140,12 @@ A neutral grey ramp that does not tint the photographs, one warm accent, and fiv
 - **Photo A** (#6aa9f0) and **Photo B** (#f0a06a): the two photographs' identities in overlays, the blend slider's ends, the timeline's ends.
 - **Overlay magenta** (#ff00ff, since 2026-11-05; not a token above): a mask laid over a photograph, and nothing else. It marks a matte in the director flow. In the align flow (2026-12-26) it marks the changed area and the part of Before that an export filled in; that second mask lies on Before's side of the wipe alone. That part is made by a script, not by a model, so it is not violet.
 - The points of a fit are drawn in photo A's blue, with a dark edge (2026-12-26).
+- **Mark colours** (since 2026-12-27; not tokens above; the page gets them from `registry/marks.py`): red #ff4d4d, blue #3d8bff, green #2fd06a, yellow #ffe34d, violet #9a6bff, cyan #2fe0e0, pink #ff6ad0, white #f4f4f2. One colour is one thing he marks, and up to eight things must be told apart on a photo. The tokens cannot do that, because each of them already means a state or one of the two photos. The mark colours lie on the photos and on their swatches and nowhere else. Every region and every swatch also carries its number.
 - Open since 2026-11-05 (backlog row T102): Info and Photo A share #6aa9f0, so an "unjudged" chip and a "draft 480" chip wear k0's blue; the owner decides which of the two changes.
 
 ### Named Rules
 **The Neutral Ground Rule.** Nothing behind or beside a photograph is tinted: the greys are neutral to 2 units of chroma. A photograph's colour is judged against grey.
-**The One Amber Rule.** Amber marks the action, the selection and the running task. It never decorates; a heading, a border or an icon is never amber. On a photograph it marks one thing, the shape being drawn (2026-12-26). A saved shape is drawn in the text colour over a dark edge, so it reads on any photo. A changed setting is no longer amber: its name turns bold in the text colour, with a small square before it (the fix round of 2026-12-26).
+**The One Amber Rule.** Amber marks the action, the selection and the running task. It never decorates; a heading, a border or an icon is never amber. On a photograph it marks one thing, the shape being drawn (2026-12-26). A saved shape is drawn in the text colour over a dark edge, so it reads on any photo. A changed setting is no longer amber: its name turns bold in the text colour, with a small square before it (the fix round of 2026-12-26). In the editor the playhead and the chosen bar are amber, as a selection is. While the director's tab holds the amber button, the next bar's own is drawn plain (2026-12-27).
 **The Generated Violet Rule.** Every model-made pixel on screen carries the violet mark where it is shown; a strip, a scrubber and a sheet all mark it the same way.
 
 ## Typography
@@ -168,7 +169,7 @@ A neutral grey ramp that does not tint the photographs, one warm accent, and fiv
 
 ## Layout
 
-A fixed three-region shell on a 27-inch display, 1440 px and wider: a 240 px left rail, the work area, and a 320 px right inspector. Since 2026-12-26 the work area holds, from the top, the job's head, the stage strip as one 44 px row in groups, the next bar, and the stage's panel, which starts at y 173 at every window size. With the large strip chosen the panel starts at y 353. The inspector's column closes when it has nothing to show, and the panel takes its width. The next bar stays in the window while the panel scrolls under it. Under 1200 px the bar takes two lines, so its sentence is read whole beside four buttons. With no job open the start screen takes the work area. At 1280 px and below the inspector sits under the panel; a "settings" button in the stage's head goes to it and, on an export, prints the chosen frame and shape. At that size the next bar leaves the window once you scroll down to the inspector. The rail keeps its 240 px at every width; the collapse to icons below 1100 px, in this file since 2026-11-04, was never built. The spacing unit is 8 px: 4 inside controls, 8 between related controls, 16 between groups, 24 between regions, 40 around the work area. Tables run at 13 px with 4 px cell padding and may exceed 120ch. A selected tile or frame has a 2 px amber outline.
+A fixed three-region shell on a 27-inch display, 1440 px and wider: a 240 px left rail, the work area, and a 320 px right inspector. Since 2026-12-26 the work area holds, from the top, the job's head, the stage strip as one 44 px row in groups, the next bar, and the stage's panel, which starts at y 173 at every window size. With the large strip chosen the panel starts at y 353. The inspector's column closes when it has nothing to show, and the panel takes its width. The next bar stays in the window while the panel scrolls under it. Under 1200 px the bar takes two lines, so its sentence is read whole beside four buttons. With no job open the start screen takes the work area. At 1280 px and below the inspector sits under the panel; a "settings" button in the stage's head goes to it and, on an export, prints the chosen frame and shape. At that size the next bar leaves the window once you scroll down to the inspector. The rail keeps its 240 px at every width; the collapse to icons below 1100 px, in this file since 2026-11-04, was never built. The spacing unit is 8 px: 4 inside controls, 8 between related controls, 16 between groups, 24 between regions, 40 around the work area. Tables run at 13 px with 4 px cell padding and may exceed 120ch. A selected tile or frame has a 2 px amber outline. Since 2026-12-27 a job opens in the editor, which has columns of its own (Components, "The editor"); the sizes above are the strip view's.
 
 ## Elevation & Depth
 
@@ -220,7 +221,7 @@ One tile per stage of the job's pipeline, left to right, in two sizes since 2026
 Both follow the same rules. The selected stage has the amber outline; a failed stage the failed outline; a stage with generated content the violet tick. A frame that is both selected and generated carries the violet outline inside the frame and the amber ring outside it (the comp's rule, kept). Clicking a tile opens the stage's panel; "rerun from here" lives in the graph, and a plain rerun in the next bar. The same component shows a render's frames (every frame or every Nth, generated frames outlined violet) and a round's candidates.
 
 ### The start screen (2026-12-26)
-Four tiles in one row, one per task, in the strip's own style and never as cards. A tile shows a frame of the last clip of its kind, the task as a sentence ("Line up a before and an after"), and what the task takes. A press opens the task's form under the row, with the paths used before as ghost buttons. Below stands a table, one row per scene, newest first: a thumbnail, the name, the kind, the date, where it stands. Older jobs of a scene open from a button in its row. A line under the forms says what this browser keeps, with "forget these" beside it. A browser that has opened a job before starts on that job, not here.
+Four tiles in one row, one per task, in the strip's own style and never as cards. A tile shows a frame of the last clip of its kind, the task as a sentence ("Line up a before and an after"), and what the task takes. A press opens the task's form under the row, with the paths used before as ghost buttons. Below stands a table, one row per scene, newest first: a thumbnail, the name, the kind, the date, where it stands. Older jobs of a scene open from a button in its row. A line under the forms says what this browser keeps, with "forget these" beside it. A browser that has opened a job before starts on that job, not here. Since 2026-12-27 a form takes its photos from the system's file dialog and shows each one 72 px high (two or more: 48 px). "make a first cut" is its amber button, and "only open it" the plain one.
 
 ### The next bar (2026-12-26)
 One panel-grey line under the strip with a 1 px strong border, on every stage. On the left the next step as a sentence and under it the reason, in the muted colour. On the right the amber button and the plain ones beside it. A failure or a missed bar turns the border to the failed colour. While a stage runs, a 2 px amber progress line lies on the bar's lower edge, and the bar speaks to a screen reader. The page speaks to its reader as "you", and every state is a word ("not yet", "out of date", "still 1 not lined up").
@@ -239,6 +240,35 @@ One large frame under judgement fills the space between the strip and the axis (
 ### The loop's plan
 A bar holds the picture of the still it rests on, 44 px high, and its words. The plan's own keys and the plans of other scenes are folded (2026-12-26).
 
+### The editor (2026-12-27)
+A job opens here. Three columns hold the window's height: the rail (240 px, or 48 px when folded), the work area, and the right panel (340 px, 320 px in a window of 1280 px or less). The work area holds the job's head, the next bar, the picture with one line of controls, and the timeline docked under it. The picture takes what the window leaves: 424×530 px for a pair at 1440×900 and 344×430 px at 1280×800 (`e_bw_editor_wiring.md`). Only the right panel scrolls. "strip", "pictures" and "graph" in the job's head open the earlier views.
+
+### The timeline (2026-12-27)
+One axis of frames with a row per track; the names stand in a 58 px column that a zoom does not move. The rows are the ruler (20 px), the clips (48 px; 24 px for each lane of a directed clip), the effects (19 px each), the marks (21 px) and the step series (58 px).
+- **A bar** has the raised face for a hold and the panel's face for a transition. It holds up to six small stills, its name and its length in frames. The violet line inside it says that a model drew its frames, and the 2 px amber ring that it is chosen. Its end shows a grip of two thin lines under the pointer or on the chosen bar. A bar in the hand floats with the overlay's shadow, and a bubble names the new length.
+- **The playhead** is a 1.5 px amber line, and its grip is the thumb of a real range input on the ruler.
+- **The points of a leg's pace** lie on a line over its bar: 9 px squares in the text colour, the chosen one amber. The line is grey until the leg is chosen, and it has a dark edge.
+- **A mark on a frame** is a 9×12 px tag in the failed colour, violet for a generated still, hollow for a painted frame. The step series dims to 40 % while the clip on screen does not hold the latest changes.
+- The sequence flow, uncommitted on 2026-12-27, adds a plain cut: a dashed 16 px mark over the line between two items.
+
+### The takes (2026-12-27)
+A list over the picture names every clip of the job, the newest first, with the previews in a group of their own. "keep this one" stands beside it. The brief of the fix round of 2026-12-27 evening asks for a row of takes with pictures in its place.
+
+### The right panel (2026-12-27)
+Two tabs in one segmented control: "properties", and "director" with the count of open proposals. The first shows the settings of the chosen bar, or those of the whole clip. A setting with a known range is a slider beside its field. A word next to its name says what it acts on ("this leg", "the box on the picture"). A setting under the focus lights its bar and draws its box on the picture. A changed value keeps "was 8" and "reset" beside it. The unsaved changes stand in one list at the top, with "discard".
+
+### The live switch (2026-12-27)
+A checkbox, "live", stands over the settings, with one sentence that says what is shown or why a change waits. The preview opens beside the earlier clip in the comparator. A line over the picture names the change ("seconds 2 → 4.5") with "before" and "now", and a chip on the picture says "changed since this render".
+
+### A proposal (2026-12-27)
+The reports call it a card; it is a flat block under a 1 px line, with no face, border or shadow of its own, so the rule against cards holds. It has a title, the reason, and one row per change: the setting in words on the left, the old and the new value in data type on the right. Its frames are a link that moves the playhead. The first open proposal holds the screen's amber button; "apply only" and "dismiss" are plain. A refused one has a muted title and its reason in the failed colour.
+
+### The marking bar (2026-12-27)
+"paint marks" in the job's head puts the whole photos in the picture's place. One line over them holds the tools as a segmented control (brush, "not this", click, box, outline, whole photo, eraser), eight 24 px swatches with their numbers, the way a stroke is read, and the brush's width. The answer to a stroke has a line of fixed height, so no picture moves when it speaks. A region is a 2 px line in its colour over a dark edge, with the colour inside at 32 %. The right panel has one row per thing, and the next bar holds the amber button.
+
+### A chain's steps (2026-12-27)
+While a chain runs, its steps stand under the next bar's sentence, one line each with the step's name and its note. After a first cut one line under the bar names the recipe with its numbers, and the other recipes follow as small plain buttons. A stop writes its whole sentence over the full width, with the ways on as buttons under it.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -247,6 +277,8 @@ A bar holds the picture of the still it rests on, 44 px high, and its words. The
 - **Do** keep the ground and panels neutral grey; judge photographs against grey.
 - **Do** use one primary amber control per screen and standard web controls everywhere.
 - **Do** theme the browser's own surfaces: the focus ring amber, the selection highlight amber at 30 %, the scrollbar thin in the line colour, the caret amber.
+- **Do** give one thing one name: on the setting, in the bar and in the list of changes. A script's key stands in the hint (2026-12-27).
+- **Do** dim a setting that cannot act on the present clip, and print the reason where it says what it acts on (2026-12-27).
 
 ### Don't:
 - **Don't** nest cards, add a kicker above a heading, or number sections.
@@ -254,3 +286,6 @@ A bar holds the picture of the still it rests on, 44 px high, and its words. The
 - **Don't** animate an entrance; the page loads into the task (Reveal's current fade-in is dropped).
 - **Don't** use colour as the only carrier of a state; the chip's word carries it.
 - **Don't** put a sparkline, a progress ring or a rounded placeholder where content belongs; a measure gets axes, a pending stage gets its name on the grey tile.
+- **Don't** let the picture move or change its size while a result loads or a message comes and goes (2026-12-27).
+
+The three rules of 2026-12-27 come from that evening's critique (`e_critique.md`, P1 findings 6 and 7, P2 findings 9 and 19). The page of commit a337c86 breaks all three: one move of a slider shifted the picture by 42 px three times. The fix round of 2026-12-27 evening works on them.

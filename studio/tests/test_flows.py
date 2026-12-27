@@ -19,7 +19,8 @@ SPEC_KEYS = {"full", "draft", "terminal", "mp4"}
 def test_every_flow_entry_has_the_shared_shape() -> None:
     """Mutation: a flow entry without `enabled` (the page then offers it) or a candidates spec missing its mp4 name
     (the frames decode then opens nothing) turns this red."""
-    assert list(ALL_FLOWS) == ["loop", "pair", "director", "align"]  # align since phase C, 2026-12-26
+    # align since phase C, 2026-12-26; the sequence since 2026-12-27
+    assert list(ALL_FLOWS) == ["loop", "pair", "director", "align", "sequence"]
     for name, f in ALL_FLOWS.items():
         assert set(f) >= FLOW_KEYS, name
         assert isinstance(f["enabled"], bool) and isinstance(f["stages"], list), name

@@ -1,115 +1,139 @@
 # Reveal studio: start and use it
 
-The studio is one local page for four tasks: line up a before and an after, make a loop, turn one photo into another,
-direct a planned clip. This page is as of 2026-12-26. `README.md` holds the developer side.
+The studio makes a first clip from the photos you pick, with one press, and you change that clip on one screen. This page is
+as of 2026-12-27, 19:21. A round of repairs follows that evening; "(repair)" marks what it changes.
 
 ## Start
 
-1. After an update, stop the old server with Ctrl-C in its terminal. It keeps the old code until you start it again.
-2. Run `make -C studio install` once. It builds `studio/.venv`.
+1. Stop the old server with Ctrl-C in its terminal, if one runs. It keeps the old code until you start it again.
+2. Run `make -C studio install` after an update.
 3. Run `make -C studio run`. The page opens at 127.0.0.1:8380.
-4. Stop the server with Ctrl-C. A stage that runs keeps running, and the next start picks it up.
+4. Stop the server with Ctrl-C when you are done. A run goes on, and the next start picks it up.
 
-Never run a bare `uv sync` or `uv run` here: your shell points uv at a work mirror. Use the make targets.
+Never run a bare `uv sync` or `uv run` here: your shell points uv at a work mirror.
 
-## How the page works
+## Make a first cut
 
-- **A new tab** opens your last job on its next step. "new…" in the rail and the name "Reveal studio" open the start
-  screen, with the four tasks and every scene you worked on. "forget these" there clears the paths this browser keeps.
-- **The strip** shows the job's stages in groups. Press a tile to open its stage. "pictures" makes the tiles large, and
-  "graph" draws the job as a graph.
-- **The bar under the strip** names the next step and why. Its amber button does it. The buttons beside it run the
-  stage you have open.
-- **The column on the right** folds: settings, numbers, record. The record holds the log and the command that repeats
-  the run from a shell.
-- **The rail** shows what runs, what waits for Claude, and your jobs by scene.
+1. Press "new…" in the rail, or the name "Reveal studio".
+2. Press one of the five tasks.
+3. Choose your photos in the Mac's file dialog, which a button opens. A list offers the fixture pairs too.
+4. Press "make a first cut". "only open it" makes the job and runs nothing.
 
-Your photos are read where they are and never changed.
+The bar at the top shows each step with its reason. A clip stands on the picture after 6 to 23 s in the test runs, a 480 px draft in every
+task but the before and after. "stop" ends it at any step. Your photos are read where they are and never changed. The file dialog was tested
+with a stand-in only: no hand has used the real one yet.
 
-## Line up a before and an after
+| Task | What the first cut does | Where it stops and asks |
+|---|---|---|
+| Line up a before and an after | the strict match, the loose one after a refusal, then the clip at full size | a weak fit, or a fit that rests on one part of the picture |
+| Make a loop (a folder of 2 to 10 JPGs) | lines the stills up, picks a plan, renders | a still that no fit held |
+| Turn one photo into another | reads the relation at 1920 px, picks a technique, renders | two photos that share no geometry: mark them, or let the director plan it |
+| Direct a planned clip | takes the pair's plan, or makes one from your marks | two photos of your own without marks |
+| Join photos and clips | makes a transition between neighbours, joins everything | a file it cannot read |
 
-1. Press "Line up a before and an after". Pick a fixture pair, or give the paths of the two photos.
-2. Press "line them up". The panel shows the match score, the points, and how much of the picture they span.
-3. If the photos share too little, press "try the loose match". If that fails too, the bar offers a transition.
-4. Press "compare them", or "check the rest" when the points sit in one part of the picture. Drag the line over the
-   edges that should not move. The change mask and the points can lie on top.
-5. If something is off, press "they do not match…". It offers the loose match, the surface fit and "fine-tune by hand".
-   After you move a slider, run it again from the bar.
-6. Press "save the clip" or "save the photos". You choose the shape, the length and whose frame stays; After's is the
-   default.
+- **The bar names the technique**, the numbers that called for it, and how you graded clips made that way. The small buttons beside it
+  are other techniques. A press on one sets its start values, or opens a job of that kind with the same photos and marks.
+- **A HEIC photo** works in a transition and in a sequence; its name shows in place of a small picture. The loop takes JPGs only.
+- **A before and after has three matches**: strict for the same scene, loose for photos that only resemble each other, and the surface fit
+  for a subject painted over. For that one, press "draw the outline…", then "fit on its surface", then "fill in the frame…". The part
+  Before never showed is made up, and the page marks it.
 
-There are three matches: strict for the same scene photographed again, loose for photos that only resemble each other,
-and the surface fit for a subject painted over. For that one, draw the subject's outline on the before photo, press "fit
-on its surface", then "fill in the frame…". The part Before never showed is made up, and the page marks it.
-A HEIC or a RAW photo can be drawn on only after a first alignment. "add to fixtures" copies the pair into the catalogue
-folder; a Claude session writes its row.
+## The editor
 
-## Make a loop
+A job opens here. The picture is on top, the timeline under it, and the settings stand on the right.
 
-1. Press "Make a loop". Give a folder of 2 to 10 developed JPGs and press "start the loop".
-2. Press "line them up". A still that no fit held is named in red; compare it before you go on. What must stay put can
-   be drawn as a box on still 0, from the settings.
-3. Press "make a first plan". It is a start to change: hold lengths, in-betweens, eases and effects are bars and forms.
-   Save your changes as a new plan, with your words.
-4. Press "render a 480 draft". When it looks right, press "render full".
-5. Judge it (below).
+1. Press a bar on the timeline. Its own settings open on the right. Esc goes back to the whole clip.
+2. Drag the end of a bar, or type a number. The change waits in the list on the right, and a reload keeps it. "discard" drops them all.
+3. Look at the preview. With "live" on, it renders by itself in 3 to 10 s and stands beside the clip before it.
+4. Press "render a 480 draft", or "render full". The render takes every waiting change.
+5. Press "keep this one" over the clip you like.
 
-## Turn one photo into another
+- **"live" shows** a new draft of a transition, the changed leg of a loop alone, or two frames of a directed clip. A before and after has
+  no preview. A sentence says why a change waits for your press.
+- **In a loop** you add, split, copy, move and remove bars. Press the line in a chosen leg twice for a point that sets its pace. A snap, a
+  cut, a morph and slices take no such points.
+- **The list over the picture** holds every clip, with the previews apart. An older clip can be looked at only, until you press "edit this
+  clip". "render full" makes the newest settings, also while an older clip is on the picture (repair).
+- **A leg from a still to itself** can shut a job: after its render the page no longer opens it. Take such a leg back before you render.
+- **In a before and after** a changed length, style, shape or frame is lost: the clip is saved with the old values (repair).
 
-1. Press "Turn one photo into another". Pick a fixture pair, or give photo A (the start) and photo B (the end).
-2. Press "read the relation". Class A is one scene, and it morphs. Class B is two scenes, and it pans.
-3. Press "render a 480 draft", change the preset or the seconds in the settings, then press "render full".
-4. Judge it.
+The "mp4" link over the picture gives you the file. A full render no longer waits for your grade.
 
-## Direct a planned clip
+## The director
 
-1. Press "Direct a planned clip". Pick a pair that a written plan names.
-2. Press "render a 480 draft". "check the scene" shows the faces, the lines and the layers without a render.
-3. On the plan, drag a beat or use the keys below. Every other value sits under "change anything".
-4. Press "render full", then judge it.
+The tab "director" asks Claude about the clip on the picture. Each look costs money.
 
-## Judge a loop, a transition or a directed clip
+1. Write what you want in your words. The field may stay empty.
+2. Choose the most one look may cost: $0.50 to $3.00, with $1.00 at first.
+3. Press "direct it". The tab shows what Claude does, then its verdict and its cards.
+4. Press "apply and render a draft" on a card, "apply only", or "dismiss".
 
-1. The second look, the review page and your grade share one panel, beside the clip.
-2. Press "ask for a second look". Claude looks at the clip at once, on this laptop, and the panel shows what it says and
-   does. "cancel" stops it, and "try again" follows a run that failed. The verdict and its note then stand beside the
-   clip. The clip's frames go to Anthropic through your Claude account. Each run uses that account, and only a stop after
-   30 minutes limits it.
-   If the studio finds no `claude` program, it says so and writes a request. Then say "answer the studio's requests" in a
-   Claude session.
-3. Press "build the page…". "build the page without it" skips the second look, and the page says so.
-4. Write your grade and save it. Your words are kept as you type them.
-5. The next round's full render waits for that grade. "leave it ungraded" in the form ends the round without one,
-   after it asks you once.
+- **A card** names the fault, its frames, the old value and the new one. The studio checks each value and says when one cannot be set. A
+  measure on the clip can make a card too, without Claude.
+- **"let it improve the clip by itself"** goes round: a look, a card applied, a draft, a look. It stops when Claude calls the clip
+  ready, has nothing left, or reaches your number of looks (1 to 4, the first look among them). Every draft stays.
+- **The two caps multiply**: 2 looks at $1.00 are $2.00 at most. The answer that crosses a cap is still paid, so a look can cost a little
+  more. Four real runs cost $0.49 to $0.82 each.
+- **Ctrl-C does not end the rounds.** The looks that are left run when the studio starts again. Press "stop" in the bar first (repair).
+- **"let the director plan it"** makes the first plan of a clip and costs the same, though its button names no price yet (repair).
+- **Without a `claude` program** send the request from the strip view, then say "answer the studio's requests" in a Claude session.
+
+Each look sends to Anthropic, through your Claude account: the clip's frames, copies of the job's photos at 1,600 px, the pictures of your
+marks, and the request. The request holds the settings, the plan and what the studio measured.
+
+## Paint marks
+
+1. Press "paint marks" at the top.
+2. Choose a colour.
+3. Paint over the thing. The studio finds its region in about a second.
+4. Paint what it becomes on the other photo, in the same colour.
+5. Choose the mark's meaning on the right: becomes, stays in front, must not move, only this changes, the subject, do not cut, look here.
+6. Press "use the marks", or "make a directed clip from these marks" when the two photos share no geometry.
+
+- **The tools**: brush, "not this", click, box, outline, "whole photo", eraser. "it takes" says what a stroke means: the thing, what is
+  near the stroke, or only the paint.
+- **The region can be wrong.** It took a whole building for a cabinet, and a wall without its corners. "near the stroke" or the outline
+  helps. One "not this" stroke can throw away most of a thing (repair).
+- **A HEIC or a RAW photo takes no mark** (repair). Give the job a JPG, or paint on a frame of the clip.
+- **A directed clip needs** photo A marked whole with its place outlined on photo B, or a light on both photos. Two people marked alone
+  give no plan; then only the director can plan it.
+- **A clip made from marks has no generated still.** For about 30 frames two pictures lie over each other in the pane. Making the still is
+  not built.
+
+## Join photos and clips
+
+This task is new and still under check.
+
+1. Choose two or more photos and clips. The arrows put them in order.
+2. Press "make a first cut". Each transition is made in a job of its own.
+3. Drag a clip's ends to trim it, and a photo's end to hold it longer.
+4. Press the bar between two items to set its length, for "a plain cut here", or for "edit this transition".
+5. Press "render full".
+
+The joined clip takes the size and the rate of the first clip, 1920 px at most. It has no sound, and an HDR clip can look flat. A transition
+is made from two still frames, so the motion of the clips stops at both of its ends. A trim drops the marks of a directed transition. No clip
+from a phone and no RAW photo was tried here yet.
+
+## The earlier screens
+
+The buttons at the top switch the view. "strip" holds every earlier panel: the measures, each run's log and command, the review page and your
+grades, and every request with its answer. "pictures" makes its tiles large, and "graph" draws the job as a graph.
 
 ## Keys
 
-`?` shows this list on the page.
+`?` shows the whole list on the page.
 
 | Key | Does |
 |---|---|
-| Space | plays and pauses the clip |
-| Left, Right, or `,` `.` | one frame back or on; with Shift, ten |
-| `m` | marks the frame as a fault, with your note; on a marked frame, takes the mark off |
-| `a` | shows the other side, in A/B |
-| Left, Right on the wipe | moves the split by 1 %; with Shift, by 10 % |
-| Arrows on the jobs or the strip | move; Enter opens |
-| Cmd-Z, Shift-Cmd-Z | undo and redo in a plan |
-| Left, Right on a beat | moves it by 0.01 of the clip; with Shift its end, with Alt its start; Page Up and Page Down move it by 0.1 |
-| Arrows while you draw | move the crosshair by 1 %; with Shift 10 %, with Alt one pixel; Enter sets a corner, Backspace takes it back, Esc gives up |
+| Space · Left, Right | plays or pauses · one frame; with Shift, ten |
+| Up, Down · `[` `]` · Delete | from bar to bar · the chosen bar one frame shorter or longer · takes the chosen bar, point or mark away |
+| Cmd-Z, Shift-Cmd-Z | takes your last change back, and brings it again |
+| `m` · `a` | notes a fault at the frame · shows the other side in A/B |
+| `B` `N` `V` `E` · `1` to `8` · `[` `]` | while you paint: brush, not this, click, eraser · the colours · the brush's width |
 
-Hover a control for its hint: what it does, its default, its range. Press its "?" or hold Option for the key behind it.
+Hover a control for its hint. Press its "?" or hold Option for the key behind it.
 
 ## Where the files are
 
-A job lives in `benchmarks/runs/<date>/studio/<job>/`. Every run has a record in `stages/` with its log and its command.
-
-| Task | The results |
-|---|---|
-| line up | `align/<mode>/` holds the fit, `<pair>/<name>/` each saved clip with its photos, `<pair>/finish_<name>/` a completed export |
-| loop | `<name>/<render>/` the full renders, `drafts/` the drafts, `plans/` your plans |
-| transition | `<pair>/<render>/`, `drafts/`, `relation/` |
-| directed clip | `run/<plan>_<concept>/`, `drafts/`, `resolve/` |
-
-The page of each round is in `rounds/`, your grades in `picks/` or in the round's own file. The studio writes nothing
-under `models/` or into the frozen plans, and under `fixtures/` only when you press "copy into fixtures".
+A job lives in `benchmarks/runs/<date>/studio/<job>/`. Full renders stand in `<name>/<render>/`, a directed clip's in `run/`, a before and
+after's fits in `align/<match>/`. `drafts/` holds the drafts, `plans/` the plans, `marks/` your marks, `picks/` what you kept.

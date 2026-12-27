@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/static/css/look.css">
 <link rel="stylesheet" href="/static/css/marks.css">
 <link rel="stylesheet" href="/static/css/start.css">
+<link rel="stylesheet" href="/static/css/sequence.css">
 </head>
 <body>
 <div class="shell">
@@ -56,7 +57,7 @@
     <section id="resumeBox" hidden><h2>Pick up where you left off</h2><table id="resume" class="resume"></table></section>
   </div>
   <div id="job" hidden>
-  <div class="jobhead"><h1 id="title"></h1><span class="muted" id="subtitle"></span><button class="hint" data-hint="region.strip" tabindex="-1" aria-label="what the strip shows">?</button><button class="btn" id="mkOpen" data-hint="control.marks_open" aria-pressed="false">paint marks</button><div class="seg viewtoggle" role="group" aria-label="the job in the editor, as a strip, a strip of large pictures, or a graph"><button id="viewEditor" data-hint="control.view_editor" aria-pressed="false">editor</button><button id="viewStrip" data-hint="control.view_strip" aria-pressed="false">strip</button><button id="viewLarge" data-hint="control.view_large" aria-pressed="false">pictures</button><button id="viewGraph" data-hint="control.view_graph" aria-pressed="false">graph</button></div></div>
+  <div class="jobhead"><button class="btn" id="sqBack" data-hint="control.sq_back" hidden>← back to the sequence</button><h1 id="title"></h1><span class="muted" id="subtitle"></span><button class="hint" data-hint="region.strip" tabindex="-1" aria-label="what the strip shows">?</button><button class="btn" id="mkOpen" data-hint="control.marks_open" aria-pressed="false">paint marks</button><div class="seg viewtoggle" role="group" aria-label="the job in the editor, as a strip, a strip of large pictures, or a graph"><button id="viewEditor" data-hint="control.view_editor" aria-pressed="false">editor</button><button id="viewStrip" data-hint="control.view_strip" aria-pressed="false">strip</button><button id="viewLarge" data-hint="control.view_large" aria-pressed="false">pictures</button><button id="viewGraph" data-hint="control.view_graph" aria-pressed="false">graph</button></div></div>
   <div class="stripwrap" id="stripwrap"><div class="strip" id="strip" role="tablist" aria-label="stages"></div></div>
   <div class="graphwrap" id="graphwrap" hidden><div class="gbar" id="gbar"></div><div class="graph" id="graph" role="group" aria-label="the job as a graph"></div></div>
   <section class="next" id="next" aria-label="the next step"><div class="nextsay"><div class="nextline"><div id="nextSay" tabindex="-1"></div><button class="hint" data-hint="region.next" tabindex="-1" aria-label="about the next step">?</button></div><div id="nextWhy" class="muted"></div><ol id="nextSteps" class="nextsteps" hidden></ol></div><div class="nextacts" id="nextActs"></div><div id="nextRecipe" class="nextrecipe" hidden></div><progress id="nextBar" max="1" hidden></progress><span id="nextLive" class="vh" role="status"></span></section>
@@ -91,6 +92,7 @@
 <script src="/static/js/timeline.js"></script>
 <script src="/static/js/editor.js"></script>
 <script src="/static/js/marks.js"></script>
+<script src="/static/js/sequence.js"></script>
 <script src="/static/js/boot.js"></script>
 </body>
 </html>
