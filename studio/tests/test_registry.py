@@ -463,9 +463,14 @@ def _digest(obj: Any) -> str:
 # on a pair's and a director's settings. The seven loop rows keep every character (tests/test_rulings.py holds them).
 # 2026-12-27 added a leg's `curve` on purpose: one hint (295 to 296; digest 331d640ce01846de before) and one schema row
 # (158 to 159; digest ee1a36d257a03964 before). The stages and the rulings held.
+# The fix round of the evening of 2026-12-27 moved two on purpose. The stages (digest 83b7f497d40f9380 before), for the
+# first time: the one sentence of the stage `grades`, which said that a new round's first render waits for the grade; a
+# render waits for none since that day (tests/test_loop_snapshot.py holds the same sentence as 54324428ce4e16c3 before).
+# The hints (digest 2f020005f0fd2439 before; the count held): fourteen rows, three of them for the same reason, one that
+# said what `warp` does wrongly, the others in plain words (critique finding 7).
 LOOP_REGISTRY_2026_11_05 = {
-    "stages": "83b7f497d40f9380",
-    "hints": "2f020005f0fd2439",
+    "stages": "83a0443a68dd99e7",
+    "hints": "5801be4abfa155cf",
     "hint_count": 296,
     "schema": "b4adee769f811003",
     "schema_rows": 159,

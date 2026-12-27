@@ -1,7 +1,7 @@
 """The pair flow's argv: one function per script stage of `transitions.py pair`, in the shape of runner/argv_loop.py.
 
-The relation: `transitions.py pair A B --out <root>/relation.part --max-long 480 --seconds 1`, the workbench's read of
-the pair (scripts/research/director_ui.py:446), every other option at the CLI's default; a rerun replaces the folder.
+The relation: `transitions.py pair A B --out <root>/relation.part --max-long 1920 --seconds 1`, at a size its class can
+be trusted at (registry/signals.py FULL_READ), every other option at the CLI's default; a rerun replaces the folder.
 The render: `transitions.py pair A B --out <root>/<pair>/<name>.part --max-long N` and the knobs' flags, where N is the
 `draft` knob when it is above 0 (the render then goes under drafts/<pair>/) and the `max_long` knob otherwise; neither
 knob carries a flag of its own, so the argv holds one --max-long. A and B are the job's links (raw/<pair>/A.<ext>,

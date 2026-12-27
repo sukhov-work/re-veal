@@ -292,17 +292,17 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     "chip.stale": H(
         "An upstream stage ran again after this one: its outputs may no longer match the inputs. Rerun from here."
     ),
-    "chip.draft": H(
-        "Rendered at a long edge below the prep canvas: a draft shows the timing, not what a skeptic can judge."
-    ),
+    "chip.draft": H("A small render. It shows the timing; faults in the detail show at full size only."),
     "chip.generated": H(
         "A model drew this frame (a RIFE in-between): the violet mark follows it on the strip, the scrubber and the sheet."
     ),
     "chip.unjudged": H(
-        "No skeptic verdict exists for this md5 (none yet, or the render changed after the verdict). The page refuses it unless you override, and the override is printed on the page."
+        "Claude has not looked at this clip yet, or the clip changed after it did. The review page takes it only when you say so there."
     ),
-    "chip.READY": H("The skeptic's verdict: no fault found at full size."),
-    "chip.READY WITH A NOTE": H("The skeptic's verdict: a fault worth a note on the page, not a block."),
+    "chip.READY": H("Claude looked at this clip at full size and found no fault."),
+    "chip.READY WITH A NOTE": H(
+        "Claude looked at this clip at full size and found a small fault, which its note names."
+    ),
     "chip.NOT READY": H(
         "The second look's verdict: a fault you would see. The page refuses this clip unless you build it without the second look."
     ),
@@ -323,15 +323,9 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     "chip.cancelling": H(
         "Cancel was sent: SIGTERM to the stage's process group, then SIGKILL after 5 s; the record then reads cancelled."
     ),
-    "chip.ungraded by his word": H(
-        "You left this round without words. The round gate lets the next round's first full render start."
-    ),
-    "chip.round": H(
-        "The job's latest round: its number, and whether your grade is saved, still waits, or was left out."
-    ),
-    "chip.candidates": H(
-        "The job's full renders, and how many of them lack a skeptic verdict on their current md5 (unjudged)."
-    ),
+    "chip.ungraded by his word": H("You left this round without words, and it takes none after that."),
+    "chip.round": H("The job's latest review round, which you graded."),
+    "chip.candidates": H("How many clips this job holds at full size."),
     "chip.above_6": H(
         "This sequence holds more stills than the longest sequence of the loops work before the studio: 6 (evgen-thug, 2026-10-30). The boxes' seven stills of 2026-11-05 were the first above it, through the studio. No script states a limit, so the import goes ahead."
     ),
@@ -373,7 +367,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "The shared frame axis: the scrubber, the step series with its stalls (bands) and jumps (ticks), the generated bands, the skeptic's markers and one stability plot per measured window, all at the same x. A click on a plot moves the scrubber. On the loop's step plot the dashed line is the 0.3 stall bar."
     ),
     "control.rerun": H(
-        "Runs the stage again with the inspector's knobs into a new record; the stages after it go stale until they run again."
+        "Runs this step again with the settings beside it. What the later steps made is then out of date until they run again."
     ),
     "control.cancel": H("Stops this run and removes what it had half written. Results that were finished before stay."),
     "control.command": H(
@@ -383,7 +377,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "Saves the editor's JSON as a new plan of this job with a provenance block (from which plan, which keys changed, your words); a plan saved from the page is recorded as yours. Unknown top-level keys, methods, eases and effect kinds are refused with the known list."
     ),
     "control.render": H(
-        "Renders into <seq>/<name>/ (full) or drafts/<seq>/<name>/ (a draft). The loop renders the chosen plan with the job's prep as `in`, a pair its knobs, a director concept its plan under run/. The record shows the progress number and the log."
+        "Renders the clip at its full size with the settings beside it. The clips you have stay as they are."
     ),
     "control.request_skeptic": H(
         "Writes requests/skeptic_<stamp>.json with the candidates' md5s and your brief. Claude answers with answers/skeptic_<stamp>.json (a verdict per candidate on the md5 judged) and a report with crops."
@@ -392,7 +386,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "Builds the review page over every full render of the sequence by loop_seq.py page, behind the review gate. The gate refuses the page while a candidate is unjudged or NOT READY, unless you override, and the page prints the override. The page's md5 opens a round."
     ),
     "control.grade": H(
-        "Saves your words for the round as you typed them, with the page md5 they were given on. The next round's first full render waits for them, or for the round to be left ungraded."
+        "Saves your words for the round as you typed them, with the page md5 they were given on. The next render does not wait for them."
     ),
     "control.adopt": H(
         "Opens a run folder made before the studio existed (benchmarks/runs/<date>/<run>) as a job: its prep, its renders and its page are read in place; the studio's records live in its own folder. The existing page becomes round 1."
@@ -400,13 +394,15 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     "control.new_job": H(
         "A new loop job from a folder of developed JPGs (sorted by name = capture order; ARW and XMP ignored): symlinks and sha256s, nothing copied."
     ),
-    "control.mark_frame": H("Saves the frame index and your note under owner_frames/ for the next round."),
+    "control.mark_frame": H(
+        "Notes a fault at this frame, with your words. The director reads them with the next look."
+    ),
     # ---- the controls that carried no key of their own (critique A2, P2 11: the "?" leaves the Tab order, so each
     # control names its hint and its focus opens it)
     "control.candidate": H(
         "Opens this render in the viewer: its frames on the scrubber, its measures in the inspector, and the loop's plan as rendered."
     ),
-    "control.knob_reset": H("Returns the knob to the last run's value, or to its default when the stage has not run."),
+    "control.knob_reset": H("Puts back the value of the last render, or the usual one when nothing was rendered yet."),
     "control.play": H(
         "Plays the render at 25 fps from the current frame, and pauses it. Space does the same while the focus is on the picture, the scrubber or no control."
     ),
@@ -419,7 +415,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         "Builds the page although a listed clip has no second look or reads NOT READY. The page and the round say so, with the reasons."
     ),
     "control.grade_skip": H(
-        "Leaves the round without a grade: no words are saved, and the next round's first full render may start. The bar asks once before it does."
+        "Leaves the round without a grade: no words are saved, and it takes none after that. The bar asks once before it does."
     ),
     # ---- A2: the registration fits, the probe, the measures, the viewer and the graph (agent E)
     "prep.windows": H(
@@ -606,7 +602,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         source="loop_seq.py, transitions.py",
     ),
     "plan.timeline.morph.warp": H(
-        "transitions.py's warp_amount for this leg: 0 is a plain dissolve on the skeleton; transitions.py clamps it to 0–1.",
+        "How gently the movement starts and stops in this leg, from 0 to 1. At 0 things move at an even speed.",
         default=1.0,
         stage="render",
         source="loop_seq.py, transitions.py",

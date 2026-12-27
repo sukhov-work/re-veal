@@ -12,10 +12,13 @@ from pathlib import Path
 
 import pytest
 
+from reveal_studio.registry.affects import IDLE
 from reveal_studio.registry.common import COMMON_STAGES
 from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.flows import ALL_FLOWS
 from reveal_studio.registry.hints import HINTS
+from reveal_studio.runner.chain import PAUSED
+from reveal_studio.views.job import BROKEN, LEFT_OUT
 
 from .conftest import REPO
 
@@ -36,7 +39,15 @@ def sentences() -> list[str]:
     out += [s["what"] for s in stages]
     out += [f["what"] for f in ALL_FLOWS.values()]
     out += [k["what"] for s in stages for k in s["knobs"]]
-    return out + set_texts()
+    return out + set_texts() + server_texts()
+
+
+def server_texts() -> list[str]:
+    """What the server says beside the tables (2026-12-27): a paused chain, why a setting shows nothing, a file that
+    cannot be read. Each is held to 40 words."""
+    paused = PAUSED.format(looks="2 looks are left", usd=1.0)
+    names = [BROKEN.format("work.json"), LEFT_OUT.format("20261227-184738_render")]
+    return [paused, *(t.format(preset="luma") for t in IDLE.values()), *names]
 
 
 def short_sentences() -> list[str]:
@@ -45,7 +56,7 @@ def short_sentences() -> list[str]:
     stages = [s for n, f in ALL_FLOWS.items() if n != "loop" for s in f["stages"]] + list(COMMON_STAGES.values())
     out = [h["what"] for h in HINTS.values()] + [f["what"] for f in ALL_FLOWS.values()]
     out += [s["what"] for s in stages] + [k["what"] for s in stages for k in s["knobs"]]
-    return out + set_texts()
+    return out + set_texts() + server_texts()
 
 
 def blocks(tmp_path: Path, texts: list[str], max_sentence: int) -> list[dict[str, object]]:

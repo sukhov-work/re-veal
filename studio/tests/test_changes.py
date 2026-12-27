@@ -7,6 +7,7 @@ Mutations applied to a copy on 2026-12-27 are named in the report e_f1_changes_c
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any
 
 import pytest
@@ -16,11 +17,13 @@ from reveal_studio.fs import Json
 from reveal_studio.jobs import changes as ch
 from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.flows import stage_def
+from reveal_studio.registry.ranges import PLAN_BOUNDS
+from reveal_studio.registry.recipes import RECIPES
 from reveal_studio.registry.schema import validate_plan
 from reveal_studio.runner.argv import coerce
 from reveal_studio.views.director import concept_view
 
-from .conftest import FROZEN_PLAN
+from .conftest import FROZEN_PLAN, REPO
 from .test_director_flow import PLAN_R12
 
 
@@ -141,13 +144,13 @@ def test_a_change_answers_for_what_it_adds_and_for_nothing_older() -> None:
     """An older plan with keys SCHEMA.md does not name (the teleport's `flash`, in the frozen plan group-teleport) can
     still be edited, and a removed step does not make the later steps' old faults new. Mutation: the whole list
     compared with its numbers, or `after` returned as it is, turns this red."""
-    old = plan(timeline=[{"key": 0}, {"to": 1, "n": 2}, {"to": 0, "n": 2, "method": "teleport", "flash": 1}])
-    before = ch.plan_problems(old, 2)
+    old = plan(timeline=[{"key": 0}, {"to": 1, "n": 2}, {"to": 2, "n": 2, "method": "teleport", "flash": 1}])
+    before = ch.plan_problems(old, 3)
     assert [t for _, t in before] == ["flash is no key of a teleport step"]
     shorter = ch.applied(old, ["timeline", "1"], None)
-    assert ch.added(before, ch.plan_problems(shorter, 2)) == []
+    assert ch.added(before, ch.plan_problems(shorter, 3)) == []
     worse = ch.applied(old, ["timeline", "2", "n"], "x")
-    assert ch.added(before, ch.plan_problems(worse, 2)) == [("/timeline/2/n", 'n takes a whole number, not "x"')]
+    assert ch.added(before, ch.plan_problems(worse, 3)) == [("/timeline/2/n", 'n takes a whole number, not "x"')]
 
 
 # ---------------------------------------------------------------- the pointer
@@ -340,3 +343,95 @@ def test_a_set_value_has_its_rows_type_choices_and_range() -> None:
     for odd in ("a.b.c", "pane.window[x]", "pane.window[1][2]", ""):
         with pytest.raises(StudioError, match="is no --set key"):
             ch.set_parts(odd)
+
+
+FIRST = {"key": 0, "hold": 3}
+
+
+@pytest.mark.parametrize(
+    ("steps", "says"),
+    [
+        ([FIRST, {"to": 0, "n": 8}], "this leg would go from still 0 to still 0 and show nothing"),
+        ([FIRST, {"to": 1, "n": 8}, {"to": 1, "n": 4, "method": "morph"}], "from still 1 to still 1"),
+        ([FIRST, {"to": 0, "n": 8, "through": []}], "from still 0 to still 0"),
+    ],
+)
+def test_a_leg_from_a_still_to_itself_is_refused(steps: list[Json], says: str) -> None:
+    """The drive's F9: its two ends are one picture, `loop_seq.py` wrote NaN for it, and the job never opened again.
+    Mutation: the walk left out of the strict check."""
+    assert any(says in f for f in faults({**plan(), "timeline": steps}))
+
+
+def test_what_comes_back_to_its_own_still_is_sound() -> None:
+    """Every frozen loop plan and every recipe's start: a wipe over its own still, a chain through others. Mutation: the
+    rule without its exceptions refuses 14 frozen plans."""
+    frozen = sorted((REPO / "scripts/research/plans/loops").glob("*.json"))
+    assert len(frozen) > 50
+    plans = [(p.stem, json.loads(p.read_text())) for p in frozen]
+    plans += [(r["id"], r["start"](n, {})) for r in RECIPES if callable(r["start"]) for n in (2, 3, 5)]
+    bounded = {p.split(".")[-1] for p in PLAN_BOUNDS}
+    for name, p in plans:
+        said = [text for _, text in ch.plan_problems(p, 99)]
+        assert not [t for t in said if "show nothing" in t or (t.split()[0] in bounded and " is " in t)], (name, said)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "says"),
+    [
+        ("gif_long", 0, "gif_long is 160 to 4000, not 0"),
+        ("crop", 0, "crop is 0.1 to 1, not 0"),
+        ("crf", 90, "crf is 0 to 51, not 90"),
+    ],
+)
+def test_a_number_the_renderer_cannot_take_is_refused(key: str, value: float, says: str) -> None:
+    """The review's F4: a zero was stored, and the draft failed. Mutation: the row left out of PLAN_BOUNDS."""
+    assert faults(plan(**{key: value})) == [f"/{key}: {says}"]
+
+
+def test_a_length_has_an_end() -> None:
+    p = {**plan(), "timeline": [FIRST, {"to": 1, "n": 1_000_000}]}
+    assert "/timeline/1/n: n is 0 to 600, not 1e+06" in faults(p)
+
+
+@pytest.mark.parametrize(
+    ("flow", "stage", "key", "value", "says"),
+    [
+        ("loop", "render", "fps", 0, "fps is 1 to 120, not 0"),
+        ("loop", "render", "draft", 1, "draft is 0 or 160 to 8000, not 1"),
+        ("loop", "registration", "long", 1_000_000, "long is 160 to 8000, not 1e+06"),
+        ("loop", "registration", "min_inliers", 0, "min_inliers is 4 to 100000, not 0"),
+        ("pair", "render", "fps", -3, "fps is 1 to 120, not -3"),
+        ("pair", "render", "max_long", 12, "max_long is 0 or 16 to 8000, not 12"),
+        ("director", "render", "seconds", 0, "seconds is 0.01 to 60, not 0"),
+        ("director", "render", "fps", float("inf"), "knob fps takes a int, not inf"),
+        ("align", "measure", "strip", 0, "strip is 8 to 5000, not 0"),
+    ],
+)
+def test_a_setting_its_script_cannot_take_is_refused_before_the_run(
+    flow: str, stage: str, key: str, value: float, says: str
+) -> None:
+    """The same for a stage's settings, on both ways in: a stored change, and a run that names its settings. Mutation:
+    the bound left out of `coerce`."""
+    s = stage_def(flow, stage)
+    with pytest.raises(StudioError) as e:
+        coerce(s, {key: value})
+    assert (e.value.code, str(e.value)) == (400, says)
+    with pytest.raises(StudioError):
+        ch.knob_value(s, key, value, {}, coerce)
+
+
+def test_a_name_that_no_folder_can_have_is_refused_at_the_change() -> None:
+    """The review's N5. Mutation: the name's own rule asked at the run only."""
+    s = stage_def("loop", "render")
+    assert ch.knob_value(s, "name", "slow_one", {}, coerce) == "slow_one"
+    with pytest.raises(StudioError, match="a clip's name is letters"):
+        ch.knob_value(s, "name", "a/b", {}, coerce)
+
+
+@pytest.mark.parametrize("token", ["01", "00", "\u0661", "1 ", "+1", "-1"])
+def test_one_place_has_one_name(token: str) -> None:
+    """The review's N1: `/timeline/01/n` and `/timeline/1/n` were two rows on one key. Mutation: `isdecimal`."""
+    p = plan()
+    assert ch.value_at(p, ["timeline", token]) == (False, None)
+    with pytest.raises(StudioError):
+        ch.applied(p, ["timeline", token], {"key": 0})

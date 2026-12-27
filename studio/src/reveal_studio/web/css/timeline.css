@@ -6,12 +6,13 @@
 .tl-bar{display:flex;align-items:center;gap:4px 8px;padding:4px 8px;border-bottom:1px solid var(--line)}
 .tl-bar .btn{padding:4px 9px}
 .tl-bar .btn.ghost{padding:4px 4px}
+#markBtn[aria-disabled="true"]{opacity:.5}
 .tl-bar #play{min-width:52px}
 .tl-bar #frameNo{min-width:112px}
 .tl-len{white-space:nowrap}
 .tl-ops{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto}
 .tl-bar .seg button{padding:4px 9px}
-.tl-body{display:grid;grid-template-columns:58px minmax(0,1fr)}
+.tl-body{display:grid;grid-template-columns:72px minmax(0,1fr)}
 .tl-names{border-right:1px solid var(--line)}
 .tl-name .label{display:block;line-height:1}
 .tl-name{padding:4px 6px 4px 8px;color:var(--muted);border-bottom:1px solid var(--line);overflow:hidden}
@@ -40,8 +41,21 @@
 .tl-it .tl-t{display:flex;gap:5px;min-width:0;overflow:hidden}
 .tl-it .tl-l{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tl-it .tl-n{flex:none;font-size:.75rem;color:var(--muted)}
-.tl-it.transition{padding:0 52px}
-.tl-it.transition img{display:none}
+.tl-it.transition:not(.film){padding:0 52px}
+.tl-it.transition:not(.film) img{display:none}
+/* the clip's own frames fill a bar, side by side; the name and the pace stand over them */
+.tl-film{position:absolute;inset:0;display:flex;pointer-events:none}
+.tl-it .tl-film img{flex:1 1 0;min-width:0;width:0;height:100%;object-fit:cover}
+.tl-it.film .tl-t{position:relative;z-index:1;margin-left:2px;padding:2px 6px;border-radius:3px;background:rgba(20,22,24,.86)}
+.tl-it.film .tl-n{color:var(--text)}
+/* a pair's two photos stand at the ends of its bar */
+.tl-lane:has(.tl-cap) .tl-it.film.transition{padding:0 52px}
+/* a bar too short for its count shows the name, and a shorter one neither; both stand in its title */
+.tl-it.slim .tl-n,.tl-it.bare .tl-t{display:none}
+.tl-it.gen .tl-film{inset:1.5px}
+.tl-it.camera{background:var(--ground);border-style:dashed}
+.tl-range{position:absolute;top:20px;bottom:0;background:rgba(232,232,230,.14);border:solid var(--text);border-width:0 1px;pointer-events:none;z-index:3}
+.tl-range[hidden]{display:none}
 .tl-it[aria-pressed="true"],.tl-mark[aria-pressed="true"]{outline:2px solid var(--amber);outline-offset:-1px;z-index:2}
 .tl-it.lit{border-color:var(--text);background:var(--raised)}
 .tl-it.held{cursor:grabbing;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -55,12 +69,16 @@
 .tl-it[aria-pressed="true"] .tl-cv .line{stroke:var(--text)}
 /* the name stands where the line seldom comes: low, at the leg's end */
 .tl-it.pace .tl-t{position:relative;z-index:1;margin:0 4px 3px auto;align-self:flex-end}
-.tl-cp{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:var(--text);border:1px solid var(--ground);border-radius:2px;pointer-events:auto;cursor:grab;z-index:1}
+.tl-cp{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;padding:0;background:var(--text);border:1px solid var(--ground);border-radius:2px;cursor:grab;z-index:3}
+.tl-cp:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .tl-cp.on{background:var(--amber)}
 /* an end that takes a retime: a grip at the edge, under the pointer or on the chosen bar */
-.tl-it.tail::after,.tl-it.lead::before{content:'';position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;background:linear-gradient(90deg,transparent 2px,var(--muted) 2px,var(--muted) 3px,transparent 3px,transparent 5px,var(--muted) 5px,var(--muted) 6px,transparent 6px);opacity:0}
+.tl-it.tail::after,.tl-it.lead::before{content:'';position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;background:linear-gradient(90deg,transparent 2px,var(--muted) 2px,var(--muted) 3px,transparent 3px,transparent 5px,var(--muted) 5px,var(--muted) 6px,transparent 6px);opacity:0;z-index:2}
 .tl-it.tail::after{right:0}
 .tl-it.lead::before{left:0}
+/* the end of a transition can be seen at rest, and the ends of the chosen bar stand out */
+.tl-it.transition.tail::after{opacity:1}
+.tl-it[aria-pressed="true"].tail::after,.tl-it[aria-pressed="true"].lead::before{width:9px;background:linear-gradient(90deg,var(--ground) 2px,var(--text) 2px,var(--text) 3.5px,var(--ground) 3.5px,var(--ground) 5.5px,var(--text) 5.5px,var(--text) 7px,var(--ground) 7px)}
 .tl-it:hover::after,.tl-it:hover::before,.tl-it[aria-pressed="true"]::after,.tl-it[aria-pressed="true"]::before,.tl-it:focus-visible::after{opacity:1}
 .tl-cap{position:absolute;z-index:3;padding:0;border:1px solid var(--line-strong);border-radius:0;background:var(--raised);color:var(--text);font:500 .75rem/1.3 var(--sans);cursor:pointer}
 .tl-cap.start{margin-left:4px}
@@ -73,13 +91,15 @@
 .tl-tip{position:fixed;z-index:41;background:var(--panel);border:1px solid var(--line-strong);border-radius:6px;padding:4px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:.8125rem;pointer-events:none;white-space:nowrap}
 .tl-dragging{cursor:grabbing}
 
-.tl-lane.measure svg{position:absolute;left:0;top:2px;width:100%;height:54px;display:block}
+.tl-lane.measure svg{position:absolute;left:0;top:2px;width:100%;height:calc(100% - 4px);display:block}
 .tl-lane.measure .v{fill:none;stroke:var(--text);stroke-width:1.5;vector-effect:non-scaling-stroke}
-.tl-lane.measure .bar{stroke:var(--failed);stroke-dasharray:4 4;vector-effect:non-scaling-stroke;opacity:.8}
+.tl-lane.measure .bar{stroke:var(--line-strong);stroke-dasharray:4 4;vector-effect:non-scaling-stroke;opacity:.8}
+.tl-lane.measure .bar.past{stroke:var(--failed)}
 .tl-lane.measure .jump{stroke:var(--failed);stroke-width:2;vector-effect:non-scaling-stroke}
 .tl-lane.measure .stall{fill:var(--failed);opacity:.22}
 .tl-lane.measure.lit{background:var(--panel)}
 .tl-lane.dim{opacity:.4}
-.tl-line,.tl-unit{position:absolute;font:400 .75rem/1 var(--mono);color:var(--failed);pointer-events:none}
+.tl-line,.tl-unit{position:absolute;font:400 .75rem/1 var(--sans);color:var(--muted);pointer-events:none}
+.tl-line.past{color:var(--failed)}
 .tl-line{right:4px}
 .tl-unit{left:4px;top:3px;color:var(--muted)}

@@ -29,6 +29,7 @@
   <section class="jobsbox"><h2>Jobs <span class="muted data" id="jobCount"></span></h2>
     <input id="jobFilter" type="search" placeholder="find a job" aria-label="find a job by name, kind or date" data-hint="control.job_filter" autocomplete="off" hidden>
     <ul id="jobs"></ul>
+    <button class="btn ghost jobsaway" id="jobsAway" data-hint="control.jobs_away" hidden>show the jobs put away</button>
   </section>
   <div class="railfoot"><details id="modelsBox"><summary data-hint="control.models" id="modelsSay"></summary><ul id="models"></ul></details>
     <button class="btn ghost" id="keysBtn" popovertarget="keys" data-hint="control.keys">keys</button><span class="muted data" id="ver"></span></div>
@@ -36,6 +37,7 @@
 <main class="work" id="work">
   <div id="home" hidden>
     <div class="jobhead"><h1>What do you want to make?</h1><button class="hint" data-hint="region.home" tabindex="-1" aria-label="about the start screen">?</button></div>
+    <p class="msg bad" id="homeSay" role="alert" hidden></p>
     <div class="starts" id="newJobs"></div>
     <div id="forms">
       <div id="newForm" class="newform" hidden>
@@ -54,7 +56,6 @@
       <div id="recent" class="recent" hidden></div>
     </div>
     <p class="muted homenote">Your photos are read where they are and never changed. <span id="kept" hidden>This browser keeps the paths you used and the warnings you answered with "go on". <button class="btn ghost" id="forget" data-hint="control.forget">forget these</button></span></p>
-    <section id="resumeBox" hidden><h2>Pick up where you left off</h2><table id="resume" class="resume"></table></section>
   </div>
   <div id="job" hidden>
   <div class="jobhead"><button class="btn" id="sqBack" data-hint="control.sq_back" hidden>← back to the sequence</button><h1 id="title"></h1><span class="muted" id="subtitle"></span><button class="hint" data-hint="region.strip" tabindex="-1" aria-label="what the strip shows">?</button><button class="btn" id="mkOpen" data-hint="control.marks_open" aria-pressed="false">paint marks</button><div class="seg viewtoggle" role="group" aria-label="the job in the editor, as a strip, a strip of large pictures, or a graph"><button id="viewEditor" data-hint="control.view_editor" aria-pressed="false">editor</button><button id="viewStrip" data-hint="control.view_strip" aria-pressed="false">strip</button><button id="viewLarge" data-hint="control.view_large" aria-pressed="false">pictures</button><button id="viewGraph" data-hint="control.view_graph" aria-pressed="false">graph</button></div></div>
@@ -64,6 +65,7 @@
   <div class="msg" id="msg" role="status" hidden></div>
   <div class="panel" id="panel"></div>
   <div id="mkWrap"></div>
+  <div class="takes" id="edTakes" hidden></div>
   <section class="tl" id="edTime" aria-label="the timeline" hidden></section>
   </div>
 </main>

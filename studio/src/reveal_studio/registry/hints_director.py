@@ -66,7 +66,7 @@ CONTROL_HINTS: dict[str, dict[str, Any]] = {
         "A knob the planner named for this concept, shown in both name forms: the plan's path and the --set key it becomes. Its value replaces the key's value in the set dict; a read-only knob names the reason."
     ),
     "control.director_set": H(
-        "A key of the renderer's --set table: tick it to send it, then type its value as JSON. The default shown is this concept's, from the plan or the code."
+        "A setting of the renderer by its own name. Change its value and the box ticks itself; untick it to go back to the plan's value, which stands beside it."
     ),
     "control.director_extra": H(
         "Extra --set lines, one key=JSON value per line, for a transform param the tables do not list. A key that reaches no frame is refused before the run, with the reason."
@@ -82,11 +82,11 @@ CONTROL_HINTS: dict[str, dict[str, Any]] = {
         "Empties the set dict and the extra --set lines after a yes, so the next render reads the plan as written; Cmd-Z brings them back."
     ),
     "control.director_draft": H(
-        "Renders a draft at 480 px under drafts/<stem>_<concept>[-<tag>]/, outside run/, so the page never lists it: 14 to 18 s for 90 frames on 2026-11-05.",
+        "Renders a small draft of 480 px, in 14 to 18 s for 90 frames. The review page never lists a draft.",
         stage="render",
     ),
     "control.director_full": H(
-        "Renders the full size under run/<stem>_<concept>[-<tag>]/, a candidate for the page: about 150 s for 90 frames at 1920 px (146 to 153 s on 2026-11-05). A new round's first full render waits for the previous round's grade.",
+        "Renders the clip at its full size, about 150 s for 90 frames at 1920 px. The clips you have stay as they are.",
         stage="render",
     ),
     "control.director_tag": H(

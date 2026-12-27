@@ -38,6 +38,7 @@ from reveal_studio.jobs.marks_space import DIRECTOR_LONG, common_canvas
 from reveal_studio.jobs.store import TABLES, photo_tables, prep_dir, table_photo
 from reveal_studio.jobs.work import Working
 from reveal_studio.registry.called import called_entry, called_knob, called_set
+from reveal_studio.registry.common import USD_MAX
 from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.knowledge import knowledge_for
@@ -108,8 +109,9 @@ def request_parts(settings: Settings, d: Path, job: Json, kind: str, chosen: lis
 def usd_of(v: Any) -> float:
     if v is None:
         return USD
-    if isinstance(v, bool) or not isinstance(v, int | float) or not 0 < v <= 100:
-        raise StudioError("the cap of one run is an amount in dollars, above 0 and up to 100", 400, {"field": "usd"})
+    if isinstance(v, bool) or not isinstance(v, int | float) or not 0 < v <= USD_MAX:
+        why = f"the cap of one run is an amount in dollars, above 0 and up to {USD_MAX:g}"
+        raise StudioError(why, 400, {"field": "usd"})
     return float(v)
 
 

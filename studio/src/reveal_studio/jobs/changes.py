@@ -36,7 +36,8 @@ from typing import Any
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json
 from reveal_studio.registry.director import GLOBAL_KEYS, SKY_KEYS, TRANSFORM_KEYS, set_key_problem
-from reveal_studio.registry.schema import GROUPS, METHODS, PLAN_SCHEMA, Entry, element_groups, entry_for
+from reveal_studio.registry.ranges import PLAN_BOUNDS, out_of_bounds
+from reveal_studio.registry.schema import GROUPS, METHODS, NAME_RE, PLAN_SCHEMA, Entry, element_groups, entry_for
 
 Coerce = Callable[[Json, Json | None], Json]
 """runner/argv.py `coerce`: a stage and its knobs, typed by the registry."""
@@ -44,14 +45,21 @@ Problem = tuple[str, str]
 """A place in a plan (a JSON pointer) and the sentence that says what is wrong there."""
 
 TARGETS = ("plan", "knob", "set", "technique")
-WRITERS = ("owner", "director", "recipe", "marks")
-"""Who writes a change: his hand, the director's proposal, a recipe, the marks he painted and pressed "use them" for."""
+WRITERS = ("owner", "director", "recipe", "marks", "rule")
+"""Who writes a change: his hand, the director's proposal, a recipe, the marks he painted and pressed "use them" for, a
+rule that measured the clip."""
 FIELDS = frozenset({"id", "target", "path", "stage", "key", "from", "to", "why", "frames", "mark", "by", "proposal"})
 LISTS = ("timeline", "effects")
 """The two lists of a loop plan. They have no entry of their own in PLAN_SCHEMA."""
 COUNTS = ("n", "hold")
+COMES_BACK = ("sheets", "cut", "rewind")
+"""The methods that may lead back to the still they start from."""
+OUT = "take it out, or lead it to another still"
 SET_RE = re.compile(r"([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)?)(?:\[(\d+)\])?")
 """A `--set` key as the renderer takes it, and one index of its list."""
+
+
+INDEX_RE = re.compile(r"0|[1-9][0-9]*")
 
 
 def bad(text: str) -> StudioError:
@@ -176,13 +184,19 @@ def pointer(toks: list[str]) -> str:
     return "".join("/" + t.replace("~", "~0").replace("/", "~1") for t in toks)
 
 
+def index_of(token: str) -> int | None:
+    """A list's index as RFC 6901 writes one: ASCII digits, no zero in front. `01` names nothing, so one place has one
+    name."""
+    return int(token) if INDEX_RE.fullmatch(token) else None
+
+
 def value_at(doc: Any, toks: list[str]) -> tuple[bool, Any]:
     """Whether the plan holds something there, and what."""
     for t in toks:
         if isinstance(doc, dict) and t in doc:
             doc = doc[t]
-        elif isinstance(doc, list) and t.isdecimal() and int(t) < len(doc):
-            doc = doc[int(t)]
+        elif isinstance(doc, list) and (i := index_of(t)) is not None and i < len(doc):
+            doc = doc[i]
         else:
             return False, None
     return True, doc
@@ -204,7 +218,8 @@ def applied(doc: Any, toks: list[str], to: Any) -> Any:
         else:
             parent[last] = copy.deepcopy(to)
         return out
-    i = len(parent) if last == "-" else int(last) if last.isdecimal() else -1
+    at = len(parent) if last == "-" else index_of(last)
+    i = -1 if at is None else at
     if not 0 <= i <= len(parent) or (to is None and i == len(parent)):
         raise bad(f"{pointer(toks)} names no element: the list holds {len(parent)}")
     parent[i : i + 1] = [] if to is None else [copy.deepcopy(to)]
@@ -351,6 +366,7 @@ class _Check:
             self.say("/timeline/0", 'the first step is a hold, with "key", and this one is a transition, with "to"')
         for i, st in enumerate(steps):
             self.element("timeline", st, f"/timeline/{i}", KNOWN["step"])
+        self.legs(steps)
         effects = plan.get("effects", [])
         if not isinstance(effects, list):
             self.say("/effects", f"effects is a list, not {shown(effects)}")
@@ -358,6 +374,17 @@ class _Check:
         for i, e in enumerate(effects):
             self.element("effects", e, f"/effects/{i}", KNOWN["effect"])
         return self.found
+
+    def legs(self, steps: list[Any]) -> None:
+        """A leg that starts and ends on one still: its two ends are one picture, so no frame of it can be measured
+        (loop_seq.py then writes NaN). A chain that passes other stills, and a wipe over its own still, come back."""
+        cur: Any = None
+        for i, st in enumerate(steps):
+            if not isinstance(st, dict):
+                continue
+            if "to" in st and st["to"] == cur and not st.get("through") and st.get("method", "rife") not in COMES_BACK:
+                self.say(f"/timeline/{i}", f"this leg would go from still {cur} to still {cur} and show nothing: {OUT}")
+            cur = st.get("key", st.get("to"))
 
     def element(self, name: str, el: Any, ptr: str, known: set[str]) -> None:
         if not isinstance(el, dict):
@@ -392,8 +419,11 @@ class _Check:
             self.say(ptr, f"{key} is one of {e['choices']}, not {shown(v)}")
         if e["range"] is not None and not e["range"][0] <= v <= e["range"][1]:
             self.say(ptr, f"{key} is {e['range'][0]:g} to {e['range'][1]:g}, not {shown(v)}")
+        bound = out_of_bounds(key, v, PLAN_BOUNDS.get(e["path"])) if e["type"] in ("int", "float") else None
         if key in COUNTS and v < 0:
             self.say(ptr, f"{key} counts frames, so it is 0 or more, not {v}")
+        elif bound is not None:
+            self.say(ptr, bound)
         for k in v if e["units"] == "stills" else [v] if e["units"] == "still" else []:
             if whole(k) and not 0 <= k < self.stills:
                 self.say(ptr, f"{key} names still {k}, and this job has {self.stills}: 0 to {self.stills - 1}")
@@ -494,6 +524,8 @@ def knob_value(stage: Json, key: str, to: Any, knobs: Json, coerce: Coerce) -> A
     }
     if loose.get(typ):
         raise bad(f"{key} takes {KNOB_WORDS[typ]}, not {shown(to)}")
+    if key == "name" and to and not NAME_RE.match(to):
+        raise bad(f"a clip's name is letters, digits, dash and underscore, 60 at most, not {shown(to)}")
     v = coerce(stage, {key: to})[key]
     if typ == "float" and v is not None and not math.isfinite(v):
         raise bad(f"{key} takes a number, not {to}")

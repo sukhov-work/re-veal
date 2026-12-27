@@ -24,6 +24,7 @@
 
 /* the answer to each stroke: its line keeps its height, so no picture moves when it speaks */
 .mk-say{flex:none;min-height:24px;padding:2px 0 4px;font-size:.8125rem;line-height:1.4}
+.mk-say .btn{padding:1px 8px}
 .mk-say.bad{color:var(--failed)}
 .mk-dot{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
 
@@ -63,6 +64,8 @@
 .mk-svg .mk-paint.sent{opacity:.32}
 .mk-svg .mk-ring{stroke:var(--text);stroke-width:1.5}
 .mk-tag{position:absolute;transform:translate(-50%,-50%);padding:1px 5px;border-radius:3px;background:var(--c);color:var(--ground);font:600 .75rem/1.3 var(--sans);white-space:nowrap}
+.mk-outword{position:absolute;transform:translate(-50%,-50%);padding:1px 6px;border-radius:3px;background:var(--ground);color:var(--text);font:500 .75rem/1.3 var(--sans);white-space:nowrap}
+.mk-outword.side{transform:translate(-50%,-50%) rotate(-90deg)}
 .mk-tag.over{transform:translate(-50%,calc(-100% - 3px))}
 
 /* the right panel: one row a thing, then what the marks would set */

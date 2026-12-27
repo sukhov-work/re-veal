@@ -13,10 +13,12 @@ what is shown, and the answer says it in `what`:
 - `frames`: the frames to ask `director/frames` for: {n, frames: [{frame, of}]}, `of` playhead, start, middle or end.
 - `wait`: only his press can show it: {why}, one of WAITS; the sentence is the hint `preview.<why>`.
 
-A run started here is a normal draft with `preview: true` in its record. It takes no pending change and no stage's
-settings start from it (jobs/work.py), and since it always has a draft's size the review page, which lists full renders,
-never shows it. One run at a time: while a render of the job runs, the answer is `wait`, `busy`. The page holds back a
-newer change until the last look has ended and asks for the newest one only (js/live.js).
+A run started here is a normal draft with `preview: true` in its record and `preview_` before its name. It takes no
+pending change and no stage's settings start from it (jobs/work.py), and since it always has a draft's size the review
+page, which lists full renders, never shows it. When it ends, its record says in `same` whether it is byte for byte the
+clip before it, and the job's older previews are cleared (jobs/takes.py). One run at a time: while a render of the job
+runs, the answer is `wait`, `busy`. The page holds back a newer change until the last look has ended and asks for the
+newest one only (js/live.js).
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, md5_file
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import load_job
+from reveal_studio.jobs.takes import PREFIX
 from reveal_studio.jobs.work import cut_plan, effective
 from reveal_studio.registry.flows import stage_def
 from reveal_studio.runner.choosers import prepare, start
@@ -141,16 +144,17 @@ def preview(runner: Runner, d: Path, job: Json, body: Json) -> tuple[int, Json]:
     look = look_at(runner.settings, d, job, keys, at)
     if look["what"] == "wait":
         return 200, look
-    if any(r["stage"] == "render" and r["state"] in RUNNING for r in records(d)):
-        return 200, _wait("busy")
-    if look["what"] == "frames":
-        return 200, look
-    stage = stage_def(job["flow"], "render")
-    choice = prepare(runner, d, job, stage, {"draft": LONG, "steps": look.get("steps")})
-    have = made_before(runner.settings, d, choice.knobs) if look["what"] == "draft" else None
-    if have:
-        return 200, {"what": "have", "clip": have}
-    rec = start(runner, d, job, stage, choice, {"preview": True})
+    with runner.starting(d):
+        if any(r["stage"] == "render" and r["state"] in RUNNING for r in records(d)):
+            return 200, _wait("busy")
+        if look["what"] == "frames":
+            return 200, look
+        stage = stage_def(job["flow"], "render")
+        choice = prepare(runner, d, job, stage, {"draft": LONG, "steps": look.get("steps"), "name": ""}, prefix=PREFIX)
+        have = made_before(runner.settings, d, choice.knobs) if look["what"] == "draft" else None
+        if have:
+            return 200, {"what": "have", "clip": have}
+        rec = start(runner, d, job, stage, choice, {"preview": True})
     part = rec.get("part") or {}
     left = {"left_out": part.get("left_out") or []} if part else {}
     return 202, {**look, "record": rec["id"], "clip": _clip(rec), "warnings": rec["warnings"], **left}

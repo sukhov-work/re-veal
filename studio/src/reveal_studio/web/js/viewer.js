@@ -38,8 +38,12 @@ async function selectCand(kind,name){S.cand={kind,name};S.frame=0;stopPlay();doc
 // A render on screen is fetched again only when the job view says it changed: its mp4, its verdict, its marked frames or
 // the measure runs (T107: every second of a running render fetched the one on screen).
 function renderKey(c){const v=S.view,row=v.candidates.find(x=>x.kind===c.kind&&x.name===c.name)||{},m=stageOf('measure');return JSON.stringify([v.job.id,c.kind,c.name,row.md5_mp4,row.unjudged,row.verdict,m?m.history.filter(h=>h.state==='done').length:0,(v.owner_frames||[]).filter(o=>o&&o.name===c.name&&o.kind===c.kind)]);}
-async function loadRender(){if(!S.cand)return;const c=S.cand,jid=S.view.job.id,key=renderKey(c);if(S.render&&S.renderKey===key){renderViewer();syncInspector();return;}let r;try{r=await api('/api/jobs/'+encodeURIComponent(jid)+'/render/'+c.kind+'/'+encodeURIComponent(c.name));}catch(e){if(S.cand===c&&S.jid===jid)setMsg(e.message,'bad');return;}
- if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;S.renderKey=key;renderViewer();syncInspector();if(edOn())tlLoad();}
+async function loadRender(){if(!S.cand)return;const c=S.cand,jid=S.view.job.id,key=renderKey(c);if(S.render&&S.renderKey===key){renderViewer();syncInspector();return;}let r;try{r=await api('/api/jobs/'+encodeURIComponent(jid)+'/render/'+c.kind+'/'+encodeURIComponent(c.name));}catch(e){if(S.cand===c&&S.jid===jid)setMsg(/Error|Errno/.test(e.message)?'The clip could not be read. Open it again.':plainReason(e.message),'bad');return;}
+ if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;S.renderKey=key;const fresh=edOn()&&clipFresh(r);renderViewer();syncInspector();if(edOn())tlLoad();if(fresh&&!S.quiet)playNew();}
+// The clips of a job that this tab has shown: the ones that stood there when you opened it, and each new one once it played
+function clipId(c){return c.kind+':'+c.name+':'+(c.md5_mp4||'');}
+function clipSeen(v){const all=S.seen||(S.seen={}),j=v.job.id;return all[j]||(all[j]=new Set(v.candidates.map(clipId)));}
+function clipFresh(r){const seen=clipSeen(S.view),row=S.view.candidates.find(c=>c.kind===r.kind&&c.name===r.name),id=row&&clipId(row);if(!id||seen.has(id))return false;seen.add(id);return true;}
 // The inspector draws the render's measures, stability and plan from S.render, which loadRender fetches after the
 // panel and the inspector are drawn: a fetch that brings another render or other measures redraws the inspector,
 // unless a field there holds the focus (T97: the Stability section came only after a second click on the render).
@@ -51,7 +55,8 @@ function renderViewer(){const w=$('#viewerWrap'),ed=edOn();if(!w||!S.view||!view
  if(host==='render'&&!r)return;if(ed)pvTidy();const pv=ed&&pvShown();
  if(!sources().length){w.innerHTML='';return;}
  const fk=focusKey(w);const axis=host==='render';const n=axis?(r.frames_available||r.frames||0):0;
- const modes='<div class="vmodes">'+seg(ZOOMS,S.mode,'data-mode','zoom')+(axis?'<a class="btn ghost" href="'+esc(r.mp4_url)+'" target="_blank" data-hint="control.mp4">mp4</a>':'')+seg(CMP_MODES,st.cmp,'data-cmp','compare')+'</div>';
+// the file of the clip is the bar's "download the clip" in the editor
+ const modes='<div class="vmodes">'+seg(ZOOMS,S.mode,'data-mode','zoom')+(axis&&!ed?'<a class="btn ghost" href="'+esc(r.mp4_url)+'" target="_blank" data-hint="control.mp4">mp4</a>':'')+seg(CMP_MODES,st.cmp,'data-cmp','compare')+'</div>';
  let ctl='<div class="cmpctl">'+(pv?pvLine(st):srcSelect('srcA',st.a,'control.cmp_a','a')+srcSelect('srcB',st.b,'control.cmp_b','b'));
  if(st.cmp==='ab'&&!pv)ctl+='<span class="cmpmode"><button class="btn" id="abFlip" aria-pressed="'+(st.ab==='B')+'" data-hint="control.cmp_ab_flip">showing '+st.ab+'</button><span class="muted label"><span class="kbd">a</span> flips</span></span>';
  if(st.cmp==='onion')ctl+='<span class="cmpmode"><label class="label muted">B opacity <input type="range" id="onionAlpha" min="0" max="100" step="1" value="'+st.onion+'" data-hint="control.onion_opacity" aria-label="B opacity over A"></label><span class="data" id="onionVal">'+st.onion+' %</span></span>';
@@ -62,7 +67,10 @@ function renderViewer(){const w=$('#viewerWrap'),ed=edOn();if(!w||!S.view||!view
  const frame='<div class="framewrap"><div class="tag" id="frameTag"></div><div class="frame" id="frameBox"><div class="cmpstack" id="cmpStack"><img id="frameImg" class="base" alt="A"><img id="cmpOver" class="over" alt="B"><canvas id="cmpDiff" class="over"></canvas><span class="side a" id="sideA">A</span><span class="side b" id="sideB">B</span><div class="seam" id="wipeSeam"></div><div class="wipehandle" id="wipeHandle" role="slider" tabindex="0" aria-label="the split between A and B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(st.wipe)+'" data-hint="control.wipe_handle"></div></div></div></div>';
  let h;const judge=axis&&!ed&&JUDGE.includes(S.stage);
  // the editor's: one line of controls over the picture; the axis is the timeline's (timeline.js)
- if(ed)h='<div class="ed-cmp">'+edClips(r,axis)+modes+(st.cmp==='single'&&axis&&!pv?'':ctl)+'</div><div class="viewer solo">'+frame+'</div>';
+ // A preview's line lies over the picture, and the picture's own box is never built twice: the clip on screen stays until the
+ // next one has loaded, so nothing shifts or shrinks while a preview comes (the critique of 2026-12-27, 9)
+ if(ed){const head='<div class="ed-cmp">'+modes+(pv||st.cmp==='single'&&axis?'':ctl)+'</div>',over='<div class="ed-over"'+(pv?'':' hidden')+'>'+(pv?ctl:'')+'</div>',box=w.querySelector(':scope>.viewer.solo>.framewrap');
+  if(box&&w.querySelector(':scope>.ed-cmp')){w.querySelector(':scope>.ed-cmp').outerHTML=head;box.querySelector('.ed-over').outerHTML=over;}else h=head+'<div class="viewer solo">'+frame.replace(/<\/div>$/,()=>over+'</div>')+'</div>';}
  // the judge panel's viewer: the full renders as a row of names over the frame, the sources only in a compare mode
  else if(judge)h='<div class="vhead jvhead"><div class="cands row">'+v.candidates.filter(c=>c.kind==='full'||(c.kind===r.kind&&c.name===r.name)).map(c=>'<button class="cand" data-kind="'+c.kind+'" data-name="'+esc(c.name)+'" data-hint="control.candidate" aria-selected="'+(c.kind===r.kind&&c.name===r.name)+'"><span class="label">'+esc(candLabel(c))+'</span></button>').join('')+'</div>'+modes+judgeSwitch()+(st.cmp==='single'?'':ctl)+'</div><div class="viewer solo">'+frame+'</div>';
  else if(axis){const last=Math.max(0,(v.prep?v.prep.n:1)-1);
@@ -73,9 +81,9 @@ function renderViewer(){const w=$('#viewerWrap'),ed=edOn();if(!w||!S.view||!view
  // a flow with a side column of its own for a still draws it there (the align flow's numbers, overlays and views)
  else if(flowUI().side&&!JUDGE.includes(S.stage))h='<div class="viewer">'+frame+'<div class="vside" id="vside">'+flowUI().side({zoom:'<div class="vmodes">'+seg(ZOOMS,S.mode,'data-mode','zoom')+'</div>',modes,ctl})+'</div></div>';
  else{const hn=JUDGE.includes(S.stage)?'h2':'h3';h='<div class="head vhead"><'+hn+'>Viewer'+hintBtn('region.viewer')+'</'+hn+'>'+modes+ctl+'</div><div class="viewer solo">'+frame+'</div>';}
- w.innerHTML=h;if(axis&&!ed)plots();
+ if(h!==undefined)w.innerHTML=h;if(axis&&!ed)plots();
  if(axis&&!ed&&flowUI().wireSide)flowUI().wireSide(w);
- wireViewer();if(ed)edWireClips(w);if(axis&&!ed){$('#play').onclick=togglePlay;$('#scrub').oninput=e=>{S.frame=+e.target.value;showFrame();};$('#markBtn').onclick=markFrame;}
+ wireViewer();if(ed)tkDraw();if(axis&&!ed){$('#play').onclick=togglePlay;$('#scrub').oninput=e=>{S.frame=+e.target.value;showFrame();};$('#markBtn').onclick=markFrame;}
  showFrame();sizeFrame();  // the frame number and the mark's label are in place, so the row they stand in has its height
  // the focus back on the same control (a zoom or compare button after Enter: critique A2, P2 2), or on the panel's
  // element that the panel's rebuild could not find before the render was fetched
@@ -134,7 +142,10 @@ async function runMeasure(){const r=S.render;if(!r)return;await busy($('#mGo'),a
 // more, else the scrubber only, the plots then below the fold; never below FRAME_MIN, a floor for a tiny window, so at
 // 1280×800 the frame and its scrubber share the screen (critique A2, P1 (d)).
 const FRAME_MIN=240,FRAME_FULL=480;
-function sizeFrame(){const fb=$('#frameBox');if(!fb)return;if(edOn()){fb.style.height='';sizeBase();return;}const work=$('#work');const hv=fb.closest('.hostview'),grid=fb.closest('.hostgrid');
+function sizeFrame(){const fb=$('#frameBox'),m=$('#msg');
+ // in the editor a message lies over the foot of the picture, which keeps its place
+ if(m)m.style.bottom=S.view&&edOn()?Math.round($('#job').getBoundingClientRect().bottom-$(mkOn()?'#mkWrap':'#panel').getBoundingClientRect().bottom+8)+'px':'';
+ if(!fb)return;if(edOn()){fb.style.height='';sizeBase();return;}const work=$('#work');const hv=fb.closest('.hostview'),grid=fb.closest('.hostgrid');
  const stuck=hv&&grid?hv.getBoundingClientRect().top-grid.getBoundingClientRect().top:0;
  const top=fb.getBoundingClientRect().top-stuck+(work?work.scrollTop:0)+scrollY;
  let h=innerHeight-top-16;const vw=fb.closest('.viewer'),sc=$('#scrub');
@@ -146,6 +157,8 @@ function sizeFrame(){const fb=$('#frameBox');if(!fb)return;if(edOn()){fb.style.h
 function sizeBase(){const fb=$('#frameBox'),base=$('#frameImg');if(!fb||!base)return;const nw=base.naturalWidth||0;
  // in the editor a draft fills the box as the full render does, so the picture keeps its size from one to the other
  if(S.mode==='fit'&&edOn()&&nw){const k=Math.min((fb.clientWidth-2)/nw,(fb.clientHeight-2)/base.naturalHeight);base.style.maxWidth=base.style.maxHeight='none';base.style.width=Math.max(50,Math.floor(nw*k))+'px';base.style.height='auto';}
+ // a frame that is still on its way has no size yet: the picture keeps the one it has
+ else if(S.mode==='fit'&&edOn()&&/px$/.test(base.style.width)){}
  else if(S.mode==='fit'){base.style.width='';base.style.height='';base.style.maxWidth=Math.max(50,fb.clientWidth-2)+'px';base.style.maxHeight=Math.max(50,fb.clientHeight-2)+'px';}
  else{const k=S.mode==='2x'?2:1;base.style.maxWidth='none';base.style.maxHeight='none';base.style.width=nw?(k*nw)+'px':'';base.style.height='auto';}
  ['#frameImg','#cmpOver','#cmpDiff'].forEach(q=>{const el=$(q);if(el)el.classList.toggle('px',S.mode==='2x');});
@@ -178,7 +191,8 @@ function drawDiff(A,B){const cv=$('#cmpDiff');if(!cv||!A||!B)return;const job=++
   if(job!==diffJob)return;cv.width=w;cv.height=h;cv.getContext('2d').putImageData(da,0,0);}).catch(e=>setMsg(e.message,'bad'));}
 // the frame under the scrubber
 function showFrame(){if(!$('#cmpStack'))return;applyCompare();const r=S.render,st=vstate();const A=srcOf(st.a);const tg=$('#frameTag');if(edOn()){tlHead();mkFrame();}
- if(r&&vhost()==='render'){const t=r.frames_tags[S.frame]||{};const tag=t.tag||'';tg.innerHTML=(A&&(A.id==='frame'||A.id==='pvwas')?chip('f '+S.frame,'','chip.frame')+(t.generated?chip('generated'+(t.t!=null?' t '+t.t:''),'gen'):(tag?chip(tag+(t.key!=null?' k'+t.key:'')+(t.t!=null?' t '+t.t:''),'','chip.tag'):''))+(t.method&&!t.generated&&t.tag!=='photo'?chip(t.method,'','chip.method'):'')+(t.dexp!=null?chip('dexp '+t.dexp,'','chip.dexp'):''):chip('A: '+(A?A.label:'—'),'','control.cmp_a'))+(edOn()?tlTags():'');
+ if(r&&vhost()==='render'){const t=r.frames_tags[S.frame]||{};const tag=t.tag||'';// the editor says whose frame it is; its place in the plan, its method and its numbers stand in the strip view
+  tg.innerHTML=(A&&(A.id==='frame'||A.id==='pvwas')?chip('f '+S.frame,'','chip.frame')+(edOn()?(t.generated?chip('generated','gen'):''):(t.generated?chip('generated'+(t.t!=null?' t '+t.t:''),'gen'):(tag?chip(tag+(t.key!=null?' k'+t.key:'')+(t.t!=null?' t '+t.t:''),'','chip.tag'):''))+(t.method&&!t.generated&&t.tag!=='photo'?chip(t.method,'','chip.method'):'')+(t.dexp!=null?chip('dexp '+t.dexp,'','chip.dexp'):'')):chip('A: '+(A?A.label:'—'),'','control.cmp_a'))+(edOn()?tlTags():'');
   const marks=(r.owner_frames||[]).filter(o=>o.frame===S.frame);const mn=$('#markNote');if(mn)mn.textContent=marks.length?'marked: '+marks.map(o=>o.note||'(no note)').join('; '):'';const mb=$('#markBtn');if(mb&&!mb.dataset.busy&&!edOn()){mb.textContent=marks.length?'take the mark off':'mark this frame as a fault';mb.dataset.hint=marks.length?'control.unmark_frame':'control.mark_frame';}
   const fno=$('#frameNo');if(fno&&!edOn())fno.textContent='f '+S.frame+(t.t!=null?' · t '+t.t:'');const sc=$('#scrub');if(sc&&+sc.value!==S.frame)sc.value=S.frame;
   const so=$('#srcA');if(so){const o=so.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}const sb=$('#srcB');if(sb){const o=sb.querySelector('option[value="frame"]');if(o)o.textContent='frame f '+S.frame+' of '+candLabel(r);}
@@ -227,7 +241,18 @@ function stabilityPlots(r,W,n){const st=r.stability;if(!st||!st.series)return r.
 function plots(){const p=flowUI().plots;if(p)p();}
 // playback at the clip's own rate: 1000/fps ms a frame (40 ms at the loop's 25 fps, 33.3 ms at 30)
 function togglePlay(){if(!S.render||!$('#scrub'))return;if(S.playing)stopPlay();else{const n=S.render.frames_available||S.render.frames;S.playing=setInterval(()=>{S.frame=(S.frame+1)%n;showFrame();},1000/(S.render.fps||25));const b=$('#play');if(b)b.textContent='pause';}}
-function stopPlay(){if(S.playing){clearInterval(S.playing);S.playing=null;}const b=$('#play');if(b)b.textContent='play';}
+function stopPlay(){if(S.playing){clearInterval(S.playing);S.playing=null;}const b=$('#play');if(b)b.textContent='play';const f=S.onStop;S.onStop=null;if(f)f();}
+// One pass over the clip on screen, or over `n` frames that `on` shows, then it rests. A press on "pause", another clip or a
+// frame you go to ends it: `S.held` then says that it is yours to place.
+function playOnce(o){stopPlay();const r=S.render,n=o?o.n:(r.frames_available||r.frames||1),show=i=>{if(o)o.on(i);else S.frame=i;showFrame();return S.frame;};let i=0,at=show(0);S.held=false;const b=$('#play');if(b)b.textContent='pause';
+ return new Promise(done=>{S.onStop=()=>{S.held=true;done();};S.playing=setInterval(()=>{if(S.render!==r||S.frame!==at){stopPlay();return;}if(i>=n-1){S.onStop=null;stopPlay();done();return;}at=show(++i);},1000/((o?o.fps:r.fps)||25));});}
+// the frames of a clip fetched before it plays, for 2.5 s at most, so its one pass skips none
+let WARM=[];
+function warm(url,n){const ims=Array.from({length:Math.min(n,300)},(x,i)=>{const im=new Image();im.src=url+i;return im;});WARM=ims;return Promise.race([Promise.all(ims.map(im=>im.complete?null:new Promise(r=>{im.onload=im.onerror=r;}))),new Promise(r=>setTimeout(r,2500))]);}
+// nothing plays by itself while you paint or draw, behind another window, or where the system asks for less motion
+function edStill(){return mkOn()||drawing()||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;}
+// A clip that is new here plays once, then rests: a transition in its middle, since its first frame is photo A as before
+async function playNew(){const r=S.render,n=r.frames_available||r.frames||1;if(edStill()||n<2)return;await warm(r.frame_url,n);if(S.render!==r||S.playing||S.frame||edStill())return;await playOnce();if(S.render===r&&!S.held){S.frame=['pair','director'].includes(S.view.job.flow)?Math.floor((n-1)/2):0;showFrame();}}
 // a mark on this frame with your note; on a marked frame with no new note, the same press takes the mark off (T106)
 async function markFrame(){if(edOn()){tlMark();return;}const b=$('#markBtn');if(!S.render||!b)return;await busy(b,async()=>{const inp=$('#markText'),note=inp?inp.value:'',f=S.frame,c=S.cand;const off=!note&&(S.render.owner_frames||[]).some(o=>o.frame===f);try{await api('/api/jobs/'+encodeURIComponent(S.view.job.id)+(off?'/frames/unmark':'/frames/mark'),Object.assign({kind:c.kind,name:c.name,frame:f},off?{}:{note}));if(inp)inp.value='';S.renderKey=null;await loadRender();S.frame=f;showFrame();}catch(e){setMsg(e.message,'bad');}});showFrame();}
 // the a key flips A and B in the A/B mode (the frame keys stay boot.js's)

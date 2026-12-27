@@ -137,6 +137,46 @@ SEQUENCE_RANGES: list[Range] = [
     _r("render.crf", 0, 40, 1, "registry/sequence.py: 0 to 40"),
 ]
 
+KNOB_BOUNDS: dict[str, tuple[float, float]] = {
+    "fps": (1, 120),
+    "seconds": (0.01, 60),
+    "draft": (160, 8000),
+    "max_long": (16, 8000),
+    "long": (160, 8000),
+    "min_inliers": (4, 100000),
+    "bg_depth": (0, 1),
+    "strip": (8, 5000),
+}
+"""What a knob has to stay inside for its script to run, by the knob's key, where the registry states no range: ffmpeg
+takes no rate of 0, no picture has 0 px, a homography rests on 4 points. A rule that names its own reason stays where
+it is (a directed clip's 3 frames, the export's field). A value outside is refused before the run (the
+Fable review of 2026-12-27, F4), unlike one outside a slider's row. A stated range is the narrower rule and wins."""
+ZERO_IS_FULL = ("draft", "max_long")
+"""The sizes for which 0 means "no limit"."""
+PLAN_BOUNDS: dict[str, tuple[float, float]] = {
+    "crf": (0, 51),
+    "gif_long": (160, 4000),
+    "crop": (0.1, 1),
+    "timeline[*].n": (0, 600),
+    "timeline[*].hold": (0, 600),
+    "timeline[method=rewind].stride": (1, 600),
+    "timeline[method=slices].bands": (1, 1000),
+    "timeline[method=slices].families": (1, 16),
+    "timeline[method=slices].samples": (1, 256),
+    "timeline[method=slices].samples_max": (1, 256),
+    "timeline[method=sheets].samples_max": (1, 256),
+}
+"""The same for the numbers of a loop plan, by their schema path."""
+
+
+def out_of_bounds(key: str, v: float, bound: tuple[float, float] | None) -> str | None:
+    """The sentence for a number its script cannot run with, else None."""
+    if bound is None or bound[0] <= v <= bound[1] or (v == 0 and key in ZERO_IS_FULL):
+        return None
+    zero = "0 or " if key in ZERO_IS_FULL else ""
+    return f"{key} is {zero}{bound[0]:g} to {bound[1]:g}, not {v:g}"
+
+
 RANGES: dict[str, list[Range]] = {
     "loop": LOOP_RANGES,
     "pair": PAIR_RANGES,

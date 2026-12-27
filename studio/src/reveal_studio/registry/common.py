@@ -31,6 +31,11 @@ VERDICT_STAGE: dict[str, Any] = {
     "knobs": [],
 }
 
+LOOKS_MAX = 5
+USD_MAX = 5.0
+"""What the server lets one press spend, whatever a request says (the main thread's ruling 2 of 2026-12-27): looks a
+chain, and dollars a look."""
+
 LOOK_STAGE: dict[str, Any] = {
     "name": "look",
     "title": "a second look by Claude",
@@ -60,7 +65,7 @@ LOOK_STAGE: dict[str, Any] = {
             1.0,
             "the most this run may cost, in dollars; Claude stops there",
             "--usd",
-            rng=[0.05, 100.0],
+            rng=[0.05, USD_MAX],
         ),
     ],
 }

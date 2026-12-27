@@ -1,9 +1,9 @@
 """A chain: several runs of a job, one after another, from one press. `<job>/chain.json`:
 
   {"id": "chain_<stamp>", "kind": "first_cut" | "improve" | "apply" | "full",
-   "state": "running" | "done" | "failed" | "cancelled", "cursor": 1, "caps": {"looks": 2, "usd": 1.0},
+   "state": "running" | "paused" | "done" | "failed" | "cancelled", "cursor": 1, "caps": {"looks": 2, "usd": 1.0},
    "stopped": null | "<why it ended>", "at": ..., "ended": null | ..., "given": {"brief", "clip", "model"},
-   "server_pid": ..., "server_started": ...,
+   "server_pid": ..., "server_started": ..., "pressed": [pid, start], "left": null | {"looks": 2},
    "steps": [{"stage", "knobs", "choose", "record", "state": "waiting" | "running" | "done" | "skipped" | "failed",
               "note"}],
    "ways": ["marks", "director"]}
@@ -17,6 +17,11 @@ own, and it can be called at any time: after a run ended (runner/process.py `_wa
 server's start and on every read of the job, so a chain that a stopped server left goes on with the next one. A step is
 written as running before its run starts, and the run's record names its chain: a server that stopped between the two
 finds the run again.
+
+A step that costs money starts on his press only (the main thread's ruling 1 of 2026-12-27). `pressed` names the server
+he pressed in, by pid and start; `server_pid` names the one that moves the chain now. Another server takes over the
+steps that cost nothing, and before a look the chain becomes `paused`: `left` says how many looks wait, the steps keep
+their state, and `resume_chain` goes on from there.
 
 A step that waits for another job (`wait`; the joints of a sequence, runner/joints.py) has no record: WAITS is asked how
 it goes, and a chain that is stopped then stops that job too.
@@ -37,6 +42,7 @@ from reveal_studio.fs import Json, log, now_iso, read_json, stamp
 from reveal_studio.jobs.changes import number, shown, whole
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.work import locked, set_base_plan, write_whole
+from reveal_studio.registry.common import LOOKS_MAX, USD_MAX
 from reveal_studio.registry.flows import stage_def
 from reveal_studio.registry.hints_sequence import say
 from reveal_studio.runner.choosers import CHOOSERS, Choice, Pass, Stop, Wait, not_lined_up, start
@@ -53,6 +59,10 @@ CAPS: Json = {"looks": 2, "usd": 1.0}
 """What a chain may spend while nobody asks for more: the director's rounds, and the dollars of each."""
 LIVE = ("running", "cancelling")
 LOST = "the server restarted and the run was lost"
+PAID = ("look",)
+"""The stages whose run costs money: a look starts the `claude` program."""
+PAUSED = "The studio stopped during the rounds. {looks}, ${usd:.2f} at most each. Press to go on."
+"""What a paused chain says; tests/test_prose.py runs the prose checker over it."""
 
 
 def read_chain(d: Path) -> Json | None:
@@ -85,10 +95,10 @@ def read_caps(raw: Any) -> Json:
     if raw is not None and (not isinstance(raw, dict) or set(raw) - set(CAPS)):
         raise StudioError(f"caps is {{looks, usd}}, not {shown(raw)}", 400)
     caps = {**CAPS, **{k: v for k, v in (raw or {}).items() if v is not None}}
-    if not whole(caps["looks"]) or caps["looks"] < 1:
-        raise StudioError(f"looks is a whole number, 1 or more, not {shown(caps['looks'])}", 400)
-    if not number(caps["usd"]) or caps["usd"] <= 0:
-        raise StudioError(f"usd is an amount above 0, not {shown(caps['usd'])}", 400)
+    if not whole(caps["looks"]) or not 1 <= caps["looks"] <= LOOKS_MAX:
+        raise StudioError(f"looks is a whole number from 1 to {LOOKS_MAX}, not {shown(caps['looks'])}", 400)
+    if not number(caps["usd"]) or not 0 < caps["usd"] <= USD_MAX:
+        raise StudioError(f"usd is an amount above 0 and up to {USD_MAX:g}, not {shown(caps['usd'])}", 400)
     return caps
 
 
@@ -106,8 +116,7 @@ def start_chain(runner: Runner, d: Path, job: Json, body: Json) -> Json:
     caps = read_caps(body.get("caps"))
     steps_of = KINDS[kind]
     given = {k: body[k] for k in GIVEN if body.get(k)}
-    (d / "stages").mkdir(exist_ok=True)
-    with locked(d / "stages"):
+    with locked(_stages(d)):
         now = read_chain(d)
         if now is not None and now["state"] == "running":
             raise StudioError(f"a chain of this job is running already ({now['id']}): cancel it first", 409)
@@ -122,6 +131,8 @@ def start_chain(runner: Runner, d: Path, job: Json, body: Json) -> Json:
             "ended": None,
             "server_pid": runner.me[0],
             "server_started": runner.me[1],
+            "pressed": list(runner.me),
+            "left": None,
             "steps": steps_of(runner, d, job, {**caps, "given": given}),
             "ways": [],
             "given": given,
@@ -143,6 +154,34 @@ def advance(runner: Runner, d: Path) -> Json | None:
         return _move(runner, d, c)
 
 
+def resume_chain(runner: Runner, d: Path) -> Json:
+    """POST /api/jobs/<id>/chain/resume: his press on a paused chain. The looks that are left start in this server."""
+    with locked(_stages(d)):
+        c = read_chain(d)
+        if c is None or c["state"] != "paused":
+            raise StudioError("no chain of this job is paused", 409)
+        read_caps(c["caps"])  # a chain written before the ceilings may hold more
+        c |= {"state": "running", "stopped": None, "ended": None, "left": None, "pressed": list(runner.me)}
+        write_whole(d / FILE, c)
+        log(f"{d.name}: {c['id']} goes on")
+        return _move(runner, d, c)
+
+
+def _stages(d: Path) -> Path:
+    """The folder whose lock is the chain's."""
+    (d / "stages").mkdir(exist_ok=True)
+    return d / "stages"
+
+
+def _pause(d: Path, c: Json) -> None:
+    n = sum(s["stage"] in PAID for s in c["steps"][c["cursor"] :])
+    looks = "1 look is left" if n == 1 else f"{n} looks are left"
+    c |= {"state": "paused", "left": {"looks": n}, "ended": now_iso()}
+    c["stopped"] = PAUSED.format(looks=looks, usd=c["caps"]["usd"])
+    write_whole(d / FILE, c)
+    log(f"{d.name}: {c['id']} paused, {looks}")
+
+
 def _move(runner: Runner, d: Path, c: Json) -> Json:
     """Walks the cursor on until a run is under way or the chain has ended. The caller holds the chain's lock."""
     c["server_pid"], c["server_started"] = runner.me
@@ -161,6 +200,9 @@ def _move(runner: Runner, d: Path, c: Json) -> Json:
                 break
             c["cursor"] += 1
         elif st["state"] == "waiting":
+            if st["stage"] in PAID and c.get("pressed") != list(runner.me):
+                _pause(d, c)
+                break
             _begin(runner, d, job, c, st)
         elif _runs(runner, d, c, st):
             break
@@ -173,6 +215,11 @@ def _begin(runner: Runner, d: Path, job: Json, c: Json, st: Json) -> None:
     error let out would end the thread and leave the chain running for good."""
     st["state"] = "running"
     write_whole(d / FILE, c)
+    with runner.starting(d):
+        _started(runner, d, job, c, st)
+
+
+def _started(runner: Runner, d: Path, job: Json, c: Json, st: Json) -> None:
     try:
         stage = stage_def(job["flow"], st["stage"])
         got = CHOOSERS[st["choose"]](runner, d, job, st) if st["choose"] else Choice(st["knobs"] or {}, st["note"])
@@ -249,7 +296,7 @@ def _waits(runner: Runner, d: Path, c: Json, st: Json) -> bool:
 
 
 def _end(d: Path, c: Json, state: str, stopped: str | None = None) -> None:
-    c["state"], c["stopped"], c["ended"] = state, stopped, now_iso()
+    c["state"], c["stopped"], c["ended"], c["left"] = state, stopped, now_iso(), None
     for s in c["steps"]:
         if s["state"] == "running":
             s["state"] = "failed"
@@ -261,13 +308,13 @@ def _end(d: Path, c: Json, state: str, stopped: str | None = None) -> None:
 
 def cancel_chain(runner: Runner, d: Path) -> Json:
     """POST /api/jobs/<id>/chain/cancel: ends the chain, then stops the run it had started. The chain is written first,
-    so the run that ends starts nothing after it."""
+    so the run that ends starts nothing after it. A paused chain ends too: he wants no more of its looks."""
     c = read_chain(d)
-    if c is None or c["state"] != "running":
+    if c is None or c["state"] not in ("running", "paused"):
         raise StudioError("no chain of this job is running", 409)
     with locked(d / "stages"):
         c = read_chain(d)
-        if c is None or c["state"] != "running":
+        if c is None or c["state"] not in ("running", "paused"):
             raise StudioError("no chain of this job is running", 409)
         st = c["steps"][c["cursor"]] if c["cursor"] < len(c["steps"]) else {}
         rid = st.get("record")

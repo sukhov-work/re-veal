@@ -22,7 +22,7 @@ Reveal aligns an AFTER photo onto a BEFORE photo and shows the pair behind a com
 
 Since 2026-12-26 the studio is one page for four tasks: line up a before and an after, make a loop, turn one photo into another, direct a planned clip. The first brings Reveal's own features to the studio: the slider, the fine-tuning by hand, the exports. It also lines up a subject that was painted over, by its surface ("all 3 variants look amazing", the wall pairs, 2026-11-18). His order for the page on 2026-12-26: "make it intuitive and straightforward ( without loosing functions)".
 
-Since 2026-12-27 the studio is an editor. It was built from his order of that day, which calls the studio of the day before a "very complex metadata viewer and previewer"; he has seen none of it (`STUDIO.md §13`, commit a337c86). He picks files in the system's dialog, and one press makes a first cut that names its technique and the numbers behind it. A timeline sits under the picture; the length, the pace and the settings of each part are changed on it and beside it. The director looks at a clip and proposes changes, and one press applies them. He paints marks on the photos to say what becomes what. A fifth task joins photos and clips into one sequence; it stands uncommitted. For a before and after, and for two unrelated photos, the critique of that evening says that the editor does not work as a tool yet (`e_critique.md`).
+Since 2026-12-27 the studio is an editor. It was built from his order of that day, which calls the studio of the day before a "very complex metadata viewer and previewer"; he has seen none of it (`STUDIO.md §13`, commit a337c86). He picks files in the system's dialog, and one press makes a first cut that names its technique and the numbers behind it. A timeline sits under the picture; the length, the pace and the settings of each part are changed on it and beside it. The director looks at a clip and proposes changes, and one press applies them. He paints marks on the photos to say what becomes what. A fifth task joins photos and clips into one sequence (commit f6071fc). The critique of that evening said that the editor does not work as a tool yet for a before and after and for two unrelated photos (`e_critique.md`). A fix round the same evening mended what it named for both; nobody has scored the page again (`STUDIO.md §13`).
 
 ## Positioning
 
@@ -47,7 +47,7 @@ The owner asks for a transition or a loop in words; the session registers the ph
   | Term | Meaning |
   |---|---|
   | a change | one edit of one setting; it is checked and kept, and it waits until a render holds it |
-  | a take | one clip of a job that he asked for; a preview is none. The page does not use the word yet; the brief of that evening's fix round asks for it |
+  | a take | one clip of a job that he asked for or kept; a preview is none. Since that evening's fix round the takes stand as a row of pictures |
   | a first cut | the first clip of a new job, made from one press |
   | a recipe | a technique that worked, with what calls for it, its start values and his words on it |
   | a proposal | a titled list of changes with a reason, written by the director or by a measured rule |

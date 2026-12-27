@@ -37,6 +37,9 @@ ENV_CLAUDE = "REVEAL_STUDIO_CLAUDE"
 """The `claude` program the second look runs, when it is not the one on the PATH (2026-12-27)."""
 ENV_DIALOG = "REVEAL_STUDIO_DIALOG"
 """The program that opens the file dialog, when it is not the PATH's `osascript`: a drive plays it (2026-12-27)."""
+ENV_DRIVE = "REVEAL_STUDIO_DRIVE"
+"""1 in the environment of a server that a drive or a review runs: every job it makes says `drive`, and stays out of the
+owner's list until he asks for the jobs put away (2026-12-27)."""
 LOOP_SEQ = Path("scripts/research/loop_seq.py")
 TRANSITIONS = Path("transitions.py")
 """The pair flow's relation and render."""
@@ -104,6 +107,7 @@ class Settings:
     ui_version: str
     body_cap: int
     open_browser: bool
+    drive: bool = False
 
 
 def missing_markers(folder: Path) -> list[str]:
@@ -263,4 +267,5 @@ def resolve_settings(
         ui_version=f"reveal-studio {__version__}",
         body_cap=BODY_CAP,
         open_browser=open_browser,
+        drive=env.get(ENV_DRIVE) == "1",
     )

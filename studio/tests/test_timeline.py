@@ -21,15 +21,17 @@ from reveal_studio.jobs.changes import plan_problems
 from reveal_studio.jobs.grades import mark_frame
 from reveal_studio.jobs.store import create_director_job, create_job, create_pair_job
 from reveal_studio.jobs.work import add_changes, base_on, read_work, save_part
-from reveal_studio.registry.director import GLOBAL_KEYS, TRANSFORM_KEYS, set_key_problem
+from reveal_studio.registry.affects import affects_now
+from reveal_studio.registry.director import GLOBAL_KEYS, SET_KEYS, TRANSFORM_KEYS, set_key_problem
 from reveal_studio.registry.flows import stage_def
 from reveal_studio.runner.argv import coerce
 from reveal_studio.runner.process import Runner
 from reveal_studio.server import routes, routes_timeline
 from reveal_studio.views import timeline as tl
-from reveal_studio.views.timeline import NOTES, State, apply_op, op_changes, timeline_view
+from reveal_studio.views.timeline import NO_CHANGE, NOTES, State, apply_op, op_changes, timeline_op, timeline_view
 
 from .conftest import FROZEN_PLAN, REPO, Client, run, wait_record
+from .test_director_flow import PLAN_R12
 from .test_prose import CHECKER, blocks
 
 ANGEL: Json = read_json(REPO / "scripts/research/plans/loops/angel_a2.json")
@@ -474,7 +476,7 @@ def test_every_beat_points_at_keys_that_the_set_table_accepts(
     names = [t["name"] for t in concept["transforms"]]
     beats = [i for i in clips(v) if i["kind"] == "beat"]
     assert [b["label"] for b in beats] == names and len(beats) == len(names) >= 1
-    for item in clips(v):
+    for item in [it for it in clips(v) if it["kind"] != "camera"]:  # its move has no window
         for i, end in enumerate(("start", "end")):
             h = item["edit"][end]
             key, index = re.fullmatch(r"(.+)\[(\d)\]", h["change"]["key"]).groups()  # type: ignore[union-attr]
@@ -499,11 +501,12 @@ def test_a_beat_stands_where_its_window_says_and_overlapping_bars_take_two_rows(
     d, j = pane
     effective(PANE, flow="director", sets={"pane_becomes_view.window": [0.35, 0.97]})
     v = timeline_view(settings, d, j)
-    beat, end = clips(v)
+    beat, end, camera = clips(v)
     assert v["frames"] == 90 and (beat["a"], beat["b"], beat["lane"]) == (32, 87, 0)
     assert beat["window"] == [0.35, 0.97] and beat["edit"]["start"]["change"]["from"] == 0.35
     assert (beat["edit"]["start"]["max"], beat["edit"]["end"]["min"]) == (0.96, 0.36)
-    assert (end["kind"], end["a"], end["b"], end["lane"], v["tracks"][0]["lanes"]) == ("effect", 82, 90, 1, 2)
+    assert (end["kind"], end["a"], end["b"], end["lane"], v["tracks"][0]["lanes"]) == ("effect", 82, 90, 1, 3)
+    assert (camera["kind"], camera["lane"]) == ("camera", 2)
     assert v["length"]["change"]["key"] == "seconds" and v["length"]["min"] == 0.1
     still = v["tracks"][2]["items"][0]
     assert (still["kind"], still["by"], still["label"]) == ("generated", "plan", "r10_m3_pane.png")
@@ -577,15 +580,14 @@ CASES: list[tuple[str, Json, int, Any, Json, list[Json], str | None]] = [
     ("add_hold", LOOP, 2, "t1", {}, [H0, OUT, {"key": 1}, H1, BACK], "t2"),
     ("add_hold", LOOP, 2, None, {}, [H0, OUT, H1, BACK, {"key": 0}], "t4"),
     ("add_hold", LOOP, 2, "t3", {"frames": 5}, [H0, OUT, H1, BACK, {"key": 0, "hold": 5}], "t4"),
-    ("add_leg", LOOP, 2, "t0", {}, [H0, {"to": 1, "n": 8}, OUT, H1, BACK], "t1"),
-    ("add_leg", LOOP, 2, "t2", {}, [H0, OUT, H1, {"to": 0, "n": 8}, BACK], "t3"),
+    ("add_leg", LOOP, 3, "t0", {}, [H0, {"to": 2, "n": 8}, OUT, H1, BACK], "t1"),
+    ("add_leg", LOOP, 3, "t2", {}, [H0, OUT, H1, {"to": 2, "n": 8}, BACK], "t3"),
     ("add_leg", steps(H0, OUT, H1), 2, None, {}, [H0, OUT, H1, {"to": 0, "n": 8}], "t3"),
     ("add_leg", LOOP, 3, "t1", {}, [H0, OUT, {"to": 2, "n": 8}, H1, BACK], "t2"),
     ("add_leg", LOOP, 3, "t3", {"to": 2, "n": 4}, [H0, OUT, H1, BACK, {"to": 2, "n": 4}], "t4"),
     ("add_hold", steps(), 2, None, {}, [{"key": 0}], "t0"),
     ("remove", LOOP, 2, "t2", {}, [H0, OUT, BACK], None),
     ("move", LOOP, 2, "t2", {"dir": "right"}, [H0, OUT, BACK, H1], "t3"),
-    ("move", LOOP, 2, "t2", {"dir": "left"}, [H0, H1, OUT, BACK], "t1"),
     ("split", LOOP, 2, "t0", {}, [{"key": 0, "hold": 7}, {"key": 0, "hold": 7}, OUT, H1, BACK], "t0"),
     ("split", LOOP, 2, "t2", {"at": 5}, [H0, OUT, {"key": 1, "hold": 5}, {"key": 1, "hold": 7}, BACK], "t2"),
     ("duplicate", LOOP, 2, "t0", {}, [H0, H0, OUT, H1, BACK], "t1"),
@@ -690,6 +692,9 @@ REFUSED: list[tuple[str, Json, Any, Json, str]] = [
     ("move", LOOP, "t3", {"dir": "right"}, "step 3 is the last one"),
     ("move", LOOP, "t0", {"dir": "left"}, "step 0 is the first one"),
     ("move", LOOP, "t1", {}, "dir is left or right"),
+    ("move", LOOP, "t2", {"dir": "left"}, "a leg from a still to the same still"),
+    ("add_leg", LOOP, "t0", {}, "a leg from a still to the same still"),
+    ("add_leg", LOOP, "t2", {}, "Remove that leg first."),
     ("add_leg", LOOP, "t0", {"to": 5}, "to names still 5, and this job has 2: 0 to 1 (/timeline/1/to)"),
     ("add_hold", LOOP, "t0", {"still": "one"}, "still is a whole number"),
     ("split", LOOP, "t1", {}, "Its curve moves the change inside the leg, and its length makes it slower or faster."),
@@ -737,17 +742,17 @@ def test_the_buttons_offered_are_the_ops_that_work(
     offered = [[k for k in ("remove", "move", "split", "duplicate", "set_method") if i["edit"][k]] for i in clips(v)]
     assert offered == [
         ["split", "duplicate"],
-        ["remove", "move", "duplicate", "set_method"],
+        ["remove", "duplicate", "set_method"],  # past the hold it would meet a leg to its own still
         ["remove", "move", "split", "duplicate"],
         ["remove", "move", "duplicate", "set_method"],
     ]
-    assert [i["edit"]["moves"] for i in clips(v)] == [[], ["right"], ["left", "right"], ["left"]]
+    assert [i["edit"]["moves"] for i in clips(v)] == [[], [], ["right"], ["left"]]
 
 
 @pytest.mark.skipif(not CHECKER.is_file(), reason=f"the no-slop checker is absent at {CHECKER}")
 def test_what_an_op_says_passes_the_prose_checker(tmp_path: Path) -> None:
     """The page prints the notes and the refusals. Mutation: a refusal of over 40 words turns this red."""
-    said = [NOTES["jump"].format(a=0, b=1, i=2), NOTES["dropped"].format(keys="local, margin")]
+    said = [NOTES["jump"].format(a=0, b=1, i=2), NOTES["dropped"].format(keys="local, margin"), NO_CHANGE]
     for op, plan, item, args, _ in REFUSED:
         with pytest.raises(StudioError) as e:
             apply_op(plan, 4 if plan is CHAIN else 2, op, item, args)
@@ -816,3 +821,82 @@ def test_an_op_on_a_job_without_steps_is_refused(client: Client, fixture_pair: s
     assert code == 201
     code, body, _ = client.post(f"/api/jobs/{made['id']}/timeline/op", {"op": "add_hold"})
     assert code == 400 and "this job has no steps" in body["error"]
+
+
+# ------------------------------------------------------------------ the fix round of 2026-12-27
+
+
+def marks_on(v: Json) -> list[tuple[int | None, int]]:
+    return [(m["frame"], m["a"]) for m in v["tracks"][2]["items"]]
+
+
+def test_a_mark_stands_where_its_frame_is_drawn(settings: Settings, rendered: tuple[Path, Json]) -> None:
+    """The drive's F1: with a length change waiting, the marks stood at the clip's numbers on a timeline of the plan's,
+    and a press on one changed another. The clip holds 3 + 2 + 2 + 2 frames; the leg waits at 6. Mutation: `a` left at
+    the clip's own number, or `frame` moved with it."""
+    d, j = rendered
+    for f in (1, 4, 8):
+        mark_frame(settings, d, j, {"kind": "draft", "name": "c1", "frame": f})
+    assert marks_on(timeline_view(settings, d, j, "draft", "c1")) == [(1, 1), (4, 4), (8, 8)]
+    change = {"target": "plan", "path": "/timeline/1/n", "from": 2, "to": 6}
+    add_changes(settings, d, j, {"changes": [change]}, coerce)
+    v = timeline_view(settings, d, j, "draft", "c1")
+    assert v["source"]["stale"] and v["frames"] == 13
+    assert marks_on(v) == [(1, 1), (4, 6), (8, 12)]
+    add_changes(
+        settings, d, j, {"changes": [{**change, "path": "/timeline/-", "from": None, "to": {"key": 0}}]}, coerce
+    )
+    assert marks_on(timeline_view(settings, d, j, "draft", "c1")) == [(1, 1), (4, 6), (8, 12)]
+
+
+def test_a_mark_after_a_new_hold_moves_with_its_step(settings: Settings, rendered: tuple[Path, Json]) -> None:
+    """Mutation: a step looked up by its number alone."""
+    d, j = rendered
+    for f in (1, 5):
+        mark_frame(settings, d, j, {"kind": "draft", "name": "c1", "frame": f})
+    timeline_op(settings, d, j, {"op": "add_hold", "item": "t0", "args": {"frames": 4}})
+    assert marks_on(timeline_view(settings, d, j, "draft", "c1")) == [(1, 1), (5, 9)]
+
+
+@pytest.mark.parametrize("item", ["t1", "t2"])
+def test_removing_a_leg_never_leaves_one_that_shows_nothing(item: str) -> None:
+    """The drive's F9 by its two presses: the leg goes, then the hold after it. The second press is refused in words.
+    Mutation: the walk over the legs left out of the strict check."""
+    after = apply_op(LOOP, 2, "remove", item, {})[0]
+    with pytest.raises(StudioError, match="That would leave a leg from a still to the same still"):
+        apply_op(after, 2, "remove", "t1", {})
+
+
+def test_the_camera_of_a_directed_clip_has_a_bar(settings: Settings, pane: tuple[Path, Json], effective: Force) -> None:
+    """The critique's finding 12: 27 frames without a bar, where the camera moves. Mutation: the bar left out, given a
+    handle, or drawn for a clip whose camera stands still."""
+    d, j = pane
+    effective(PLAN_R12)
+    v = timeline_view(settings, d, j)
+    bar = next(it for it in clips(v) if it["kind"] == "camera")
+    assert (bar["id"], bar["a"], bar["b"], bar["label"]) == ("camera", 0, v["frames"], "the camera")
+    assert not any(bar["edit"][k] for k in ("length", "start", "end", "move"))
+    assert set(bar["select"]["keys"]) <= {r["set_key"] for r in SET_KEYS}
+    assert all(it["lane"] != bar["lane"] for it in clips(v) if it["kind"] == "beat")
+    still = copy.deepcopy(PLAN_R12)
+    for c in still["concepts"]:
+        c["container"] = {"in": "B", "kind": "none"}
+    effective(still)
+    assert "camera" not in {it["kind"] for it in clips(timeline_view(settings, d, j))}
+
+
+@pytest.mark.parametrize(
+    ("knobs", "pair_class", "off"),
+    [
+        ({"preset": "luma", "anchors": "1,1,2,2"}, "A", {"warp", "anchors", "anchor_falloff", "camera", "zoom"}),
+        ({"preset": "morph"}, "A", {"camera", "zoom", "anchor_falloff"}),
+        ({"preset": "morph", "force_class": "B", "anchors": "1,1,2,2"}, "A", set()),
+        ({"preset": "morph", "anchors": "1,1,2,2"}, None, set()),
+    ],
+)
+def test_a_setting_that_cannot_act_says_why(knobs: Json, pair_class: str | None, off: set[str]) -> None:
+    """The critique's finding 6, by the three conditions it measured. Mutation: a condition dropped or turned round."""
+    rows = affects_now("pair", knobs, pair_class)
+    idle = {k.removeprefix("render.") for k, r in rows.items() if not r["acts"]["ok"]} - {"force_class"}
+    assert idle == off and all(bool(r["acts"]["why"]) != r["acts"]["ok"] for r in rows.values())
+    assert all(r["acts"] == {"ok": True, "why": None} for r in affects_now("loop", {}).values())

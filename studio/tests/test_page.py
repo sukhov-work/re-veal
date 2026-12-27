@@ -54,8 +54,8 @@ def test_the_directors_tab_takes_the_amber_button_from_the_bar() -> None:
     "direct it"; the bar's keeps its place and is drawn plain (the main thread's ruling, 2026-12-27). Mutation: both of
     the tab's buttons amber at once, a card of the Judge panel amber, or the rule out of look.css."""
     look = JS["look"]
-    assert "amber=!off&&!propsOf(v).some(p=>p.state==='open')" in body_of("look", "drawDirect")
-    assert "propCard(p,edOn()&&p===open)" in look and look.count("propCard(p,false)") == 1
+    assert "&&!propsHere(v).some(p=>p.state==='open')" in body_of("look", "drawDirect")
+    assert "propCard(p,edOn()&&p===open)" in look and look.count("propCard(p,false)") == 2
     css = (WEB / "css" / "look.css").read_text()
     assert "body:has(#inspector .btn.primary) #next .btn.primary{background:var(--raised)" in css
 
@@ -193,14 +193,15 @@ def test_a_round_is_left_ungraded_only_after_a_question() -> None:
 def test_every_way_to_ask_for_a_second_look_starts_it_at_once() -> None:
     """The order of 2026-12-27: one press writes the request and starts the run, in all four flows, from the form and
     from the bar. Mutation: one flow's `ask` back on the bare request, the start left out of askLook, or the bar's
-    button back to a way into the form."""
+    button back to a way into the words while a run can start."""
     asks = {n: JS[n].count("askLook({") for n in ("panels", "pair", "align")}
     assert asks == {"panels": 1, "pair": 1, "align": 1} and "ask:()=>LOOP_REVIEW.ask()" in JS["director"]
     assert "sendReview('/requests/skeptic'" not in "".join(t for n, t in JS.items() if n != "look")
     ask = JS["look"].split("async function askLook(body)")[1].split("\nfunction ")[0]
     assert "return startLook(lookId(q),jid);" in ask and "/stages/look/run" in ask
     assert "run:off?()=>goStage('skeptic',brief):run" in JS["look"]
-    assert "lookAct(v,empty?'ask again':'ask for a second look',R.hints.ask,R.ask,R.brief)" in JS["next"]
+    act = body_of("next", "directAct")
+    assert "off?()=>goStage('skeptic',flowUI().review.brief):()=>{" in act and "return directIt();" in act
     assert "lookAct(v,'ask for a second look','control.align_skeptic',alAsk,'#alSkBrief')" in JS["align"]
 
 
@@ -292,7 +293,7 @@ def test_the_editor_holds_no_second_viewer_and_no_second_form() -> None:
     editor = JS["editor"]
     assert "function renderPanel(){if(edOn()){edPanel();return;}" in JS["panels"] and "renderPanel=" not in editor
     assert 'id="frameBox"' not in editor + JS["timeline"] and 'id="plots"' not in editor + JS["timeline"]
-    assert "peFields(" in editor and "settingsHTML(v" in editor and "dRows(rows,st" in editor
+    assert "peFields(" in editor and "settingsHTML(v" in editor and "dRows(rest,st" in editor
     assert "function peInput" not in editor and "function knobRow" not in editor
 
 
@@ -312,11 +313,15 @@ def test_every_edit_of_a_value_is_kept_in_the_jobs_folder() -> None:
     """Decision 3. Each place where a form changes a value calls workSync. Mutation: the call taken out of one of them
     (a reload then loses that edit)."""
     plan = JS["plan"]
-    assert "PE.jsonErr='';peSoon();workSync();return true;}" in plan
+    assert "PE.jsonErr='';peSoon();sqPost(()=>workSync());return true;}" in plan
     assert plan.count("setMsg('');workSync();peRender();}") == 2  # undo and redo
-    assert "K[k.key]=x;workKnob(v,s,k);" in JS["inspector"] and "workReset(v,s,b.dataset.reset)" in JS["inspector"]
-    assert "function dRedraw(){if(S.view&&S.view.job.flow==='director')workSync();" in JS["director"]
-    assert JS["align"].count("workSync()") == 3 and "if(key)workSync();back();" in JS["viewer"]
+    assert (
+        "K[k.key]=x;sqPost(()=>{const p=workKnob(v,s,k);" in JS["inspector"]
+        and "workReset(v,s,b.dataset.reset)" in JS["inspector"]
+    )
+    assert "const kept=S.view&&S.view.job.flow==='director'?workSync():null;" in body_of("director", "dRedraw")
+    assert JS["align"].count("const kept=workSync();") == 2 and JS["align"].count("workSync()") == 2
+    assert "if(key)workSync();back();" in JS["viewer"]
 
 
 def test_a_reload_reads_the_changes_and_an_older_server_is_named() -> None:
@@ -348,7 +353,8 @@ def test_a_clip_without_your_changes_says_so() -> None:
     """Mutation: the chip off the picture, the measure track at full strength, or the bar's row left to the flow."""
     assert "chip('changed since this render','info','chip.changed_since')" in body_of("timeline", "tlTags")
     assert "dim:tlStale()" in JS["timeline"] and "(edOn()?tlTags():'')" in JS["viewer"]
-    assert "return cutRow(v,chainRow(v,workRow(v,f?f(v,pageFacts(v)):null)));" in JS["next"]
+    row = body_of("next", "nextRow")
+    assert "row=workRow(v,f?f(v,p):null)" in row and "chainRow(v,row)" in row
     assert "id:'workDiscard',label:'discard'" in body_of("changes", "workRow")
 
 
@@ -367,7 +373,7 @@ def test_a_run_chain_lists_its_steps_and_can_be_stopped() -> None:
     row = body_of("changes", "chainRow")
     assert "'/chain/cancel'" in row and "plainReason(c.stopped)" in row
     assert 'id="nextSteps"' in (WEB / "index.html").read_text()
-    assert "if(!S.ask&&!r.asks&&!(r.chain&&r.chain.state==='running'))own.forEach" in JS["next"]
+    assert "if(!S.ask&&!r.asks&&!r.quiet&&!(r.chain&&r.chain.state==='running'))own.forEach" in JS["next"]
 
 
 def test_a_warning_without_a_path_is_a_chip() -> None:
@@ -384,7 +390,7 @@ def test_every_hint_of_the_editor_has_a_control() -> None:
 
 # ---------------------------------------------------------------- the start screen and the first cut (2026-12-27)
 
-FORMS = (WEB / "index.html").read_text().split('id="forms"')[1].split('id="resumeBox"')[0] + "".join(
+FORMS = (WEB / "index.html").read_text().split('id="forms"')[1].split('class="muted homenote"')[0] + "".join(
     body_of(s, f) for s, f in (("pair", "pairFormHTML"), ("align", "alFormHTML"), ("director", "dNewJob"))
 )
 
@@ -428,16 +434,17 @@ def test_a_new_job_starts_its_first_cut_from_every_form() -> None:
 
 def test_a_stop_offers_its_ways_on_and_no_preset() -> None:
     """Two photos without shared geometry: the row under the stop would offer "render a 480 draft". Mutations: the
-    flow's own act kept, a way called without a check that its script is there (a button's id is a global name too), or
-    a way of runner/first_cut.py the page does not know."""
+    flow's own act kept, the director's way without its price, or a way of runner/first_cut.py that the page does not
+    know."""
     row = body_of("next", "cutRow")
     assert "!r.asks&&" in body_of("next", "barRow")
     # a run that failed names no way on: it stays a fault, with the bar's failed colour and "try again"
     assert row.count("asks:true") == 2 and "if(ways.length)return" in row and "{wide:true}" in row
     assert "act:ways.length&&!ways[0].off?ways[0]:cutAct('try it again')" in row
     assert "row.act" not in row.split("key:'cut:narrow:'")[0]
-    ways = JS["next"].split("const WAYS={")[1].split("function wayOff")[0]
-    assert ways.count("typeof mkOpen==='function'") == 2 and ways.count("typeof lookPlan==='function'") == 2
+    ways = JS["next"].split("const WAYS={")[1].split("function hintWhat")[0]
+    assert "label:wayDirect('let the director plan it')" in ways
+    assert "+lookUsd()+' at most'" in body_of("next", "wayDirect")
     source = (HERE.parent / "src/reveal_studio/runner/first_cut.py").read_text()
     source += (HERE.parent / "src/reveal_studio/runner/choosers.py").read_text()
     named = set(re.findall(r'"(\w+)"', " ".join(re.findall(r"ways=\(([^)]*)\)", source))))
@@ -456,14 +463,16 @@ def test_a_first_cut_does_not_skip_the_question_of_a_narrow_fit() -> None:
 
 def test_the_bar_never_speaks_of_a_preview_or_a_part() -> None:
     """Asked by builder BW: a loop whose last run was one leg read "the draft jumps". Mutations: newestClip back in
-    draftWaits or seamDraft, the looks left in `since`, or a preview offered to "keep this one"."""
+    draftWaits or seamDraft, the looks left in `since`, or "keep this one" shut on a preview again."""
     assert "((S.view.work||{}).looks||[])" in JS["live"] and "(v.work||{}).looks||[]" in body_of("next", "ownClips")
     assert "newestClip(Object.assign({},v,{candidates:ownClips(v)}))" in body_of("next", "newestOwn")
     for name in ("draftWaits", "seamDraft"):
         assert "newestOwn(v)" in body_of("next", name) and "newestClip(" not in body_of("next", name)
-    assert "own.filter(" in body_of("next", "seamDraft") and "since=ownClips(v).filter(" in body_of("next", "loopNext")
+    assert "own.filter(" in body_of("next", "seamDraft") and "dr===seamDraft(v)" in body_of("next", "loopNext")
+    assert "const own=ownClips(v)," in body_of("next", "barClip")  # the clip on screen, and never a look at one setting
     assert "newestClip(v)" in body_of("next", "followRun")  # a part you asked for still opens when it is done
-    assert "pvLook(r)?' disabled" in body_of("editor", "edKeep")
+    keep = body_of("editor", "edKeep")  # one press keeps a preview too, and it is a take from then on (2026-12-27)
+    assert "disabled" not in keep and "c.kept?" in keep and "((S.view.work||{}).looks||[])" in JS["live"]
 
 
 def test_the_clip_of_a_first_cut_opens_when_it_is_made() -> None:
@@ -480,7 +489,7 @@ def test_the_recipe_stands_in_the_bar_with_its_reason() -> None:
     """Mutations: the numbers or his grade left out of the line, a chip that changes something without a request, or the
     choice read once and kept after a run."""
     draw = body_of("next", "drawRecipe")
-    assert "esc(n.title)" in draw and "esc(n.why)" in draw and "esc(n.says)" in draw and "n.caution" in draw
+    assert "esc(n.title)" in draw and "esc(fitWords(n))" in draw and "esc(n.says)" in draw and "n.caution" in draw
     assert 'id="nextRecipe"' in (WEB / "index.html").read_text()
     assert "v.candidates.length" in body_of("next", "choiceKey") and "c.id+c.state" in body_of("next", "choiceKey")
     take = body_of("next", "takeTechnique")
@@ -491,8 +500,8 @@ def test_one_scene_holds_the_jobs_of_every_flow() -> None:
     """A change of technique opens a job of another flow on the same photos. Mutation: the flow back in the group's key
     (the two jobs then stand under two scenes), or the newest job of a flow hidden behind "earlier jobs"."""
     group = body_of("rail", "jobGroups")
-    assert "const k=j.seq;" in group and "g.tops.some(x=>x.flow===j.flow)?g.rest:g.tops" in group
-    assert "g.tops.map(jobRow)" in JS["rail"] and "g.tops.map((j,i)=>row(j,g,!i))" in JS["home"]
+    assert "const k=j.seq;" in group and "g.tops.some(x=>x.flow===j.flow)&&!j.kept?g.rest:g.tops" in group
+    assert "g.tops.map(jobRow)" in JS["rail"]
 
 
 # ---------------------------------------------------------------- painting marks (2026-12-27)
@@ -608,7 +617,9 @@ def test_a_reason_to_wait_is_said_in_the_registrys_words() -> None:
 def test_a_loops_plan_is_a_setting_of_the_editor() -> None:
     """The list moved nothing on the timeline, and a reload lost the choice. Mutation: the branch out of the field's
     change, or the choice kept as a tab's knob in the strip view too, whose next render takes it."""
-    assert "if(workPlanRef(v,s,k)!==null){workPlanSet(v,x);return;}K[k.key]=x;" in body_of("inspector", "wireKnobs")
+    assert "if(workPlanRef(v,s,k)!==null){sqPost(()=>workPlanSet(v,x));return;}K[k.key]=x;" in body_of(
+        "inspector", "wireKnobs"
+    )
     assert "edOn()&&workOn(v.job.id)" in body_of("changes", "workPlanRef")
     assert "key:'plan'" in body_of("changes", "workPlanSet")
 
@@ -658,12 +669,12 @@ def test_a_whole_plan_or_list_is_said_in_words() -> None:
 
 
 def test_a_job_never_opens_on_a_preview() -> None:
-    """A preview and a part are looks, not clips he asked for. Mutation: the filter out of showNewest, or the previews
-    back among the clips of the list over the picture."""
+    """A preview and a part are looks, not clips he asked for. Mutation: the filter out of showNewest, or a look drawn
+    as a take in the row under the picture."""
     newest = body_of("panels", "showNewest")
     assert "own=v.candidates.filter(c=>!pvLook(c))" in newest and "c.kind+':'+c.name===on" in newest
-    clips = body_of("editor", "edClips")
-    assert "group('previews and parts',cs.filter(pvLook))" in clips and "cs.filter(c=>!pvLook(c))" in clips
+    assert "(pvLook(c)?' look':'')" in body_of("editor", "tkDraw")
+    assert "pvLook(c)?'preview':" in body_of("editor", "tkKind")
     assert "preview" not in re.sub(r"//.*", "", body_of("live", "pvLook"))  # told by the job's view, never by a name
 
 
@@ -704,12 +715,140 @@ def test_a_point_of_the_pace_comes_before_the_bar() -> None:
 
 
 def test_every_setting_says_what_it_acts_on() -> None:
-    """Mutation: the call out of the properties, or a kind of bar misspelt in the page's words."""
+    """A place is named only where it is less than the whole clip: "the whole clip" stood 13 times on one screen (the
+    critique, 7). A setting that cannot act says why there (ruling 6). Mutations: the call out of the properties, a kind
+    of bar misspelt in the page's words, "the whole clip" back beside a setting, or the server's reason not read."""
     assert "edActsOn(ins);" in body_of("editor", "edWireProps")
     m = re.search(r"const ED_ON=\{([^}]*)\};", JS["editor"])
     assert m
     kinds = {x.split(":")[0] for x in m.group(1).split(",")}
-    assert kinds <= set(ITEM_KINDS) and {"hold", "leg", "chain", "beat", "transition"} == kinds
+    assert kinds <= set(ITEM_KINDS) and {"leg", "chain", "effect"} == kinds
+    assert "the whole clip" not in body_of("editor", "edActWord")
+    assert "a.acts.ok===false" in body_of("editor", "edActs") and "classList.add('idle')" in body_of(
+        "editor", "edActsOn"
+    )
+
+
+# ---------------------------------------------------------------- the fix round of the editor (2026-12-27, evening)
+
+
+def test_a_mark_is_known_by_the_clips_own_frame() -> None:
+    """The drive's F1: with a length change waiting, a note and a removal went to another frame. Mutation: one of the
+    callers back on the mark's place on the timeline (`tlFrameAt(it.a+.5)`)."""
+    assert "tlFrameAt(it.a" not in JS["editor"] + JS["marks"]
+    assert JS["timeline"].count("tlFrameAt(i.a+.5)") == 1  # tlFrameOf's own
+    assert JS["editor"].count("tlFrameOf(it)") == 3  # the head, the note, "take it off"
+    keys = JS["timeline"].split("// The keys of the editor.")[1]
+    assert "tlGo(tlFrameOf(it));tlMark();" in keys and "tlFrameOf(i)===f" in body_of("timeline", "tlMark")
+
+
+def test_a_preview_takes_no_mark() -> None:
+    """The drive's F2: the preview leaves, and the mark with it. Mutation: the check out of tlMark (the key M then marks
+    it), or the painting tools let loose on a preview's frame."""
+    mark = body_of("timeline", "tlMark")
+    assert mark.index("if(pvLook(c)){") < mark.index("/frames/mark")
+    assert "!pvLook(S.cand)" in body_of("marks", "mkClip")
+
+
+def test_a_step_that_cannot_go_is_refused_in_words() -> None:
+    """The drive's F9: the server refuses a leg from a still to itself. Mutation: Delete asked only where the model says
+    that a step may go (it then does nothing, without a word)."""
+    assert "((it.edit||{}).remove||tlCanAsk(it))" in JS["timeline"]
+    assert "e.remove||tlCanAsk(it)" in body_of("timeline", "tlOps")
+
+
+def test_no_setting_is_labelled_by_the_scripts_key() -> None:
+    """Ruling 5: the name of registry/called.py stands on the page, the key in the hint and behind Option. Mutation: a
+    row that prints its key, or the list of unsaved changes back on `c.key`."""
+    row, plan = body_of("inspector", "knobRow"), JS["plan"]
+    assert "saidKey(s.name+'.'+k.key,k.key)+'</label>" in row and "esc(k.key)+'</label>" not in row
+    assert plan.count("saidKey(e.path,e.key)") == 3 and ">'+esc(e.key)+'" not in plan
+    assert "calledOf((r.querySelector('.hint')" in body_of("editor", "edTidySet")
+    words = body_of("changes", "workWords")
+    assert "calledOf(c.stage+'.'+c.key)||what" in words and "workSetHint(c.key)" in words
+    assert "workPlanWord(eff,c.path)" in words
+    assert "S.reg||{}).called" in body_of("core", "calledOf") and "loop_seq.py" not in body_of("plan", "peDef")
+
+
+def test_a_preview_that_changed_nothing_says_so() -> None:
+    """Ruling 6. Mutation: the bar's row for an equal clip dropped (it then offers the full size of nothing), or its
+    amber button back on a render."""
+    row = body_of("changes", "workRow").split("if(pvHolds()&&pvSame())")[1].split("if(pvHolds())return")[0]
+    assert "edSay('preview.same')" in row and "act:{id:'workLast'" in row
+    assert "c.same===true" in body_of("live", "pvSame")
+
+
+def test_a_new_clip_plays_once_and_the_picture_stays() -> None:
+    """The critique, 8 and 9. Mutations: the clip left on its first frame, a second pass, the picture's box built anew
+    for a preview (it shrinks until the new frame has loaded), or the preview's line back in the row over it."""
+    assert "if(fresh&&!S.quiet)playNew();" in body_of("viewer", "loadRender")
+    once = body_of("viewer", "playOnce")
+    assert "if(i>=n-1){S.onStop=null;stopPlay();done();return;}" in once and "%n" not in once
+    assert "vstate().ab='A'" in body_of("live", "pvPlay") and "was.fps" in body_of("live", "pvPlay")
+    view = body_of("viewer", "renderViewer")
+    assert "if(box&&w.querySelector(':scope>.ed-cmp')){" in view and "if(h!==undefined)w.innerHTML=h;" in view
+    assert "(pv||st.cmp==='single'&&axis?'':ctl)" in view
+    css = (WEB / "css" / "editor.css").read_text()
+    assert ".editor #msg{position:absolute" in css and ".ed-over{position:absolute" in css
+    # the recipe's line leaves the bar with the first clip, and each panel with nothing chosen has its place
+    assert "hasclip #next>#nextRecipe{display:none}" in css and body_of("editor", "edWhole").count("edRecipe(v)") == 3
+
+
+def test_the_takes_are_pictures_and_the_kept_one_has_its_star() -> None:
+    """Ruling 9 and the critique, 10. Mutation: the list of names back over the picture, a take without its picture, or
+    the star left out."""
+    row = body_of("editor", "tkDraw")
+    assert (
+        "<img src=" in row
+        and '(c.kept?\'<span class="tk-star"' in row
+        and "tkWords(c)" in row
+        and "edClip" not in JS["viewer"]
+    )
+    assert "c.what.join(', ')" in body_of("editor", "tkWords")
+    assert 'id="edTakes"' in (WEB / "index.html").read_text()
+
+
+def test_a_bar_is_filled_with_the_clips_frames() -> None:
+    """The critique, 12, 23 and 17. Mutations: the frames taken from the plan's numbers while a change waits, all of
+    them fetched at once, or a red line for a bar that nothing crossed."""
+    film = body_of("timeline", "tlFilm")
+    assert "r.frame_url+tlFrameAt(" in film and 'loading="lazy"' in film and "TL_FILM" in film
+    assert "(l.past?' past':'')" in body_of("timeline", "tlSeries")
+    css = (WEB / "css" / "timeline.css").read_text()
+    assert (
+        ".tl-it.transition.tail::after{opacity:1}" in css and ".tl-lane.measure .bar.past{stroke:var(--failed)}" in css
+    )
+
+
+def test_a_region_far_larger_than_its_stroke_is_answered_first() -> None:
+    """The critique, 15. Mutation: the amber button left on, or the way back to the stroke left out of the line."""
+    row = body_of("marks", "mkBarRow")
+    assert row.index("if(MK.big&&any") < row.index("const act=!any?") and "{off:mkT('big_why')}" in row
+    assert 'data-mk="near"' in body_of("marks", "mkSay")
+    assert "near:()=>mkTake('grabcut')" in JS["marks"] and "off:dead" in row
+    assert "MK.say=null;MK.big=null;" in body_of("marks", "mkOpen")  # the question goes with the line that answers it
+
+
+def test_no_hint_opens_right_after_a_press_or_over_the_tools() -> None:
+    """The critique, 21. Mutations: the wait of 2 s dropped, a hint for a control drawn under a pointer that stands
+    still, or a hint set right under a button that stands over another row of tools."""
+    core = JS["core"]
+    assert "Date.now()-pressedT<2000" in body_of("core", "hintOff") and core.count("hintOff(") == 3
+    assert "still.x===e.clientX" in body_of("core", "hintOff")
+    assert "btn.closest('.mk-bar,.ed-cmp,.tl-bar,#nextActs,.ed-tabs,.takes')" in body_of("core", "showHint")
+
+
+def test_the_points_of_the_pace_have_their_keys() -> None:
+    """Follow-up 19. Mutations: the points back inside the bar's button (Tab never reaches them), or the arrows of a
+    point left to the playhead."""
+    assert '<button class="tl-cp" data-cp="' in body_of("timeline", "tlCps") and "tl-cp" not in body_of(
+        "timeline", "tlCurveHTML"
+    )
+    keys = JS["timeline"].split("// The keys of the editor.")[1]
+    assert "tlBendKey(+cp.dataset.cp,way[0],way[1],e.shiftKey)" in keys and keys.index("tlBendKey(") < keys.index(
+        "if(on&&e.key===' ')"
+    )
+    assert "['Tab','from the chosen leg to the points of its pace" in JS["editor"]
 
 
 # ---------------------------------------------------------------- the sequence flow (2026-12-27)
@@ -746,7 +885,7 @@ def test_the_panel_of_an_item_posts_the_timelines_own_change() -> None:
     the seconds of a frame count (`[` then asks for 0.8 of a frame)."""
     wire = body_of("sequence", "sqWire")
     assert "tlSend([tlChange(h,x)])" in wire and "sqHold:e.length,sqIn:e.start,sqOut:e.end,sqSec:e.length" in wire
-    assert "h.unit==='frames'?1:1/(h.frames_per_unit||1)" in body_of("timeline", "tlTrim")
+    assert "h.unit==='frames'?1:h.frames_per_unit||1" in body_of("timeline", "tlTrim")
     assert "if(flowUI().props)return flowUI().props(v,it);" in body_of("editor", "edProps")
 
 
@@ -779,7 +918,7 @@ def test_a_length_that_was_not_made_is_said_in_the_bar() -> None:
     """The server keeps the transition as it was (state `short`). Mutation: the row left out, so the bar says that the
     draft is ready."""
     row = body_of("sequence", "sqNext")
-    assert "s.joints.find(j=>j.state==='short')" in row and row.index("'short'") < row.index("'The draft is ready.'")
+    assert "s.joints.find(j=>j.state==='short')" in row and row.index("'short'") < row.index("clipRow(")
 
 
 def test_a_failed_draft_of_a_sequence_is_said_while_changes_wait() -> None:

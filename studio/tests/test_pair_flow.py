@@ -128,9 +128,10 @@ def test_the_render_knobs_carry_the_ranges_clamp_states_and_no_other() -> None:
     assert {k: v["range"] for k, v in knobs.items() if v["range"] is not None} == RANGES
     assert [k for k, v in knobs.items() if v["flag"] is None] == ["name", "draft", "max_long"]
     assert knobs["preset"]["choices"] == pair.PRESETS and knobs["force_class"]["choices"] == ["", "A", "B"]
-    assert knobs["max_long"]["default"] == 1920 and "fixture sweep" in knobs["max_long"]["what"]
-    # the sentence states the override; its backlog row (T108) stays in the registry's comment (critique B, copy pass)
-    assert "overrides every preset's own value" in knobs["warp"]["what"] and "T108" not in knobs["warp"]["what"]
+    assert knobs["max_long"]["default"] == 1920
+    # the sentence names the kinds it counts for and the value one of them was made for; its backlog row (T108) stays in
+    # the registry's comment (critique B, copy pass)
+    assert "made for 0.6" in knobs["warp"]["what"] and "T108" not in knobs["warp"]["what"]
     assert [k["key"] for k in stage_def("pair", "page")["knobs"]] == ["title", "intro", "footer", "variants"]
 
 

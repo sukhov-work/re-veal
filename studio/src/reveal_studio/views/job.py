@@ -8,17 +8,21 @@ among them, plus the flow's own (its `extras`).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import contextlib
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from reveal_studio.config import Settings
-from reveal_studio.fs import Json, inside, md5_file, read_json, rel
+from reveal_studio.errors import StudioError
+from reveal_studio.fs import Json, inside, log, md5_file, read_json, rel
 from reveal_studio.jobs.candidates import candidates, requests_of, rounds
 from reveal_studio.jobs.grades import owner_frames
 from reveal_studio.jobs.plans import plans_of
 from reveal_studio.jobs.records import elapsed_of, progress_of, record_detail, records
-from reveal_studio.jobs.store import job_root
+from reveal_studio.jobs.store import is_hidden, job_root
+from reveal_studio.jobs.takes import looks, picked
 from reveal_studio.jobs.work import work_brief
+from reveal_studio.media.pictures import PHOTO_SUFFIXES
 from reveal_studio.registry.common import OFF_STRIP
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.runner.process import Runner
@@ -26,6 +30,7 @@ from reveal_studio.views import align, director, pair, sequence, tiles_loop
 from reveal_studio.views.base import ExtrasFn, TileContext, TileFn, base_tile, mark_stale
 from reveal_studio.views.look import look_view
 from reveal_studio.views.measures import probe_view
+from reveal_studio.views.takes import takes_of
 from reveal_studio.views.tiles_loop import prep_summary, readers_summary
 
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
@@ -49,7 +54,7 @@ CANDIDATE_KEYS: dict[str, Callable[[Json], Json]] = {"director": director.candid
 """A flow's keys on each candidate of the job view that its terminal file does not hold as such."""
 
 
-def stage_views(runner: Runner, d: Path, job: Json) -> list[Json]:
+def stage_views(runner: Runner, d: Path, job: Json, broken: list[Json] | None = None) -> list[Json]:
     """One tile per stage of the job's flow: state, detail, wall time, thumbnail, history, stale and generated."""
     by: dict[str, list[Json]] = {}
     for r in [runner.reconcile(d, r) for r in records(d)]:
@@ -63,7 +68,8 @@ def stage_views(runner: Runner, d: Path, job: Json) -> list[Json]:
         v = base_tile(d, s, hist)
         fn = table.get(s["name"])
         if fn is not None:
-            fn(ctx, v, hist[-1] if hist else None)
+            with sound(d, broken if broken is not None else [], f"stage {s['name']}"):
+                fn(ctx, v, hist[-1] if hist else None)
         views.append(v)
     mark_stale(views, stages, by)
     return views
@@ -143,8 +149,10 @@ def job_view(runner: Runner, d: Path, job: Json) -> Json:
             c.update(more(c))
         c.pop("dir", None)
     page = job_root(settings, job) / "index.html"
-    stages = stage_views(runner, d, job)
+    broken = broken_files(d)
+    stages = stage_views(runner, d, job, broken)
     recs = records(d)  # after the tiles, which reconcile them
+    cands = takes_of(settings, d, job, cands, recs)
     v: Json = {
         "job": job,
         "stages": stages,
@@ -168,11 +176,55 @@ def job_view(runner: Runner, d: Path, job: Json) -> Json:
         },
         "owner_frames": owner_frames(d),
         "script_flags": runner.flags.as_dict(),
+        "broken": broken,
     }
     extras = EXTRAS.get(job["flow"])
     if extras is not None:
-        v.update(extras(settings, d, job))
+        with sound(d, broken, "job"):
+            v.update(extras(settings, d, job))
     return v
+
+
+KEPT = ("work.json", "chain.json", "choice.json", "proposals.json", "marks/marks.json", "annotations.json")
+"""The files of a job that hold more than one run."""
+
+
+def broken_files(d: Path) -> list[Json]:
+    """The job's files that are there and cannot be read: [{what, why}]. The job opens without them, and says so."""
+    out = []
+    for p in [*(d / x for x in KEPT), *sorted((d / "stages").glob("*/stage.json"))]:
+        if p.is_file() and not isinstance(read_json(p), dict | list):
+            run = p.parent.name if p.name == "stage.json" else None
+            why = LEFT_OUT.format(run) if run else BROKEN.format(p.name)
+            out.append({"what": str(p.relative_to(d)), "why": why})
+    return out
+
+
+BROKEN = "The file {} cannot be read, so what it held is left out."
+LEFT_OUT = "The record of the run {} cannot be read, so the run is left out."
+
+
+@contextlib.contextmanager
+def sound(d: Path, broken: list[Json], what: str) -> Iterator[None]:
+    """One part of the view: an error in it is named under `broken`, and the job opens without that part."""
+    try:
+        yield
+    except Exception as e:  # whatever a half-written file holds, he can still reach his other clips
+        log(f"{d.name}: the view of {what}: {type(e).__name__}: {e}")
+        odd = f"its files hold something the studio cannot read ({type(e).__name__})"
+        why = str(e) if isinstance(e, StudioError) else odd
+        broken.append({"what": what, "why": f"{why[:1].upper()}{why[1:].rstrip('.')}."})
+
+
+def picture_of(settings: Settings, job: Json, clip: Json | None) -> str | None:
+    """A row's picture: the clip's first frame, else the first photo when the studio can read it."""
+    if clip is not None:
+        v = str(clip.get("md5_mp4") or "")[:8]
+        return f"/api/jobs/{job['id']}/thumb/render/{clip['kind']}/{clip['name']}?v={v}"
+    first: Json = next(iter(job.get("inputs") or []), {})
+    src = settings.root / first["link"] if first.get("link") else Path(str(first.get("path")))
+    shows = Path(str(first.get("name"))).suffix.lower() in PHOTO_SUFFIXES and src.is_file()
+    return f"/api/jobs/{job['id']}/thumb/raw/0" if shows else None
 
 
 def running_entry(d: Path, rec: Json) -> Json:
@@ -201,6 +253,9 @@ def job_row(settings: Settings, d: Path, runner: Runner | None = None) -> Json |
         recs = [runner.reconcile(d, r) for r in recs]
     running = [running_entry(d, r) for r in recs if r["state"] == "running"]
     cands = candidates(settings, d, job)
+    aside, kept = looks(settings, d, recs), picked(d)
+    shown = sorted((c for c in cands if (c["kind"], c["name"]) not in aside), key=lambda c: str(c["mtime"]))
+    best = next((c for k in reversed(kept) for c in shown if (c["kind"], c["name"]) == k), None)
     full = [c for c in cands if c["kind"] == "full"]
     rs = rounds(d)
     last_render = next((r for r in reversed(recs) if r["stage"] == "render"), None)
@@ -229,6 +284,10 @@ def job_row(settings: Settings, d: Path, runner: Runner | None = None) -> Json |
         "last_render": last_state,
         "last_attempt": last_render["state"] if last_render and last_render["state"] != last_state else None,
         "running": running,
+        "hidden": is_hidden(d, job),
+        "drive": bool(job.get("drive")),
+        "kept": {"kind": best["kind"], "name": best["name"]} if best else None,
+        "thumb": picture_of(settings, job, best or (shown[-1] if shown else None)),
         # the job that makes a sequence's transition: the rail and the start screen leave it out, since the sequence
         # opens it and a row for each would bury the scenes (web/js/rail.js jobGroups)
         **({"joint_of": job["joint_of"]["job"]} if job.get("joint_of") else {}),

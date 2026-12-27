@@ -30,6 +30,8 @@ function elGroups(listKey,el,parent){
   if(listKey==='effects'&&parent.includes('plan'))return ['effect.'+el.kind,'effect'];
   for(const g of parent){const e=peEntry(g,listKey);if(e&&e.item&&peSchema().groups.some(x=>x.group===e.item))return [e.item];}
   return [];}
+// the schema's entry of the value at a pointer of a plan, by the groups on the way to it
+function peEntryAt(plan,ptr){let o=plan,g=['plan'],e=null;const ks=ptrParts(ptr);ks.forEach((k,i)=>{if(typeof k==='number'){o=(o||[])[k];g=isObj(o)?elGroups(ks[i-1],o,g):[];return;}e=entryFor(g,k);o=isObj(o)?o[k]:undefined;if(e&&e.type==='object'&&e.item)g=[e.item];});return e;}
 function entryFor(groups,key){for(const g of groups){const e=peEntry(g,key);if(e)return e;}return null;}
 function selOk(sel,el,groups){if(sel==='*')return true;const [k,v]=sel.split('=');if(k in el)return String(el[k])===v;const e=entryFor(groups,k);return !!e&&e.default!==null&&String(e.default)===v;}
 // Every place a pattern names in a plan as [pointer, effective value, explicit]; an absent key takes its default.
@@ -69,7 +71,7 @@ function setAt(o,p,v){const ks=ptrParts(p);let a=o;ks.slice(0,-1).forEach((k,i)=
 function delAt(o,p){const ks=ptrParts(p);const a=getAt(o,'/'+ks.slice(0,-1).join('/'));const k=ks[ks.length-1];if(Array.isArray(a)&&typeof k==='number')a.splice(k,1);else if(isObj(a))delete a[k];}
 // The changed leaves as jobs/plans.py's plan_diff counts them (the provenance block skipped).
 function planDiff(a,b,out){out=out||[];if(isObj(a)&&isObj(b)){new Set(Object.keys(a).concat(Object.keys(b))).forEach(k=>{if(k==='provenance')return;if(!(k in a)||!(k in b))out.push(k);else planDiff(a[k],b[k],out);});}else if(Array.isArray(a)&&Array.isArray(b)){for(let i=0;i<Math.max(a.length,b.length);i++){if(i>=a.length||i>=b.length)out.push(i);else planDiff(a[i],b[i],out);}}else if(JSON.stringify(a)!==JSON.stringify(b))out.push(1);return out;}
-function peCommit(next){const j=JSON.stringify(next);if(j===PE.hist[PE.cur])return false;PE.hist=PE.hist.slice(0,PE.cur+1);PE.hist.push(j);if(PE.hist.length>300)PE.hist.shift();PE.cur=PE.hist.length-1;PE.plan=next;PE.json=null;PE.jsonErr='';peSoon();workSync();return true;}
+function peCommit(next){const j=JSON.stringify(next);if(j===PE.hist[PE.cur])return false;PE.hist=PE.hist.slice(0,PE.cur+1);PE.hist.push(j);if(PE.hist.length>300)PE.hist.shift();PE.cur=PE.hist.length-1;PE.plan=next;PE.json=null;PE.jsonErr='';peSoon();sqPost(()=>workSync());return true;}
 // A field commits on `change`, which a mouse press elsewhere fires before its click: the rebuild waits for the
 // pointer to come up, so the click lands on the element the owner pressed and its own handler renders.
 let peDown=false,pePending=false;
@@ -183,32 +185,35 @@ function peFields(obj,ptr,groups){const o=obj||{};const es=peEntriesOf(groups).f
   if(groups[0]==='plan'){['timeline','effects','provenance'].forEach(k=>known.add(k));}
   let h=es.filter(e=>e.path!=='in').map(e=>peRow(e,obj,ptr)).join('');  // `in` is a path the studio sets on every render: the JSON tab keeps it
   const other=Object.keys(obj||{}).filter(k=>!known.has(k));
-  if(other.length)h+='<div class="label muted pe-sub">other keys: loop_seq.py reads them, the schema does not list them</div>'+other.map(k=>peOtherRow(k,obj[k],ptr+'/'+k)).join('');
+  if(other.length)h+='<div class="label muted pe-sub">other settings, which the page has no name for</div>'+other.map(k=>peOtherRow(k,obj[k],ptr+'/'+k)).join('');
   return h;}
 function peHitsAt(p){return PE.hits.filter(w=>w.path===p).map(ruledChip).join('');}
-function peDef(e,has){if(e.default===null)return e.required?(has?'required':'<span class="chip bad" data-hint="chip.required">required</span>'):'absent: none';return 'default <span class="data">'+esc(JSON.stringify(e.default))+'</span>'+(e.default_from?' · '+esc(e.default_from):'');}
+// where the default is read from (the script, SCHEMA.md) is the hint's, with Option held
+function peDef(e,has){if(e.default===null)return e.required?(has?'':'<span class="chip bad" data-hint="chip.required">needed</span>'):has?'':'not set';return 'left empty: <span class="data">'+esc(typeof e.default==='string'?e.default:JSON.stringify(e.default))+'</span>';}
+const PE_UNITS={'prep-canvas px':'px','canvas px':'px','prep-canvas rows':'rows','canvas fractions':'share of the picture','share of t':'share of the step','order units':''};
+function peUnit(u){return u in PE_UNITS?PE_UNITS[u]:u;}
 function peRow(e,obj,ptr){const p=ptr+'/'+e.key;const has=isObj(obj)&&(e.key in obj);const val=has?obj[e.key]:undefined;
   if(e.type==='list'&&e.item&&e.item.includes('.'))return peItems(e,val,p);
-  if(e.type==='object'&&e.item)return '<div class="pe-sub label">'+esc(e.key)+' '+hintBtn(e.hint)+' <span class="muted">'+peDef(e,has)+'</span></div>'+peSchema().entries.filter(x=>x.group===e.item).map(x=>peRow(x,isObj(val)?val:{},p)).join('');
+  if(e.type==='object'&&e.item)return '<div class="pe-sub label">'+saidKey(e.path,e.key)+' '+hintBtn(e.hint)+'</div>'+peSchema().entries.filter(x=>x.group===e.item).map(x=>peRow(x,isObj(val)?val:{},p)).join('');
   const missing=e.required&&!has;
-  return '<div class="pe-row'+(missing?' missing':'')+'"><div class="pe-k"><span class="key data">'+esc(e.key)+'</span>'+hintBtn(e.hint)+'</div><div class="pe-v">'+peInput(e,val,has,p)+(e.units?'<span class="unit">'+esc(e.units)+'</span>':'')+(has&&!e.required?'<button class="btn ghost" data-pa="clear" data-hint="control.plan_clear" data-ptr="'+esc(p)+'" data-pf="clr:'+esc(p)+'" aria-label="clear '+esc(e.key)+'">clear</button>':'')+'</div><div class="pe-d">'+peDef(e,has)+(missing?' · the render stops without it':'')+'</div>'+peHitsAt(p)+'<div class="pe-err" data-err="'+esc(p)+'"></div></div>';}
+  return '<div class="pe-row'+(missing?' missing':'')+(e.required?' needed':'')+'" data-key="'+esc(e.key)+'"><div class="pe-k"><span class="key'+(calledOf(e.path)?'':' data')+'">'+saidKey(e.path,e.key)+'</span>'+hintBtn(e.hint)+'</div><div class="pe-v">'+peInput(e,val,has,p)+(e.units&&peUnit(e.units)?'<span class="unit">'+esc(peUnit(e.units))+'</span>':'')+(has&&!e.required?'<button class="btn ghost" data-pa="clear" data-hint="control.plan_clear" data-ptr="'+esc(p)+'" data-pf="clr:'+esc(p)+'" aria-label="clear '+esc(calledOf(e.path)||e.key)+'">clear</button>':'')+'</div><div class="pe-d">'+peDef(e,has)+(missing?' · the render stops without it':'')+'</div>'+peHitsAt(p)+'<div class="pe-err" data-err="'+esc(p)+'"></div></div>';}
 function peAttrs(e,p,extra){return ' data-pf="f:'+esc(p)+(extra||'')+'" data-name="f:'+esc(p)+(extra||'')+'" data-ptr="'+esc(p)+'" data-path="'+esc(e.path)+'" data-type="'+esc(e.type)+'" data-hint="'+esc(e.hint)+'"';}
-function peInput(e,val,has,p){const t=e.type;const lab=' aria-label="'+esc(e.key)+'"';
+function peInput(e,val,has,p){const t=e.type;const lab=' aria-label="'+esc(calledOf(e.path)||e.key)+'"';
   if(t==='bool')return '<input type="checkbox" class="pe-in"'+peAttrs(e,p)+lab+((has?val:e.default)===true?' checked':'')+'>';
   if(e.choices){const cur=has?val:undefined;const opts=e.choices.slice();if(has&&!opts.some(c=>JSON.stringify(c)===JSON.stringify(cur)))opts.push(cur);
-    return '<select class="pe-in"'+peAttrs(e,p)+lab+'><option value=""'+(has?'':' selected')+'>'+(e.default!==null?'— '+esc(String(e.default))+' (default)':'— absent')+'</option>'+opts.map(c=>'<option value="'+esc(JSON.stringify(c))+'"'+(has&&JSON.stringify(c)===JSON.stringify(cur)?' selected':'')+'>'+esc(String(c))+'</option>').join('')+'</select>';}
+    return '<select class="pe-in"'+peAttrs(e,p)+lab+'><option value=""'+(has?'':' selected')+'>'+(e.default!==null?'— '+esc(String(e.default))+' (left empty)':'— not set')+'</option>'+opts.map(c=>'<option value="'+esc(JSON.stringify(c))+'"'+(has&&JSON.stringify(c)===JSON.stringify(cur)?' selected':'')+'>'+esc(String(c))+'</option>').join('')+'</select>';}
   if(t==='box'||t==='point'){const n=t==='box'?4:2;const roles=e.roles||[];const arr=Array.isArray(val)?val:[];const def=Array.isArray(e.default)?e.default:[];
     return '<span class="pe-nums">'+Array.from({length:n},(_,i)=>'<label class="pe-role"><span class="label muted">'+esc(roles[i]||String(i))+'</span><input class="pe-in pe-num" inputmode="decimal"'+peAttrs(e,p,'#'+i)+' data-idx="'+i+'" value="'+esc(has&&arr[i]!==undefined?String(arr[i]):'')+'" data-v="'+esc(has&&arr[i]!==undefined?String(arr[i]):'')+'" placeholder="'+esc(def[i]!==undefined?String(def[i]):'')+'" aria-label="'+esc(e.key+' '+(roles[i]||i))+'"></label>').join('')+'</span>';}
   if(t==='object'){const s=has?JSON.stringify(val):'';return '<textarea class="pe-in pe-obj"'+peAttrs(e,p)+lab+' rows="2" spellcheck="false" data-v="'+esc(s)+'" placeholder="'+esc(e.default!==null?JSON.stringify(e.default):'')+'">'+esc(s)+'</textarea>';}
   const s=!has?'':(t==='list'?(Array.isArray(val)?val.join(', '):JSON.stringify(val)):(typeof val==='string'?val:JSON.stringify(val)));
   const ph=e.default===null?'':(Array.isArray(e.default)?e.default.join(', '):String(e.default));
   return '<input class="pe-in'+(t==='str'?' pe-text':'')+'"'+peAttrs(e,p)+lab+(t==='int'||t==='float'||t==='list'?' inputmode="decimal"':'')+' value="'+esc(s)+'" data-v="'+esc(s)+'" placeholder="'+esc(ph)+'">';}
-function peOtherRow(k,v,p){const s=JSON.stringify(v);return '<div class="pe-row"><div class="pe-k"><span class="key data">'+esc(k)+'</span></div><div class="pe-v"><input class="pe-in pe-text" data-pf="f:'+esc(p)+'" data-name="f:'+esc(p)+'" data-ptr="'+esc(p)+'" data-type="json" data-hint="region.plan_form" value="'+esc(s)+'" data-v="'+esc(s)+'" aria-label="'+esc(k)+' as JSON"><button class="btn ghost" data-pa="clear" data-hint="control.plan_clear" data-ptr="'+esc(p)+'" data-pf="clr:'+esc(p)+'">clear</button></div><div class="pe-d">JSON value</div>'+peHitsAt(p)+'<div class="pe-err" data-err="'+esc(p)+'"></div></div>';}
+function peOtherRow(k,v,p){const s=JSON.stringify(v);return '<div class="pe-row" data-key="'+esc(k)+'"><div class="pe-k"><span class="key data">'+esc(k)+'</span></div><div class="pe-v"><input class="pe-in pe-text" data-pf="f:'+esc(p)+'" data-name="f:'+esc(p)+'" data-ptr="'+esc(p)+'" data-type="json" data-hint="region.plan_form" value="'+esc(s)+'" data-v="'+esc(s)+'" aria-label="'+esc(k)+' as JSON"><button class="btn ghost" data-pa="clear" data-hint="control.plan_clear" data-ptr="'+esc(p)+'" data-pf="clr:'+esc(p)+'">clear</button></div><div class="pe-d">JSON value</div>'+peHitsAt(p)+'<div class="pe-err" data-err="'+esc(p)+'"></div></div>';}
 // a group's noun without its article for counts and item heads ("1 local box", "local box 0"; critique A2, minor 5)
 function peNoun(g){return peGroupTitle(g).replace(/^(a|an|the) /,'');}
 function pePlural(n){return /(s|x|sh|ch)$/.test(n)?n+'es':n+'s';}
 function peItems(e,val,p){const items=Array.isArray(val)?val:[];const g=e.item;
-  let h='<div class="pe-sub label">'+esc(e.key)+' '+hintBtn(e.hint)+' <span class="muted">'+items.length+' '+esc(items.length===1?peNoun(g):pePlural(peNoun(g)))+'</span>'+(e.required&&!items.length?' <span class="chip bad" data-hint="chip.required">required</span>':'')+'</div>';
+  let h='<div class="pe-sub label">'+saidKey(e.path,e.key)+' '+hintBtn(e.hint)+' <span class="muted">'+items.length+' '+esc(items.length===1?peNoun(g):pePlural(peNoun(g)))+'</span>'+(e.required&&!items.length?' <span class="chip bad" data-hint="chip.required">required</span>':'')+'</div>';
   h+=items.map((it,i)=>'<div class="pe-item"><div class="pe-ihead"><span class="label">'+esc(peNoun(g))+' '+i+'</span><button class="btn ghost" data-pa="del-item" data-hint="control.plan_remove" data-ptr="'+esc(p+'/'+i)+'" data-pf="del:'+esc(p+'/'+i)+'">remove</button></div>'+peFields(it,p+'/'+i,[g])+'</div>').join('');
   return h+'<button class="btn" data-pa="add-item" data-ptr="'+esc(p)+'" data-pf="add:'+esc(p)+'" data-hint="control.plan_add_item">add '+esc(peGroupTitle(g))+'</button>'+hintBtn('control.plan_add_item');}
 

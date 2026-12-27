@@ -28,6 +28,7 @@ from reveal_studio.jobs.grades import write_request
 from reveal_studio.jobs.marks import FILE as MARKS
 from reveal_studio.jobs.proposals import apply_proposal, proposals_of
 from reveal_studio.jobs.store import by_path, prep_dir
+from reveal_studio.jobs.takes import looks
 from reveal_studio.jobs.work import of_stage, read_work, record_of_clip
 from reveal_studio.registry.flows import flow_def, stage_def
 from reveal_studio.runner.argv import argv_for, coerce
@@ -83,12 +84,13 @@ def show_proposal(runner: Runner, d: Path, job: Json, p: Json) -> Json:
     given: Json = {"draft": DRAFT} if drafts else {}
     steps, note = (p.get("render") or {}).get("steps"), ""
     choice: Choice | None = None
-    if steps and len(steps) == 1 and job["flow"] == "loop":
-        try:
-            choice = prepare(runner, d, job, stage, {**given, "steps": steps})
-        except StudioError as e:
-            note = f"The whole clip is rendered: {e}"
-    rec = start(runner, d, job, stage, choice or prepare(runner, d, job, stage, given))
+    with runner.starting(d):
+        if steps and len(steps) == 1 and job["flow"] == "loop":
+            try:
+                choice = prepare(runner, d, job, stage, {**given, "steps": steps})
+            except StudioError as e:
+                note = f"The whole clip is rendered: {e}"
+        rec = start(runner, d, job, stage, choice or prepare(runner, d, job, stage, given))
     return {"record": rec["id"], "chain": None, "state": rec["state"], "part": rec.get("part"), "note": note}
 
 
@@ -132,9 +134,9 @@ def _chain(d: Path) -> Json:
 
 
 def _clips(runner: Runner, d: Path, job: Json) -> list[Json]:
-    """The job's clips, oldest first, without the editor's previews and the renders of some steps alone."""
-    made = [(c, record_of_clip(d, c) or {}) for c in candidates(runner.settings, d, job)]
-    rows = [c for c, rec in made if not rec.get("preview") and not rec.get("part")]
+    """The job's takes, oldest first: the editor's previews and the renders of some steps alone are none."""
+    aside = looks(runner.settings, d)
+    rows = [c for c in candidates(runner.settings, d, job) if (c["kind"], c["name"]) not in aside]
     return sorted(rows, key=lambda c: str(c["mtime"]))
 
 

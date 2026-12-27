@@ -118,9 +118,13 @@ def pane_problem(a: Json, b: Json, canvas: list[int]) -> str | None:
     return None
 
 
-def _why_not(a: Json, b: Json, canvas: list[int]) -> str:
-    """Why a pair decides nothing: a light with no light to land on, else no pane."""
+def _why_not(a: Json, b: Json, canvas: list[int], wanted: str | None = None) -> str:
+    """Why a pair decides nothing: a light with no light to land on, else no pane. `wanted` is the recipe he pressed:
+    the reason then speaks of what that one needs, and of no other (the critique of 2026-12-27, finding 4)."""
     lit = [is_light(a, canvas), is_light(b, canvas)]
+    if wanted == LIGHT and not any(lit):
+        both = f"neither {_name(a)} on photo A nor {_name(b)} on photo B"
+        return f"{both} holds a bright round light: paint close round it"
     if lit[0] != lit[1]:
         bright, dark = ((a, "A"), (b, "B")) if lit[0] else ((b, "B"), (a, "A"))
         return (
@@ -428,9 +432,10 @@ def _undecided(reason: str) -> Json:
     }
 
 
-def decide(doc: Json) -> Json:
+def decide(doc: Json, wanted: str | None = None) -> Json:
     """{recipe, title, why, used, left, notes, words, plan}: the plan the marks decide, or `plan` None with the reason
-    in `why`. `doc` is tables.json as marks_to_layers.py writes it."""
+    in `why`. `doc` is tables.json as marks_to_layers.py writes it. What the marks hold is measured there, in the
+    photos: a label is not asked for, and `wanted`, the recipe he pressed, changes the reason alone."""
     canvas = [int(v) for v in doc["canvas"]]
     pairs = _pairs(doc)
     if not pairs:
@@ -450,7 +455,7 @@ def decide(doc: Json) -> Json:
             f"{round(100 * b['fit']['quad']['overlap'])} % of {_name(b)} on photo B."
         )
         return _answer(doc, WINDOW, why, concept, [a["mark"], b["mark"], *before], notes)
-    return _undecided("; ".join(_why_not(a, b, canvas) for a, b in pairs))
+    return _undecided("; ".join(_why_not(a, b, canvas, wanted) for a, b in pairs))
 
 
 def _light(doc: Json, pair: tuple[Json, Json], pairs: list[tuple[Json, Json]]) -> Json:

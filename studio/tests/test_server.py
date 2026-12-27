@@ -437,15 +437,16 @@ def test_every_route_in_the_table_is_hit(client: Client, stills: Path, monkeypat
     assert code == 202
     assert client.post(f"/api/jobs/{jid}/stages/{slow['record']}/cancel")[0] == 200
     assert client.post(f"/api/jobs/{jid}/nope")[0] == 404
+    assert client.post(f"/api/jobs/{jid}/hide", {"hidden": False})[1]["hidden"] is False  # tests/test_takes.py
     assert client.post("/api/pick", {"kind": "nothing"})[0] == 400  # refused before any dialog; tests/test_pick.py
     missing = sorted(r.name for r in routes.CORE if r.name not in HITS)
     assert not missing, f"routes no test reaches: {missing}"
-    # the 29 shared rows (27 until the photo row of 2026-12-26, 28 until the file dialog of 2026-12-27); each flow's
+    # the 30 shared rows (27 until the photo row of 2026-12-26, 29 before a job could be put away); each flow's
     # list is walked and counted in its own test file (tests/test_pair_flow.py, tests/test_director_flow.py,
     # tests/test_server_align.py), with a spy of its own: this file's spy sees this file's requests only. Mutation: a
     # flow's row spliced after the fallbacks (it then never answers), or a shared row dropped by the split, turns this
     # red.
-    assert len(routes.CORE) == 29 and len(routes.FALLBACKS) == 2
+    assert len(routes.CORE) == 30 and len(routes.FALLBACKS) == 2
     spliced = [r for r in routes.CORE if r not in routes.FALLBACKS]
     spliced += routes_edit.ROUTES  # 2026-12-27: walked and counted in tests/test_work.py
     spliced += routes_pair.ROUTES + routes_director.ROUTES + routes_align.ROUTES + routes_timeline.ROUTES

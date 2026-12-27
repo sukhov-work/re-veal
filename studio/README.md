@@ -1,13 +1,15 @@
 # reveal-studio
 
-reveal-studio is the Reveal repo's studio as a Python package: one local web page over four flows, served on
-127.0.0.1. As of 2026-12-26 the flows are:
+reveal-studio is the Reveal repo's studio as a Python package: one local web page over five flows, served on
+127.0.0.1. As of 2026-12-27 the flows are:
 
 - the before and after of `reveal.py align`, with the completed export of `scripts/research/wall_pairs.py` for a
   subject painted over;
 - the loop of `scripts/research/loop_seq.py`;
 - the pair transition of `transitions.py`;
-- the director plan of `scripts/research/director_render.py`.
+- the director plan of `scripts/research/director_render.py`;
+- the sequence, which joins photos and clips with `scripts/research/join_clips.py` and makes each transition in a job
+  of its own (since 2026-12-27).
 
 It has its own venv and lock file (`studio/.venv`, `studio/uv.lock`). The main venv (`../.venv`) of `reveal.py`,
 `transitions.py` and the research scripts stays as it is. The package ported `scripts/research/studio.py`, which was
@@ -96,6 +98,8 @@ environment variable takes its default.
 | the layer tables' root (director flow) | `--layers-dir` | `REVEAL_STUDIO_LAYERS_DIR` | `<root>/benchmarks/runs/2026-09-28/layers_v3`, `director_render.py`'s own default |
 | the mattes' root (director flow) | `--mattes-dir` | `REVEAL_STUDIO_MATTES_DIR` | `<root>/benchmarks/runs/2026-10-17/mattes`, `director_render.py`'s own default |
 | the `claude` program of the second look (since 2026-12-27) | — | `REVEAL_STUDIO_CLAUDE` | the one on the PATH; without one the page keeps the request for a session and says why |
+| the program that opens the file dialog (since 2026-12-27) | — | `REVEAL_STUDIO_DIALOG` | the `osascript` on the PATH; without one the page's fields take a typed path and say why. A test names `tests/fakes/dialog.py` here, so no window opens |
+| a drive's server (since 2026-12-27) | — | `REVEAL_STUDIO_DRIVE` | unset; with `1` every job the server makes is marked as a drive's and stands among the jobs put away |
 
 `uv run reveal-studio check` prints what was resolved, the md5 of `loop_seq.py` and the flags its `--help` lists. It
 also prints the md5 of each script above and a count for each folder. A missing one prints MISSING and leaves the exit

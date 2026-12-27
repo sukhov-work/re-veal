@@ -9,12 +9,14 @@ from reveal_studio.fs import Json, read_json, rel
 from reveal_studio.jobs.candidates import requests_of
 from reveal_studio.jobs.plans import frozen_plans
 from reveal_studio.jobs.records import records
-from reveal_studio.jobs.store import job_dirs
+from reveal_studio.jobs.store import is_hidden, job_dirs
+from reveal_studio.registry.called import called, called_entry, called_knob
 from reveal_studio.registry.common import OFF_STRIP
-from reveal_studio.registry.flows import STAGE_NAMES
+from reveal_studio.registry.director import SET_KEYS
+from reveal_studio.registry.flows import STAGE_NAMES, flow_def
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.rulings import RULINGS
-from reveal_studio.registry.schema import EASES, EFFECTS, METHODS, PLAN_KEYS, VERDICTS, schema_view
+from reveal_studio.registry.schema import EASES, EFFECTS, METHODS, PLAN_KEYS, PLAN_SCHEMA, VERDICTS, schema_view
 from reveal_studio.runner.argv import ScriptFlags
 
 MODEL_MANIFESTS = (
@@ -75,6 +77,8 @@ def open_requests(settings: Settings) -> list[Json]:
     rows = []
     for d in job_dirs(settings):
         job = read_json(d / "job.json") or {}
+        if is_hidden(d, job):
+            continue
         waits = [r for r in requests_of(settings, d) if not r["answered"] and not r["superseded"]]
         recs = records(d) if waits else []
         live = {looked_at(r) for r in recs if r["stage"] == "look" and r["state"] == "running"}
@@ -87,6 +91,18 @@ def open_requests(settings: Settings) -> list[Json]:
 def looked_at(rec: Json) -> str:
     """The file name of the request that a second look's record answers."""
     return f"{(rec.get('knobs') or {}).get('request')}.json"
+
+
+def called_view(flow: str) -> dict[str, str]:
+    """The plain name of every setting of a flow, by the key that ranges and affects use: `<stage>.<knob>`, a loop
+    plan's schema path, a `--set` row's hint."""
+    stages = [*flow_def(flow)["stages"], *OFF_STRIP.values()]
+    out = {f"{s['name']}.{k['key']}": called_knob(flow, s["name"], k["key"]) for s in stages for k in s["knobs"]}
+    if flow == "loop":
+        out |= {e["path"]: called_entry(e) for e in PLAN_SCHEMA}
+    if flow == "director":
+        out |= {r["hint"]: called(r["hint"]) for r in SET_KEYS}
+    return out
 
 
 def registry_view(settings: Settings, flags: ScriptFlags, flows: dict[str, Any]) -> Json:
@@ -109,4 +125,5 @@ def registry_view(settings: Settings, flags: ScriptFlags, flows: dict[str, Any])
         "frozen_plans": frozen_plans(settings),
         "runs_date": settings.runs_date,
         "port": settings.port,
+        "called": {flow: called_view(flow) for flow in flows},
     }

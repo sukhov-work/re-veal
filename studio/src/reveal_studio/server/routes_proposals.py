@@ -20,6 +20,7 @@ from reveal_studio.jobs.store import load_job
 from reveal_studio.runner.argv import coerce
 from reveal_studio.runner.chain import CAPS
 from reveal_studio.runner.improve import show_proposal
+from reveal_studio.runner.tables import settled
 from reveal_studio.server.route import JOB, Route, _r
 from reveal_studio.views.proposals import proposals_view
 
@@ -39,6 +40,7 @@ def post_apply(h: Handler, m: re.Match[str], body: Json) -> None:
     d, job = load_job(settings, m.group(1))
     p = proposal_named(settings, d, job, m.group(2), coerce)
     view = apply_proposal(settings, d, job, p, coerce)
+    settled(settings, view, "director")
     out: Json = {"work": view, "technique": view.get("technique"), "run": None, "not_started": ""}
     if body.get("render") is True and (out["technique"] or {"job": job["id"]})["job"] == job["id"]:
         try:

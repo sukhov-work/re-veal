@@ -13,10 +13,10 @@ from reveal_studio.registry.entries import H
 HINTS: dict[str, dict[str, Any]] = {
     # the regions
     "region.home": H(
-        "Where every job starts. Pick what to make, give it the photos, and it opens on its first step. Below, each scene you worked on stands in one row with where it stopped."
+        "Where every job starts. Pick what to make and choose the photos, and a first draft is made by itself. The jobs you worked on stand in the list on the left."
     ),
     "region.next": H(
-        "The next step of this job and the reason for it. The amber button does it. The buttons beside it run the stage you have open."
+        "What comes next for the clip on screen, and why. The amber button does it, and the buttons beside it are the other ways on."
     ),
     "region.settings": H(
         "What the next run of this stage takes: the settings that matter first, the rest behind one line. A setting's hint holds its sentence, its default and the last run's value. The buttons that run it are in the bar above."
@@ -27,7 +27,17 @@ HINTS: dict[str, dict[str, Any]] = {
     ),
     # the start screen and the rail
     "control.home": H("The start screen: a new job, or one you worked on before. The open job stays as it is."),
-    "control.home_open": H("Opens the newest job of this scene on its next step."),
+    "control.job_away": H(
+        "Takes this job out of the list. Nothing is deleted: “show the jobs put away” brings it back."
+    ),
+    "control.job_back": H("Puts this job back into the list."),
+    "control.jobs_away": H(
+        "Shows the jobs you put away and the ones a test of the studio made, or goes back to your list."
+    ),
+    "control.jobs_older": H(
+        "Shows or hides the scenes after the newest five. A clip you kept holds its scene at the top."
+    ),
+    "chip.kept": H("The clip of this job that you kept as the best one."),
     "control.recent": H("Fills the form with the paths you used before. This browser keeps them; no file does."),
     "control.forget": H(
         'Clears the paths this browser kept for the forms and your "go on" answers. A warning you answered shows again. No job and no file is touched.'
@@ -54,12 +64,11 @@ HINTS: dict[str, dict[str, Any]] = {
         "Puts the still over the one the others were fitted to, with a line to drag between them. An edge that jumps at the line is a shift."
     ),
     "control.next_fix": H("Goes to the stage where you change the clip: the plan, or the render's settings."),
-    "control.next_round": H("Goes to the stage where the next round starts. The graded page stays under rounds/."),
     "control.next_field": H("Opens the plan in the editor on the field that is empty."),
     "control.next_anyway": H("Renders with this plan as it is, and does not ask again for it in this visit."),
     "control.next_not_now": H("Closes the question; nothing runs."),
     "control.render_draft": H(
-        "Renders the clip small, at the long edge the draft setting holds, into drafts/. A draft never goes on the review page.",
+        "Renders the clip small, at the long edge the draft setting holds, with the settings beside it. The clips you have stay as they are.",
         default=480,
         stage="render",
         source="GUIDE.md",
@@ -85,7 +94,7 @@ HINTS: dict[str, dict[str, Any]] = {
         "Starts Claude on the request that is written: the same clips and the same words. The clips' frames go to Anthropic through the account that claude is signed in with.",
         stage="look",
     ),
-    "control.look_words": H("Opens the form first: which clips to look at, and what to look for in your own words."),
+    "control.look_words": H("Opens the place for your words: what to look at in the clip, or what should change."),
     "control.look_model": H("The Claude model that looks at the clips.", default="claude-opus-5-6", stage="look"),
     "control.look_report": H(
         "Opens what Claude wrote about the clips: each fault with its frames and its place in the picture. The crops lie beside it in the job's answers folder.",
@@ -108,7 +117,7 @@ HINTS: dict[str, dict[str, Any]] = {
     "control.judge_clips": H("Shows the clips beside the forms, frame by frame, with the compare modes."),
     "control.judge_page": H("Shows the review page as it was built, as you would grade it in its own tab."),
     "control.director_grade_skip": H(
-        "Leaves the round without a grade, so the next round's first full render can start. The page and its renders stay.",
+        "Leaves the round without a grade, and it takes none after that. The page and its renders stay.",
         stage="grades",
     ),
     # the chips

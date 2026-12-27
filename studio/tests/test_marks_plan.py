@@ -207,3 +207,18 @@ def test_the_recipes_row_is_not_changed_by_a_plan() -> None:
     plan = decide(doc(WHOLE, PANE))["plan"]
     plan["concepts"][0]["transforms"][0]["window"][0] = 0.9
     assert decide(doc(WHOLE, PANE))["plan"]["concepts"][0]["transforms"][0]["window"] == [0.3, 0.92]
+
+
+def test_the_reason_speaks_of_the_recipe_he_pressed() -> None:
+    """He pressed "One light becomes the other" and painted two dark things. The page then said "Mark photo A whole",
+    the advice for the window (the critique's finding 4). A label is never asked for: two bright discs without one
+    decide the plan by themselves. Mutation: the reason of the pane given whatever he pressed."""
+    dark = (row("m1", "A", "m2"), row("m2", "B", "m1"))
+    pane, light = decide(doc(*dark))["why"], decide(doc(*dark), LIGHT)["why"]
+    assert "a window needs a mark over half of it" in pane
+    want = (
+        "neither the red mark on photo A nor the red mark on photo B holds a bright round light: paint close round it"
+    )
+    assert light == want
+    suns = doc({**SUN_A, "label": ""}, {**SUN_B, "label": ""}, canvas=(1920, 1092))
+    assert decide(suns)["recipe"] == LIGHT == decide(suns, LIGHT)["recipe"]

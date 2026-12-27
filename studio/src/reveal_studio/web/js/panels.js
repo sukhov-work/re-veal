@@ -155,19 +155,19 @@ function wireLoop(){const v=S.view;
  document.querySelectorAll('#panel [data-show]').forEach(b=>b.onclick=()=>showInViewer(b.dataset.show,b.dataset.label));
  if(renderHosts().includes(S.stage))showNewest(v.candidates.filter(c=>c.kind==='full'));
  wireReview(LOOP_REVIEW,'#skGo','#pgGo','.grSave','.grSkip');}
-// the render a panel opens on: the one shown before, else the newest of `first`, else the newest of all, which is the
-// draft while the next bar says that a draft is ready. A preview or a part is no clip you asked for (live.js), so a job never
+// the render a panel opens on: the one shown before, else the newest you asked for, which is the one the next bar speaks of;
+// a judgement opens on the newest of `first`, the full renders. A preview or a part is no clip you asked for (live.js), so a job never
 // opens on one while it has another
-function showNewest(first){const v=S.view;if(S.cand){loadRender();return;}if(!v.candidates.length)return;const draft=(nextRow(v)||{}).key==='full',own=v.candidates.filter(c=>!pvLook(c)),on=(v.work||{}).on,held=on&&v.candidates.find(c=>c.kind+':'+c.name===on);
+function showNewest(first){const v=S.view;if(S.cand){loadRender();return;}if(!v.candidates.length)return;const own=v.candidates.filter(c=>!pvLook(c)),on=(v.work||{}).on,held=on&&v.candidates.find(c=>c.kind+':'+c.name===on);
  // the clip you went on from is the one you edit, so the job opens on it
  if(held&&edOn()){selectCand(held.kind,held.name);return;}
- const c=(first&&first.length&&!draft?first:own.length?own:v.candidates).slice().sort((a,b)=>a.mtime<b.mtime?1:-1)[0];selectCand(c.kind,c.name);}
-// The request, the page and the grade of a flow, called by the form's own button and by the next bar's amber one: a field
-// that is not on screen takes its default, so "build the page without it" is one press from any stage (ruling 33).
+ const c=(first&&first.length&&JUDGE.includes(S.stage)?first:own.length?own:v.candidates).slice().sort((a,b)=>a.mtime<b.mtime?1:-1)[0];selectCand(c.kind,c.name);}
+// The request, the page and the grade of a flow, called by the forms' own buttons in the strip view; the bar holds
+// none of them since 2026-12-27 (next.js clipRow). A field that is not on screen takes its default.
 function wireReview(R,ask,build,save,skip){const p=$('#panel'),on=(q,fn)=>p.querySelectorAll(q).forEach(b=>{b.onclick=()=>busy(b,()=>fn(b).catch(e=>setMsg(e.message,'bad')));});
  on(ask,()=>R.ask());on(build,()=>R.build(false));on(save,b=>R.save(+b.dataset.round));p.querySelectorAll(skip).forEach(b=>{b.onclick=()=>askSkip(R,+b.dataset.round);});}
 // a round left without a grade takes none after that, so the bar asks once (the critique of 2026-12-26, finding 20)
-function askSkip(R,n){setMsg('');S.ask={key:'skip:'+n,stage:'grades',say:'Leave round '+n+' without a grade?',why:'This page cannot grade it after that. The next round may then start.',act:{id:'skipNo',label:'go back to the form',hint:'control.next_not_now',run:()=>{S.ask=null;goStage('grades',R.words(n));}},also:[{id:'skipYes',label:'leave it ungraded',hint:R.hints.skip,must:true,run:async()=>{await R.skip(n);S.ask=null;}}]};renderNext();focusQuiet($('#skipNo'));}
+function askSkip(R,n){setMsg('');S.ask={key:'skip:'+n,stage:'grades',say:'Leave round '+n+' without a grade?',why:'This page cannot grade it after that.',act:{id:'skipNo',label:'go back to the form',hint:'control.next_not_now',run:()=>{S.ask=null;goStage('grades',R.words(n));}},also:[{id:'skipYes',label:'leave it ungraded',hint:R.hints.skip,must:true,run:async()=>{await R.skip(n);S.ask=null;}}]};renderNext();focusQuiet($('#skipNo'));}
 function fieldOr(id,other){const el=$(id);return el?el.value:other;}
 function checkedOr(q,other){const all=[...document.querySelectorAll(q)];return all.length?all.filter(c=>c.checked).map(c=>c.value):other;}
 function unjudgedNames(){const full=S.view.candidates.filter(c=>c.kind==='full'),un=full.filter(c=>c.unjudged);return (un.length?un:full).map(c=>c.name);}
@@ -176,12 +176,11 @@ async function sendReview(path,body,done){const jid=S.jid;const r=await api('/ap
 const ANSWER_HOW='in a Claude session, say "answer the studio\'s requests"';
 function skippedSays(n){return 'Round '+n+' was left ungraded. No words were saved.';}
 function builtSays(r){return r.override?'The review page is built without a second look, and it says so.':'';}
-const LOOP_REVIEW={hints:{ask:'control.request_skeptic',build:'control.page',override:'control.page_override',save:'control.grade',skip:'control.grade_skip'},brief:'#skBrief',words:n=>'.grText[data-round="'+n+'"]',restart:'plan',fix:'change the plan',
+const LOOP_REVIEW={hints:{ask:'control.request_skeptic',build:'control.page',override:'control.page_override',save:'control.grade',skip:'control.grade_skip'},brief:'#skBrief',words:n=>'.grText[data-round="'+n+'"]',
  ask:()=>askLook({brief:fieldOr('#skBrief',''),candidates:checkedOr('.skc',unjudgedNames())}),
  build:without=>{const notes={};document.querySelectorAll('.pgNote').forEach(i=>{if(i.value.trim())notes[i.dataset.name]=i.value.trim();});return sendReview('/page',{title:fieldOr('#pgTitle',pageTitle()),intro:fieldOr('#pgIntro',''),footer:fieldOr('#pgFooter',''),notes,override:without||!!($('#pgOverride')||{}).checked,variants:pageVariants()},builtSays);},
- again:v=>PE.jid===v.job.id&&PE.plan?{say:'Change the plan, then save it as a new one.'}:{say:'Start from the plan you graded.',act:{id:'editPlan',label:'open the plan',hint:'control.next_fix',run:()=>openPlanAt(loopPlanRef(v),'')}},
  save:async n=>{const q='.grText[data-round="'+n+'"]',text=fieldOr(q,'');if(!text.trim()){setMsg('Type your words first, or leave the round ungraded.','bad');const el=document.querySelector(q);if(el)el.focus();return null;}return sendReview('/picks',{round:n,text},()=>'Round '+n+' is graded; your words are saved as you typed them.');},
  skip:n=>sendReview('/picks',{round:n,ungraded_by_his_word:true},()=>skippedSays(n))};
 Object.assign(flowEntry('loop').panels,{import:panelImport,registration:panelRegistration,readers:panelReaders,probe:panelProbe,render:panelRender,skeptic:panelSkeptic,page:panelPage,grades:panelGrades});
 // the skeptic's brief field shows the loop's own example; another flow names its own or none (critique B, minor 3)
-Object.assign(flowEntry('loop'),{wire:wireLoop,candRow:candRow,review:LOOP_REVIEW,skepticPlaceholder:"the left mouth at mid-leg; the ring's top arc; the couch texture under the breath"});
+Object.assign(flowEntry('loop'),{wire:wireLoop,candRow:candRow,review:LOOP_REVIEW,skepticPlaceholder:'the hand is doubled halfway through the move; the light jumps where the clip starts over'});

@@ -4,10 +4,11 @@
   select_region.py select  REQUEST.json    the strokes of one mark to one mask PNG at the photo's full size
   select_region.py overlay REQUEST.json    a photo with the outlines of its marks, a number each and a legend, as JPEG
   select_region.py fold    REQUEST.json    how far each set of matched points folds the picture
+  select_region.py develop REQUEST.json    a HEIC or RAW photo as a JPEG of all its pixels, upright
 
 Each command reads one JSON file (`-` is stdin) and prints one JSON object. A picture is written through a `.part` file. A request it
-cannot answer prints {"ok": false, "error": "<why>"} and exits 2. It imports cv2 and numpy only, loads no model and opens
-no connection. The engines and their settings are the ones measured on 2026-12-27 (`e_select_video.md`, part 1).
+cannot answer prints {"ok": false, "error": "<why>"} and exits 2. It imports cv2 and numpy only (`develop` alone also
+Pillow with pillow-heif, or rawpy), loads no model and opens no connection. The engines and their settings are the ones measured on 2026-12-27 (`e_select_video.md`, part 1).
 
 select: {"photo", "out", "engine", "strokes": [{"tool", "pts", "r", "not"}], "others": [strokes], "tolerance", "long",
          "table": "<a photo's layer-table folder>" | null}
@@ -18,6 +19,8 @@ select: {"photo", "out", "engine", "strokes": [{"tool", "pts", "r", "not"}], "ot
   stroke, on a crop of the photo at `long` px (960); `exact` what was painted; `flood` the pixels like the clicked one,
   within `tolerance` in Lab; `auto` the first of them that fits (see `choose`).
 overlay: {"photo", "out", "long", "marks": [{"n", "rgb", "at", "outline", "parts", "text"}]}; `at` is the number's place
+develop: {"photo", "out"} -> {"size": [w, h]}: the pixels that transitions.py and reveal.py work on, by their own
+  readers' calls
 fold: {"canvas": [W, H], "entries": [{"pairs", "soft", "sigma", "gain", "soft_a", "soft_b", "gain_slide"}], "falloff"}
 """
 import argparse
@@ -32,6 +35,7 @@ import numpy as np
 
 LONG = 960                      # the long edge the grabcut and flood engines work at (more pixels cost time, not overlap)
 HIT = 0.12                      # an element counts when it holds this share of the stroke's pixels
+NEAR = 2.0                      # a "not this" stroke cuts within this many times its radius beside what it painted
 RIM = 0.08                      # a region with this share of its outline at its reach is cut off there and reaches further
 FOLD_DET = 0.15                 # loop_pin.py's bar: a place whose determinant is below it folds, or nearly does
 
@@ -216,10 +220,23 @@ def elements(table, strokes):
     return hit - cut, bool(hit & cut)
 
 
+def cut_near(whole, again, strokes):
+    """The region `whole` less what the "not this" strokes painted, and less what they made the engine give up beside
+    them (`again`, None when it was not asked): a stroke cuts where it lies, and the rest of the thing stays."""
+    H, W = whole.shape
+    painted = raster(strokes, (H, W), 1.0) == 2
+    if again is not None:
+        reach = max((float(x.get("r") or 1) for x in strokes if x.get("not")), default=1.0) * NEAR
+        near = cv2.distanceTransform((~painted).astype(np.uint8), cv2.DIST_L2, 5) <= reach
+        whole = whole & ~(near & ~again)
+    return whole & ~painted
+
+
 def choose(req, photo):
     """The mask, the engine that made it and the elements it took. `auto`: a drawn shape is taken as drawn; a stroke or a
-    click takes the elements of the photo's table under it, unless a "not this" stroke lies on the same element; else a
-    stroke grows by grabcut and a click floods."""
+    click takes the elements of the photo's table under it; else a stroke grows by grabcut and a click floods. A "not
+    this" stroke takes a whole element away when no other stroke lies on it; on the thing itself it cuts near the stroke
+    alone."""
     strokes, asked = req["strokes"], req.get("engine") or "auto"
     yes = [x for x in strokes if not x.get("not")]
     if not yes:
@@ -231,12 +248,12 @@ def choose(req, photo):
         if req.get("table"):
             t = Table(req["table"], photo.shape[1::-1])
             ids, split = elements(t, strokes)
-            if asked == "elements" and split:             # his word for this engine: the element stays, less what he painted out
+            if split:                                     # the element stays, less what he painted out
                 ids |= t.under(yes)
-            if ids and (asked == "elements" or not split):
+            if ids:
                 m = t.mask(ids)
                 if split:
-                    m &= raster(strokes, photo.shape[:2], 1.0) != 2
+                    m = cut_near(m, None, strokes)
                 return m, "elements", [{"id": i, "label": t.names.get(i, "")} for i in sorted(ids)]
         if asked == "elements":
             raise Refused("this photo has no table of elements, or none lies under the stroke: let the region grow from the stroke")
@@ -246,7 +263,11 @@ def choose(req, photo):
     if asked == "flood":
         return flood(photo, strokes, req.get("tolerance") or 12, long), "flood", []
     if asked == "grabcut":
-        return grabcut(photo, strokes, req.get("others") or [], long), "grabcut", []
+        others = req.get("others") or []
+        m = grabcut(photo, strokes, others, long)
+        if len(yes) < len(strokes):                       # the region of what is this, cut near what is not
+            m = cut_near(grabcut(photo, yes, others, long), m, strokes) | (exact(photo, strokes) & m)
+        return m, "grabcut", []
     raise Refused(f"the engine is one of auto, elements, grabcut, exact and flood, not {asked!r}")
 
 
@@ -329,10 +350,36 @@ def cmd_select(req):
     if m.all() and engine in ("grabcut", "flood"):        # a drawn shape may be the whole photo; a grown one never found its edge
         raise Refused("the region grew over the whole photo, so it found no edge to stop at: paint what is not this too, "
                       "or press the whole photo if you mean all of it")
-    out = {"engine": engine, "elements": ids, "size": [photo.shape[1], photo.shape[0]], **described(m)}
+    painted = round(float(exact(photo, req["strokes"]).mean()), 6)   # what he painted, as a share of the photo
+    out = {"engine": engine, "elements": ids, "size": [photo.shape[1], photo.shape[0]], "stroke_share": painted, **described(m)}
     written(req["out"], m.astype(np.uint8) * 255, [cv2.IMWRITE_PNG_COMPRESSION, 1])
     t3 = time.perf_counter()
     return {**out, "timing": {"read_s": round(t1 - t0, 3), "select_s": round(t2 - t1, 3), "write_s": round(t3 - t2, 3)}}
+
+
+# ---- a photo that cv2 does not read ----
+
+def cmd_develop(req):
+    """The two calls are transitions.py's `load_image_rgb` (2026-12-27). rawpy turns the picture by itself, so the EXIF
+    turn is applied to a HEIC alone. The colour profile is left as it is: a selection reads edges, not colours."""
+    p = Path(req["photo"])
+    try:
+        if p.suffix.lower() in (".dng", ".arw"):
+            import rawpy
+            with rawpy.imread(str(p)) as raw:
+                rgb = raw.postprocess(use_camera_wb=True, output_bps=8, no_auto_bright=False)
+        else:
+            import pillow_heif
+            from PIL import Image, ImageOps
+            pillow_heif.register_heif_opener()
+            with Image.open(p) as im:
+                rgb = np.asarray(ImageOps.exif_transpose(im).convert("RGB"))
+    except Refused:
+        raise
+    except Exception as e:                                # a missing reader, a broken file
+        raise Refused(f"{p.name} could not be developed: {type(e).__name__}: {e}")
+    written(req["out"], cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
+    return {"size": [rgb.shape[1], rgb.shape[0]]}
 
 
 # ---- the overlay of a photo's marks ----
@@ -443,12 +490,13 @@ def cmd_fold(req):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
-    for name, what in (("select", "strokes to a mask PNG"), ("overlay", "a photo with its marks drawn"), ("fold", "how far matched points fold the picture")):
+    for name, what in (("select", "strokes to a mask PNG"), ("overlay", "a photo with its marks drawn"), ("fold", "how far matched points fold the picture"),
+                       ("develop", "a HEIC or RAW photo to a JPEG")):
         sp.add_parser(name, help=what).add_argument("request", help="the request, a JSON file")
     a = ap.parse_args()
     try:
         req = json.loads(sys.stdin.read() if a.request == "-" else Path(a.request).read_text())
-        print(json.dumps({"ok": True, **{"select": cmd_select, "overlay": cmd_overlay, "fold": cmd_fold}[a.cmd](req)}))
+        print(json.dumps({"ok": True, **{"select": cmd_select, "overlay": cmd_overlay, "fold": cmd_fold, "develop": cmd_develop}[a.cmd](req)}))
     except Refused as e:
         print(json.dumps({"ok": False, "error": str(e)}))
         sys.exit(2)

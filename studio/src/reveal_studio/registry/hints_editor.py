@@ -15,7 +15,9 @@ HINTS: dict[str, dict[str, Any]] = {
         "The picture, the timeline under it and the settings of what you choose, on one screen. A job opens here."
     ),
     "control.rail_fold": H("Folds the list of jobs to one button, or opens it again. The picture takes the width."),
-    "control.ed_clip": H("What the picture shows: a clip of this job, newest first, or its photos."),
+    "control.ed_take": H(
+        "Shows this take on the picture. Each one is named by what changed since the take before it. A dashed frame is a preview, and a star marks the one you kept."
+    ),
     "control.ed_tab_properties": H(
         "The settings of the bar you chose on the timeline. With none chosen, those of the whole clip."
     ),
@@ -36,7 +38,7 @@ HINTS: dict[str, dict[str, Any]] = {
         "The parts of the clip in their order. A violet line marks frames that a model drew. Choose a part to see its settings."
     ),
     "region.tl_effects": H("The effects. Each one runs over the whole clip."),
-    "region.tl_marks": H("The frames you marked, in red, and the generated stills a plan names, in violet."),
+    "region.tl_marks": H("The faults you noted, in red, and the generated stills a plan names, in violet."),
     "region.tl_measure": H(
         "How much the picture changes from each frame to the next, measured on the clip on screen. A red band is a stall, a red line a jump. It is dim while changes wait for a render."
     ),
@@ -56,6 +58,11 @@ HINTS: dict[str, dict[str, Any]] = {
         "The line in the bar. It climbs from the first photo to the next one: steep is fast, flat is a rest. Drag a point, press the line twice for a new one, and Delete takes one away."
     ),
     "control.tl_ease": H("Takes your points off this leg, so it runs on its ease again."),
+    "control.mark_off": H(
+        "This is a preview, and it leaves when a newer one comes. Keep it first, or note the fault on a clip you asked for."
+    ),
+    "editor.stopped": H("The settings and the timeline open with the first clip or the first plan."),
+    "chip.ed_broken": H("The studio could not read this file of the job. Everything else of the job is here."),
     # what a changed setting shows by itself
     "control.ed_live": H(
         "When you let go of a setting, a small preview of it renders by itself, in 3 to 10 seconds. Off, a change waits for your press."
@@ -83,6 +90,7 @@ HINTS: dict[str, dict[str, Any]] = {
     "preview.alone": H("This leg uses the frames around it, so it cannot be shown alone. Render a draft to see it."),
     "preview.step": H("An earlier step reads this setting. Run that step to see the change."),
     "preview.busy": H("A render of this job is running, so this change has no preview. Your change is kept."),
+    "preview.same": H("This changed nothing in the picture."),
     "preview.ready": H("The preview is ready. It stands in the list of clips over the picture."),
     # the changes no run holds yet
     "region.work": H(
@@ -97,6 +105,9 @@ HINTS: dict[str, dict[str, Any]] = {
     "chip.tab_only": H("The studio could not write your changes to the job's folder. A reload of this tab loses them."),
     "chip.change_refused": H(
         "The studio did not take this value, for the reason beside it. It stays in its field until you change it or take it back."
+    ),
+    "chip.ed_failed": H(
+        "The render that held this change stopped, for the reason beside this. Set another value or take the change back."
     ),
     "chip.no_timeline": H("The studio could not build the timeline; the reason stands beside this."),
     # a chain of steps

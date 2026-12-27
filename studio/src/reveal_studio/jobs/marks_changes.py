@@ -34,6 +34,7 @@ from reveal_studio.jobs.marks import known_sizes, load, on_photo, run_child
 from reveal_studio.jobs.marks_space import Still, anchors_text, covers, still_on
 from reveal_studio.jobs.store import prep_dir
 from reveal_studio.jobs.work import effective
+from reveal_studio.registry.affects import STILL_PRESETS
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.marks import BECOMES, KEEP, LOOK, MEANINGS, ONLY_THIS, STILL, SUBJECT
 
@@ -56,7 +57,6 @@ SOFT_SIGMA = 110
 """px of the prep's canvas (e_recipes_loops.md, section G)."""
 ALIKE_MOVE = 300 / 1770
 """One thing, seen twice, moves at most this share of the canvas's long side: loop_pin.py's `like_move` of 300 px."""
-STILL_PRESETS = ("dissolve", "iris", "wipe", "luma")
 """The pair presets that move nothing (transitions.py iter_frames)."""
 WHOLE = 0.9
 """A mark over more of the photo than this is the photo itself."""

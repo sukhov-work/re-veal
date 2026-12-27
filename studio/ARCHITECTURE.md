@@ -1,10 +1,10 @@
 # reveal-studio: architecture
 
-This file maps the modules of reveal-studio 0.2.0 at commit a337c86 (2026-12-27, 18:17), the studio's editor. The sequence flow stands
-uncommitted beside it; what is said of it was read in the tree at 19:21 and carries the word "uncommitted". The file also covers the
+This file maps the modules of reveal-studio 0.2.0 at commit a337c86 (2026-12-27, 18:17), the studio's editor. The sequence flow is commit
+f6071fc of the same evening; its counts were read in the tree at 19:21. The fix round that followed has a section of its own below. The file also covers the
 data flow, the import contracts, how the settings reach the code, the test layers, and each hard constraint with the
 test that holds it. It is the home of the package's counts; another document that quotes one gives its date. A count without a commit was
-read on the tree of the morning of 2026-12-27 (commit 89ac2fc). A fix round follows on the evening of 2026-12-27; where it changes a line, the line says so.
+read on the tree of the morning of 2026-12-27 (commit 89ac2fc). Where the fix round changed a line, the line says so.
 
 The design of record is `.claude/claude-docs/STUDIO.md` at the repo root (its section 13 records the package). The
 package ported `scripts/research/studio.py` (phase A1; retired on 2026-11-05 once the acceptance drive passed) and
@@ -46,7 +46,7 @@ lines, to 14,793 lines after the fix round, and to 65 files and 15,012 lines on 
 ## The editor (2026-12-27, commit a337c86)
 
 The editor turned the page from a viewer of stages into one screen with the picture, a timeline and the settings. The package grew from 65
-files and 15,012 lines (commit 89ac2fc) to 108 files and 27,418 lines. The uncommitted sequence flow brings it to 114 files and 29,356. The
+files and 15,012 lines (commit 89ac2fc) to 108 files and 27,418 lines. The sequence flow (commit f6071fc) brought it to 114 files and 29,356. The
 design note is `.claude/claude-docs/research/2026-12-27/e_design.md`; the reports are in the folder `agents/` beside it.
 
 | Part | What it adds | Report |
@@ -62,38 +62,59 @@ design note is `.claude/claude-docs/research/2026-12-27/e_design.md`; the report
 | the director | proposals with their states, one press that applies and renders, rounds under two caps, a first plan by Claude | `e_b1_director.md` |
 | previews and a leg's pace | a changed setting shows itself; the plan key `curve` of a loop's leg on the timeline | `e_bw_editor_wiring.md`, `e_bc_leg_curve.md` |
 | `join_clips.py` | the script that reads clips and joins a sequence; no flow of this commit calls it | `e_b5a_join_script.md` |
-| the sequence flow, uncommitted | photos and clips in one job, a job per transition, one timeline over all; a second agent is verifying it | `e_b5b_sequence_flow.md`, `e_b5c_sequence_verify.md` |
+| the sequence flow (commit f6071fc) | photos and clips in one job, a job per transition, one timeline over all; a second agent verified it and mended eight defects | `e_b5b_sequence_flow.md`, `e_b5c_sequence_verify.md` |
 
-Three reviews read the commit: `e_review_studio.md`, `e_critique.md` and `e_acceptance.md`. "Known defects" below names what weighs most.
+Three reviews read commit a337c86: `e_review_studio.md`, `e_critique.md` and `e_acceptance.md`. "Known defects" below names what weighed most.
+
+## The fix round (2026-12-27, evening)
+
+Three builders mended what the three reviews found; the rulings they worked under are in `STUDIO.md`, section 13. The package counts 116
+files and 30,472 lines, 72 routes (30 of them shared) and 1,024 hint rows, read in the tree at 21:58.
+
+| Part | What changed | Report |
+|---|---|---|
+| `jobs/takes.py`, `views/takes.py` (new) | which clips are takes and which are previews, which he kept, the clearing of old previews; what each take changed against the one before, with its picture | `e_fx_s_server.md` |
+| `runner/chain.py` | a chain names the server he pressed in. Once that server is gone the next one makes the steps that cost nothing; before a look it ends the chain as `paused`, and only a press goes on. 5 looks and 5 dollars a look are the most | the same |
+| `runner/process.py`, `fs.py` | one start at a time per job, a record's folder claimed with `mkdir`, a temp name for each writer, the end of a run under the record's lock | the same |
+| `jobs/work.py` | a run that ends without a result gives its changes back | the same |
+| `jobs/marks.py`, `media/marks.py`, `select_region.py` | HEIC photos take marks, on a JPEG of all their pixels; a "not this" stroke cuts near the stroke; `too_much` | the same |
+| `jobs/store.py`, `views/job.py` | a job put away (`shelf.json`), a drive's jobs, a picture a row, one fixed order; a job with a broken file opens and names it | the same |
+| `registry/affects.py`, `ranges.py`, `called.py`, `recipes.py` | when a setting cannot act, hard bounds, plain names for the page, reasons that hold measured numbers only | the same |
+| `next.js`, `align.js`, `rail.js`, `home.js`, `look.js`, `director.js` | the bar speaks of the clip on the picture and ends at the file; one list of jobs with pictures; a before and after keeps its changed settings | `e_fx_a_bar_flows.md` |
+| `editor.js`, `timeline.js`, `viewer.js`, `live.js`, `marks.js`, `inspector.js` | the row of takes, frames in the timeline's bars, a bar for the camera, a mark known by its own frame, a picture that keeps its box | `e_fx_b_editor.md` |
+
+A thread takes the locks in one order: the chain's (`<job>/stages`), the start's (`<job>/cache`), a record's (its folder), the working state's
+(`<job>`). One thread may enter the start's lock twice, the others once. Four new test files: `test_paid_steps.py`, `test_starts.py`,
+`test_takes.py` and `test_page_bar.py`.
 
 ## Module map
 
 All modules sit under `src/reveal_studio/`. "Imports" lists the package's own modules only, as their import lines name
-them in the tree of 2026-12-27, 19:21, the uncommitted sequence flow included. The editor's new modules have a table of their own below.
+them in the tree of 2026-12-27, 19:21, the sequence flow included. The editor's new modules have a table of their own below.
 
 | Module | Owns | Imports |
 |---|---|---|
 | `__init__` | `__version__` ("0.2.0") | nothing |
 | `__main__` | `python -m reveal_studio` | `cli` |
-| `cli` | the `serve`, `requests` and `check` commands; since phase B `check` also prints `flow_rows`: the md5s of the pair's and the director's four scripts and the counts of the director plans, the fixture pairs, the layer tables and the mattes. Since phase C it also prints the rows of the fixture copy and of `wall_pairs.py`, and since 2026-12-27 those of the second look and of the `claude` program (the uncommitted tree adds rows for the three scripts of the editor) | the root package, `config`, `fs`, `jobs.store`, `runner.argv`, `runner.argv_common`, `runner.lock`, `server.app`, `views.models` |
+| `cli` | the `serve`, `requests` and `check` commands; since phase B `check` also prints `flow_rows`: the md5s of the pair's and the director's four scripts and the counts of the director plans, the fixture pairs, the layer tables and the mattes. Since phase C it also prints the rows of the fixture copy and of `wall_pairs.py`, and since 2026-12-27 those of the second look and of the `claude` program (since commit f6071fc also rows for the three scripts of the editor) | the root package, `config`, `fs`, `jobs.store`, `runner.argv`, `runner.argv_common`, `runner.lock`, `server.app`, `views.models` |
 | `config` | `Settings` (frozen; since phase B it adds `transitions`, `reveal`, `director_render`, `director_page`, `director_plans`, `fixtures`, `layers_dir`, `mattes_dir`; since phase C also `fixture_import` and `wall_pairs`; since 2026-12-27 `second_look` and `claude`, the one path outside the root), `resolve_settings`, `ConfigError`. Since commit a337c86 also `select_region`, `marks_to_layers`, `join_clips` and `dialog`, the second program outside the root | the root package, for `__version__` |
 | `errors` | `StudioError(msg, code, extra)` | nothing |
 | `fs` | file md5 and sha256, JSON read and atomic write, `rel`, `inside`, `tail_lines`, `stamp`, `now_iso`, `log` | nothing |
 | `registry.entries` | `K` (a knob, of type `int float str bool list plan object`), `H` (a hint) and `merge_hints` (a key in two hint tables fails the import); every flow and hints module imports them from here | nothing |
-| `registry.flows` | `ALL_FLOWS` (loop, pair, director, align; uncommitted, `sequence`), `FLOWS` (the enabled ones: all of them), `STAGE_NAMES` (the union of the stage names in flow order, then the shared stages no flow lists: 18, or 21 with the sequence flow), `flow_def`, `stage_def` (the flow's own stage, else a shared one), `stage_order`, `identity_of` | `errors`, `registry.align`, `registry.common`, `registry.director`, `registry.loop`, `registry.pair`, `registry.sequence` |
+| `registry.flows` | `ALL_FLOWS` (loop, pair, director, align; since commit f6071fc `sequence`), `FLOWS` (the enabled ones: all of them), `STAGE_NAMES` (the union of the stage names in flow order, then the shared stages no flow lists: 18, or 21 with the sequence flow), `flow_def`, `stage_def` (the flow's own stage, else a shared one), `stage_order`, `identity_of` | `errors`, `registry.align`, `registry.common`, `registry.director`, `registry.loop`, `registry.pair`, `registry.sequence` |
 | `registry.common` | `VERDICT_STAGE` and `COMMON_STAGES`: Reveal's verdict, the optional branch under the import that the pair and director flows share; its name is reserved in every flow. Its identity files are the two stills since phase C, because `metrics.json` holds a random id. Since 2026-12-27 `LOOK_STAGE`, the second look by Claude (knobs `request` and `model`), and `OFF_STRIP`, the table of shared stages no flow lists. Since commit a337c86 the look has a third knob, `usd` | `registry.entries` |
 | `registry.loop` | `LOOP_STAGES`, `FLOW`, `STAGE_ORDER`: the loop flow's 10 stages with their knobs (import, registration, readers, probe, plan, render, measure, skeptic, page, grades). Probe and measure are branch stages with `parent`, `branch` and `stale_after`. A script stage names its `script` and its `identity` files | `registry.entries` |
 | `registry.pair` | the pair flow's 7 stages (import, verdict, relation, render, skeptic, page, grades), the render's 14 knobs with the 5 ranges `TransitionSpec.clamp` states, `PRESETS` (7), `RELATION_LONG` (480), `RELATION_SECONDS`, `RESERVED_NAMES` (12 folder names a pair may not take), the candidate spec | `registry.common`, `registry.entries` |
 | `registry.director` | the director flow's 8 stages (import, verdict, resolve, plan, render, skeptic, page, grades). `SET_KEYS` is the renderer's `--set` table as data, 112 rows: table A 26 top-level keys, B 18 sky keys, C 60 transform keys, D 8 read-only keys that change no frame. Also `set_key_problem` and the candidate spec | `registry.common`, `registry.entries` |
 | `registry.align` (phase C) | the align flow's 8 stages: import, import_fixture ("add to fixtures", a branch under the import), align, review, render ("export"), finish ("completed export"), measure ("joint measure", a branch under it) and skeptic. The seven fine-tune knobs carry `group` and `range_by_mode`, and are unset by default. `REFUSALS` holds the beginnings of the five sentences that mean "this pair does not fit". `BARS` is what each mode asks of a fit, and `MATCH_NAMES` the page's name for it (strict, loose, surface). The export's `frame` defaults to `after`. The candidate spec has `review: False` and a second reader, `also`, for the completed exports | `registry.entries` |
-| `registry.hints` | `LOOP_HINTS`, the loop's 297 rows, and `HINTS`, which merges the five tables into the one the page and the tests read: 721 rows at commit 89ac2fc (559 after phase B, 711 at commit 8d7a755, 714 after the fix round). At commit a337c86 ten tables hold 953 rows; the uncommitted eleventh brings them to 1,002 | `registry.entries`, `registry.hints_align`, `registry.hints_director`, `registry.hints_pair`, `registry.hints_shell`, `registry.hints_editor`, `registry.hints_look`, `registry.hints_marks`, `registry.hints_pick`, `registry.hints_sequence`, `registry.hints_start` |
+| `registry.hints` | `LOOP_HINTS`, the loop's 297 rows, and `HINTS`, which merges the five tables into the one the page and the tests read: 721 rows at commit 89ac2fc (559 after phase B, 711 at commit 8d7a755, 714 after the fix round). At commit a337c86 ten tables hold 953 rows; the eleventh, the sequence flow's, brought them to 1,002, and the fix round of that evening to 1,024 | `registry.entries`, `registry.hints_align`, `registry.hints_director`, `registry.hints_pair`, `registry.hints_shell`, `registry.hints_editor`, `registry.hints_look`, `registry.hints_marks`, `registry.hints_pick`, `registry.hints_sequence`, `registry.hints_start` |
 | `registry.hints_pair` | the pair flow's 67 hint rows: `control.pair_` 22, `report.` 32, `relation.` 6, `verdict.` 7 | `registry.entries` |
 | `registry.hints_director` | the director flow's 195 hint rows (196 until the fix round of phase C): `control.director_` 26, `director.` 13, `resolve.` 9, `anchors.` 9, `info.` 26, `set.` 112 (built from `SET_KEYS`). The fix round added 4 `director.` rows, among them `director.plans` and `director.set_group` | `registry.director`, `registry.entries` |
 | `registry.hints_align` (phase C) | the align flow's 118 rows: the knobs, the controls, the drawing, the chips and the measures | `registry.align`, `registry.entries` |
 | `registry.hints_shell` (phase C) | the 44 rows of what every flow shares since the restructure: the start screen, the rail, the next bar, the folding inspector, the second look | `registry.entries` |
 | `registry.schema` | `PLAN_SCHEMA`: 158 entries in 22 groups, the last three (`rife_scale`, `rife_scales`, `leg_anchors`, with the type `json`) since 2026-12-26, each with path, type, default with its source, range, choices and hint key. The plan grammar's lists (`METHODS` holds 12), `ID_RE`, `NAME_RE` (60 characters since phase B), `ID_RE` (90 since phase C's fix round), and `validate_plan`, which reads its choices from the schema. At commit a337c86 159 entries: `curve`, a leg's pace (the type `json`) | `errors` |
 | `registry.rulings` | `RULINGS` (7 rows `{knob, value, since, why, source}`, each citing a DECISIONS line or a playbook section) and the matching of a plan or a stage's knobs against them (a warning, never a refusal). Since commit a337c86 15 rows, `SCOPED` (15 that hold under a condition, tested against the signals, never sent to the page) and `NEVER_PROPOSE` (7) | `registry.flows` (for `STAGE_NAMES`), `registry.schema`, `registry.concepts`, `registry.marks`, `fs` |
-| `jobs.store` | `studio_dir`, `job_dirs`, `find_job`, `load_job`, `job_root`, `prep_dir`, `list_stills`, `fixture_photos`, `director_plans_of`. `create_job` refuses a disabled flow, then calls the flow's creator: `create_loop_job`, `adopt_loop_job`, `create_pair_job` (a fixture pair or two photos, for the pair and the align flow; a name in the flow's `RESERVED_NAMES` is a 400) or `create_director_job` (a pair that a director plan names). An id taken in the same second gets a suffix (`_job_dir`). Since commit a337c86 a director job is also made from two picked photos (`by_path`); uncommitted, a sequence job from its files | `config`, `errors`, `fs`, `registry.align`, `registry.flows`, `registry.pair`, `registry.schema`; `jobs.candidates` inside `adopt_loop_job`; `jobs.sequence` inside `create_job` |
+| `jobs.store` | `studio_dir`, `job_dirs`, `find_job`, `load_job`, `job_root`, `prep_dir`, `list_stills`, `fixture_photos`, `director_plans_of`. `create_job` refuses a disabled flow, then calls the flow's creator: `create_loop_job`, `adopt_loop_job`, `create_pair_job` (a fixture pair or two photos, for the pair and the align flow; a name in the flow's `RESERVED_NAMES` is a 400) or `create_director_job` (a pair that a director plan names). An id taken in the same second gets a suffix (`_job_dir`). Since commit a337c86 a director job is also made from two picked photos (`by_path`), and since commit f6071fc a sequence job from its files. Since the fix round `is_hidden` and `put_away` | `config`, `errors`, `fs`, `registry.align`, `registry.flows`, `registry.pair`, `registry.schema`; `jobs.candidates` inside `adopt_loop_job`; `jobs.sequence` inside `create_job` |
 | `jobs.records` | `records`, `record_dir`, `outputs_of`, `progress_of`, `command_line` (every argument a shell would read otherwise is quoted), `link_line` (the links a run needs, before its command), `elapsed_of` (the seconds a record has run, for the rail's running entries), `record_detail` (the pure part of `record_view`) | `config`, `errors`, `fs`, `registry.schema` |
 | `jobs.candidates` | `candidates` (by flow), `loop_candidates` (the loop's renders, read from `measure.json`), `spec_candidates` (another flow's renders, read by the spec in its registry entry and by that spec's `also`; `review: False` leaves the review state off), `cached_md5` (an mp4's md5 kept under `cache/md5/`), `candidate`, `verdicts`, `rounds`, `requests_of` (each request with its age, and `superseded` when a later answered one covers it). Since commit a337c86 a verdict belongs to a name and a kind, so a draft may have one | `config`, `errors`, `fs`, `jobs.records`, `jobs.store`, `registry.flows`, `registry.schema` |
 | `jobs.plans` | `frozen_dir` (the loop's `scripts/research/plans/loops/`, the director's `scripts/research/plans/`), `resolve_plan` and `save_plan` by the job's flow (`author` is owner, session or generator), `validate_director_plan`, `plans_of`, `frozen_plans`, `run_warnings`, `plan_diff`. Since commit a337c86 the author `director`, and the signals in `run_warnings` | `config`, `errors`, `fs`, `registry.rulings`, `registry.schema`, `registry.sequence`, `registry.signals` |
@@ -128,7 +149,7 @@ them in the tree of 2026-12-27, 19:21, the uncommitted sequence flow included. T
 | `server.app` | `App` (the settings, the probed flags, the Runner, the enabled flows), `StudioServer` (bound to 127.0.0.1), `serve` | `config`, `fs`, `jobs.store`, `registry.flows`, `runner.argv`, `runner.lock`, `runner.process`, `server.handler` |
 | `server.handler` | `Handler`: the Host check, the body rules, `_file` with Range, `_safe_file`, and 405 as JSON for PUT, DELETE and PATCH; `read_only_file` (the file route's read-only bases) | the root package, `config`, `errors`, `fs`, `jobs.store`, `server.routes`; `server.app` for type checking only |
 | `server.route` | `Route`, `_r`, `JOB`, `RouteFn`: the row every route list is built from | `fs`; `server.handler` for type checking only |
-| `server.routes` | `CORE` (the 28 rows every flow shares, the two fallbacks among them), `ROUTES` (42 rows: `CORE`'s 26 other rows, the pair's 4, the director's 5, the align flow's 5, then the 2 fallbacks), `match`, `dispatch`, `WEB_DIR`. At commit a337c86 `CORE` holds 29 rows and `ROUTES` 69; 70 with the sequence flow | `errors`, `fs`, `jobs.candidates`, `jobs.grades`, `jobs.plans`, `jobs.records`, `jobs.store`, `media.pictures`, `registry.flows`, `server.route`, `server.routes_align`, `server.routes_director`, `server.routes_pair`, `views.job`, `views.models`, `views.page`, `views.render`; `server.handler` for type checking only; since commit a337c86 `runner.improve`, `server.pick` and the seven lists of the editor |
+| `server.routes` | `CORE` (the 28 rows every flow shares, the two fallbacks among them), `ROUTES` (42 rows: `CORE`'s 26 other rows, the pair's 4, the director's 5, the align flow's 5, then the 2 fallbacks), `match`, `dispatch`, `WEB_DIR`. At commit a337c86 `CORE` holds 29 rows and `ROUTES` 69; 70 with the sequence flow. After the fix round of that evening 30 and 72 | `errors`, `fs`, `jobs.candidates`, `jobs.grades`, `jobs.plans`, `jobs.records`, `jobs.store`, `media.pictures`, `registry.flows`, `server.route`, `server.routes_align`, `server.routes_director`, `server.routes_pair`, `views.job`, `views.models`, `views.page`, `views.render`; `server.handler` for type checking only; since commit a337c86 `runner.improve`, `server.pick` and the seven lists of the editor |
 | `server.routes_pair` | the pair's 4 rows: `GET /api/fixtures`, `GET /api/jobs/<id>/relation`, `…/relation/frame/<i>`, `…/verdict` | `errors`, `fs`, `jobs.store`, `server.route`, `views.pair`; `server.handler` for type checking only |
 | `server.routes_director` | the director's 5 rows: `GET /api/pairs`, `GET /api/plans/director/<stem>`, `GET /api/jobs/<id>/director/plans/<name>`, `…/overlay/(A\|B)/<kind>.png`, `…/thumb/canvas/(A\|B)`. Since commit a337c86 8 rows: `POST …/director/tables`, `…/plan_from_marks`, `…/frames` | `errors`, `fs`, `jobs.store`, `media.overlays`, `media.pictures`, `server.route`, `views.director`; `server.handler` for type checking only, `runner.preview`, `runner.tables` |
 | `server.routes_align` (phase C) | the align flow's 5 rows: `GET /api/jobs/<id>/align`, `…/align/mask/<mode>.png`, `…/align/cut/<export>/<full\|real\|4x5>/<fit\|large>/<after.jpg\|before.jpg\|filled.png>`, `GET` and `POST /api/jobs/<id>/annotations` | `errors`, `fs`, `jobs.annotations`, `jobs.candidates`, `jobs.store`, `media.align`, `registry.align`, `server.route`, `views.align`, `views.finish`; `server.handler` for type checking only |
@@ -147,8 +168,8 @@ them in the tree of 2026-12-27, 19:21, the uncommitted sequence flow included. T
 | `jobs.marks_changes` | what the marks would set, as changes with `by: "marks"` and notes: matched points of a pair, `leg_anchors` and boxes of a loop, the outline and boxes of an align job. Each set of points is measured for folds first | `config`, `fs`, `jobs.annotations`, `jobs.changes`, `jobs.marks`, `jobs.marks_space`, `jobs.store`, `jobs.work`, `registry.hints`, `registry.marks` |
 | `jobs.marks_plan` | `decide`: a first director plan by rule from two kinds of marks (a window, two lights), else the reason why the marks do not decide. Every threshold is provisional | `fs`, `registry.recipes` |
 | `jobs.marks_space` | where a photo's pixel lies on a canvas: `common_canvas` and `cover` (copied from `transitions.py`), `anchors_for_run`, a loop still's map | `errors`, `fs` |
-| `runner.chain` | `chain.json`: `start_chain`, `advance` (the only thing that moves a chain; after a run, at start and on every read of the job), `cancel_chain`; the tables `KINDS`, `ENDS` and, uncommitted, `WAITS` | `errors`, `fs`, `jobs.changes`, `jobs.records`, `jobs.work`, `registry.flows`, `registry.hints_sequence`, `runner.choosers`, `runner.first_cut`, `runner.improve`, `runner.joints`, `runner.process` |
-| `runner.choosers` | what a run is given when nobody types it: `prepare` and `start` (one run of the working state), the answers `Choice`, `Stop`, `Pass` (uncommitted, `Wait`), the choosers `defaults` and the starter plan | `errors`, `fs`, `jobs.plans`, `jobs.records`, `jobs.store`, `jobs.work`, `registry.align`, `registry.flows`, `runner.argv`, `runner.process` |
+| `runner.chain` | `chain.json`: `start_chain`, `advance` (the only thing that moves a chain; after a run, at start and on every read of the job), `cancel_chain`; the tables `KINDS`, `ENDS` and, since commit f6071fc, `WAITS`. Since the fix round `resume_chain` too | `errors`, `fs`, `jobs.changes`, `jobs.records`, `jobs.work`, `registry.flows`, `registry.hints_sequence`, `runner.choosers`, `runner.first_cut`, `runner.improve`, `runner.joints`, `runner.process` |
+| `runner.choosers` | what a run is given when nobody types it: `prepare` and `start` (one run of the working state), the answers `Choice`, `Stop`, `Pass` (since commit f6071fc `Wait`), the choosers `defaults` and the starter plan | `errors`, `fs`, `jobs.plans`, `jobs.records`, `jobs.store`, `jobs.work`, `registry.align`, `registry.flows`, `runner.argv`, `runner.process` |
 | `runner.first_cut` | the first cut's steps per flow and the choosers that read the recipes; `choice_view`, the bar's reason | `errors`, `fs`, `jobs.marks_changes`, `jobs.plans`, `jobs.records`, `jobs.siblings`, `jobs.store`, `jobs.work`, `registry.flows`, `registry.hints_start`, `registry.recipes`, `registry.signals`, `runner.choosers`, `runner.joints`, `runner.process`, `runner.tables` |
 | `runner.improve` | `ask` (a request with its layer tables made first), `show_proposal` (one press: apply, then the run that shows it), the chains `improve` (the rounds) and `apply` | `errors`, `fs`, `jobs.candidates`, `jobs.grades`, `jobs.marks`, `jobs.proposals`, `jobs.store`, `jobs.work`, `registry.flows`, `runner.argv`, `runner.chain`, `runner.choosers`, `runner.first_cut`, `runner.process`, `runner.tables` |
 | `runner.preview` | `preview_frames`: single frames of a directed clip in a short child, nine at most, cached under `cache/frames/<key>/`; a question that a newer one overtook answers 409 | `config`, `errors`, `fs`, `jobs.work`, `registry.flows`, `runner.argv`, `runner.argv_director` |
@@ -159,22 +180,24 @@ them in the tree of 2026-12-27, 19:21, the uncommitted sequence flow included. T
 | `registry.fault_rules` | the 32 rules whose sign is a number on disk | `fs`, `registry.concepts`, `registry.recipes`, `registry.rulings`, `registry.signals` |
 | `registry.knowledge` | `knowledge_for(flow)`: recipes, faults and what never to propose, as JSON for a request (30 KB a flow at most) | `fs`, `registry.faults`, `registry.recipes`, `registry.rulings` |
 | `registry.concepts` | the value a director plan gives a `--set` key while nobody sets it | `fs`, `registry.director` |
-| `registry.ranges` | slider ranges with their source: 61 rows at commit a337c86 (loop 27, pair 5, director 20, align 9) | nothing |
-| `registry.affects` | what a setting acts on: the kinds of timeline item, the place on the picture, where the change shows | `registry.director`, `registry.schema` |
+| `registry.ranges` | slider ranges with their source: 61 rows at commit a337c86 (loop 27, pair 5, director 20, align 9), 3 more for the sequence. Since the fix round also the hard bounds, `KNOB_BOUNDS` (8) and `PLAN_BOUNDS` (11) | nothing |
+| `registry.affects` | what a setting acts on: the kinds of timeline item, the place on the picture, where the change shows. Since the fix round `idle`, the reason a setting of a pair cannot act | `registry.director`, `registry.schema` |
 | `registry.called` | what a setting is called in a sentence, for the cards and the request | `registry.director`, `registry.flows`, `registry.hints`, `registry.schema` |
 | `registry.marks` | the eight colours, seven meanings, five tools and five engines of the marks | nothing |
-| `registry.hints_editor` | 57 rows | `registry.entries` |
-| `registry.hints_look` | 22 rows | `registry.entries` |
-| `registry.hints_marks` | 88 rows | `registry.entries` |
-| `registry.hints_pick` | 18 rows, 19 uncommitted | `registry.entries` |
-| `registry.hints_start` | 44 rows, among them how he graded each of the 16 recipes | `registry.entries` |
+| `registry.hints_editor` | 57 rows, 62 after the fix round | `registry.entries` |
+| `registry.hints_look` | 22 rows, 26 after the fix round | `registry.entries` |
+| `registry.hints_marks` | 88 rows, 94 after the fix round | `registry.entries` |
+| `registry.hints_pick` | 18 rows, 19 since commit f6071fc | `registry.entries` |
+| `registry.hints_start` | 44 rows, 53 after the fix round, among them how he graded each of the 16 recipes | `registry.entries` |
 | `media.marks` | a photo's size when no file of the job states it, measured in memory | `config`, `fs`, `jobs.marks`, `media.pictures` |
 | `media.picked` | a small picture of a photo picked in the dialog, made in memory | `media.pictures` |
+| `jobs.takes` (fix round) | which clips are takes and which are previews: `picked`, `previews`, `looks`; the clearing that leaves the five newest previews | `config`, `fs`, `jobs.records` |
+| `views.takes` (fix round) | each clip with its picture, whether he kept it, what it changed against the take before | `config`, `errors`, `fs`, `jobs.plans`, `jobs.takes`, `registry.flows`, `views.proposals` |
 | `views.timeline` | `timeline_view` (the model for every flow), `apply_op` and `timeline_op` (the structure edits as pure functions from plan to plan) | `config`, `errors`, `fs`, `jobs.candidates`, `jobs.changes`, `jobs.grades`, `jobs.marks`, `jobs.plans`, `jobs.records`, `jobs.sequence`, `jobs.store`, `jobs.work`, `media.overlays`, `media.pair`, `registry.affects`, `registry.director`, `registry.flows`, `registry.ranges`, `registry.schema`, `registry.sequence`, `runner.argv`, `views.base`, `views.director`, `views.measures`, `views.pair`, `views.render`, `views.sequence` |
 | `views.proposals` | the proposals with every change in words, and what the last look said and cost | `config`, `errors`, `fs`, `jobs.changes`, `jobs.proposals`, `jobs.work`, `registry.called`, `registry.director`, `registry.flows`, `registry.recipes`, `registry.schema` |
 | `views.marks` | the marks with the palette, the meanings and each photo's visible part; what the marks would set | `config`, `fs`, `jobs.marks`, `jobs.marks_changes`, `jobs.marks_space`, `jobs.store`, `jobs.work`, `media.marks`, `registry.hints`, `registry.marks` |
 | `server.pick` | `pick_paths`: `osascript` as a child, one dialog at a time, 10 minutes at most; `PICKED`, the paths this server's dialog returned, by id | `config`, `errors`, `fs`, `jobs.store`, `registry.hints_pick` |
-| `server.routes_edit` | 8 rows: the working state, one run of it, the chain, "keep this one" | `errors`, `fs`, `jobs.grades`, `jobs.store`, `jobs.work`, `registry.flows`, `runner.argv`, `runner.chain`, `runner.choosers`, `server.handler`, `server.route` |
+| `server.routes_edit` | 8 rows, 9 since the fix round: the working state, one run of it, the chain and its resume, "keep this one" | `errors`, `fs`, `jobs.grades`, `jobs.store`, `jobs.work`, `registry.flows`, `runner.argv`, `runner.chain`, `runner.choosers`, `server.handler`, `server.route` |
 | `server.routes_timeline` | 2 rows: the model and the structure edits | `fs`, `jobs.store`, `server.handler`, `server.route`, `views.timeline` |
 | `server.routes_marks` | 6 rows | `fs`, `jobs.marks`, `jobs.store`, `media.pictures`, `server.handler`, `server.route`, `views.marks` |
 | `server.routes_preview` | 1 row, `POST …/work/preview`: which look a changed setting gets, or why it waits | `config`, `errors`, `fs`, `jobs.records`, `jobs.store`, `jobs.work`, `registry.flows`, `runner.choosers`, `runner.process`, `server.handler`, `server.route`, `views.timeline` |
@@ -184,7 +207,7 @@ them in the tree of 2026-12-27, 19:21, the uncommitted sequence flow included. T
 `media/video.py`, the package's reader of clips, is in commit a337c86 without a caller. The sequence flow deletes it: its stages run the
 script instead.
 
-### The sequence flow's modules (uncommitted, 2026-12-27 at 19:21)
+### The sequence flow's modules (commit f6071fc; read on 2026-12-27 at 19:21)
 
 | Module | Owns | Imports |
 |---|---|---|
@@ -210,8 +233,10 @@ Each file is made on its first use. A job made before 2026-12-27 holds none of t
 | `tables/<key>/`, `<key>.run.json`, `current` | `runner/tables.py` | a director job's layer tables, one set per state of the marks |
 | `cache/frames/<key>/` | `runner/preview.py` | single frames with their argv in `run.json`; may be deleted |
 | `requests/plan_<stamp>.json` | `jobs/grades.py` | a request for a first plan, beside the `skeptic_` ones |
-| `job.json` `sibling_of`; uncommitted, `joint_of` | `jobs/siblings.py`, `runner/joints.py` | the job this one was opened from; the sequence it makes a transition for |
-| uncommitted: `read/`, `joints/`, `joints.json`, `stages/<record>/sequence.json` | the sequence flow | what each file is, the two frames of each transition, which job makes it, the resolved copy a run reads |
+| `job.json` `sibling_of`; since commit f6071fc `joint_of`, since the fix round `drive` | `jobs/siblings.py`, `runner/joints.py` | the job this one was opened from; the sequence it makes a transition for; made by a server of a test drive |
+| `shelf.json` (fix round) | `jobs/store.py` | his word on whether the job stands in his list |
+| `cache/photos/<i>_<sha>_full.jpg` (fix round) | `jobs/marks.py` | a HEIC photo as a JPEG of all its pixels, for the marks; may be deleted |
+| since commit f6071fc: `read/`, `joints/`, `joints.json`, `stages/<record>/sequence.json` | the sequence flow | what each file is, the two frames of each transition, which job makes it, the resolved copy a run reads |
 
 One file stands outside a job: `benchmarks/runs/studio_pick.json`, the folder of the last pick per kind.
 
@@ -220,7 +245,7 @@ One file stands outside a job: `benchmarks/runs/studio_pick.json`, the folder of
 `index.html` holds the rail, the start screen, the job's head, the strip, the graph, the next bar, the panel, the
 inspector and the list of keys. The style sheets load in this order: `studio`, `shell`, `plan`, `viewer`, `graph`,
 `pair`, `director`, `align`. `shell.css` holds the structure of 2026-12-26. Since commit a337c86 `editor`, `timeline`, `look`, `marks` and
-`start` follow, and `sequence` in the uncommitted tree.
+`start` follow, and since commit f6071fc `sequence`.
 
 A job opens in the editor since commit a337c86: the picture, the timeline under it, one panel on the right with the tabs "properties" and
 "director". Nothing scrolls at 1440×900 and 1280×800 but that panel. The strip, the large pictures and the graph are the other three views, and
@@ -251,12 +276,12 @@ The scripts load in this order, each in strict mode:
 | `timeline.js` | the tracks, the playhead, drags, keys, the structure buttons, a leg's pace, the marks of a frame |
 | `editor.js` | the view, its two tabs, the sliders, a setting's place on the picture, "keep this one" |
 | `marks.js` | the painting mode: tools, colours, the list of marks, what they would set, the directed clip made from them |
-| `sequence.js` (uncommitted) | the sequence's form, bar rows and right panel, the way into a transition's job and back |
+| `sequence.js` (f6071fc) | the sequence's form, bar rows and right panel, the way into a transition's job and back |
 | `boot.js` | starts the page |
 
 Each script that draws for a flow registers its entries with `flowEntry(<flow>)`: the loop's come from `rail.js`,
 `panels.js`, `plan.js`, `viewer.js`, `inspector.js`, `graph.js` and `next.js`, the others from their own file. The
-comment above `FLOW_UI` in `core.js` explains all 33 keys, and a test compares it with the entries. The uncommitted sequence flow adds five:
+comment above `FLOW_UI` in `core.js` explains all 33 keys, and a test compares it with the entries. The sequence flow (commit f6071fc) adds five:
 `props`, `wireProps`, `adds`, `words` and `figures`, all for the editor. By purpose they are:
 
 | Purpose | Keys |
@@ -284,7 +309,7 @@ opens the last job on its next step (his word of 2026-11-04); the start screen m
    `chip.ungraded`, and the run starts (the main thread's ruling of 2026-12-27). `argv_for` builds the argv through the stage's module (the table
    below), and the record is written as `running`.
 3. The child is `<root>/.venv/bin/python` with one of eight scripts as `argv[1]` (nine with the
-   uncommitted `join_clips.py` stages), named by the stage's `script` key. It
+   `join_clips.py` stages of commit f6071fc), named by the stage's `script` key. It
    runs in its own session with the repo root as its working folder and its output in the record's `log.txt`. The
    record's `script_md5` is the md5 of that `argv[1]`.
 4. When the child exits, `finalize` writes the terminal state. Exit 0 with the stage's terminal file renames the
@@ -341,9 +366,9 @@ The argv by flow (`runner/argv_*.py`; the paths are repo-relative and `A`, `B` a
 | align | measure ("joint measure") | `scripts/research/wall_pairs.py verify-after --out <export>/measures/<stamp>.part --fit <job>/align/surface --before A --after B --wall "x,y;…" --strip N` |
 | every flow | look (shared, in no flow's list) | `scripts/research/second_look.py --request <job>/requests/skeptic_<stamp>.json --out <job>/answers/skeptic_<stamp>.json --claude <program> --model M`, written in place; its child is `claude -p`. Since commit a337c86 also `--usd U` and, for a director's first plan, `--layers-dir L --mattes-dir M [--photo-a A --photo-b B]` |
 | director, two photos by path | resolve, render (since commit a337c86) | the same calls with `--photo-a A --photo-b B` and the job's own `tables/<key>/layers` and `mattes` |
-| sequence (uncommitted) | read | `scripts/research/join_clips.py probe FILE… --out <job>/read/<stamp>.part` |
-| sequence (uncommitted) | stills | `scripts/research/join_clips.py stills <record>/sequence.json --out <job>/joints/<stamp>.part` |
-| sequence (uncommitted) | render | `scripts/research/join_clips.py join <record>/sequence.json --out <job>/<seq>/<name>.part [--long N] --crf Q --progress`; a draft goes under `drafts/<seq>/` |
+| sequence (f6071fc) | read | `scripts/research/join_clips.py probe FILE… --out <job>/read/<stamp>.part` |
+| sequence (f6071fc) | stills | `scripts/research/join_clips.py stills <record>/sequence.json --out <job>/joints/<stamp>.part` |
+| sequence (f6071fc) | render | `scripts/research/join_clips.py join <record>/sequence.json --out <job>/<seq>/<name>.part [--long N] --crf Q --progress`; a draft goes under `drafts/<seq>/` |
 
 Four short children run outside the Runner since commit a337c86, each the main venv's python with a time limit:
 
@@ -354,7 +379,9 @@ Four short children run outside the Runner since commit a337c86, each the main v
 | `marks_to_layers.py PAIR OUT --photo-a A --photo-b B --marks M [--base-layers L --base-mattes M]`, 120 s at most | `runner/tables.py` | `tables/<key>.run.json` |
 | `director_render.py … --frames "45"`, 180 s at most | `runner/preview.py` | `cache/frames/<key>/run.json` |
 
-The file dialog is a fifth child and no python: `osascript -l JavaScript`, 10 minutes at most, its pid in the server's log.
+The fix round added `select_region.py develop -`, once per HEIC photo, its request on stdin and no argv kept (`jobs/marks.py`).
+
+The file dialog is a further child and no python: `osascript -l JavaScript`, 10 minutes at most, its pid in the server's log.
 
 The build changed three research scripts by default-off flags or keys: `director_render.py` (`--photo-a`, `--photo-b`, `--frames`, the plan
 key `params.direct`), `matte_source.py` (`--layers-dir`, `--photo-file`; no stage runs it) and `loop_seq.py` (the plan key `curve`). The
@@ -413,9 +440,13 @@ The counts of that table are commit 89ac2fc's. At commit a337c86, by the main th
 | acceptance (`make acceptance`) | six drives | passed in 599 s, none skipped |
 
 New integration files: `test_select_region.py` and `test_join_clips.py` run the real scripts, `test_curve_script.py` holds the studio's rules
-for a leg's `curve` against `loop_seq.py`'s. The uncommitted sequence flow adds `test_sequence_flow.py`, `test_server_sequence.py` and
-`integration/test_sequence_script.py`; the verifying
-agent's run on that tree (19:01 to 19:19) was green, with 1,589 unit tests in `make qa`, and 1,661 passed and 1 skipped in `make test`.
+for a leg's `curve` against `loop_seq.py`'s. The sequence flow adds `test_sequence_flow.py`, `test_server_sequence.py` and
+`integration/test_sequence_script.py`. At commit f6071fc, by the main thread's runs of 2026-12-27: `make qa` with 1,601 unit tests in 499 s,
+`make test` with 1,673 passed and 1 skipped in 567 s, the six acceptance drives in 605 s.
+
+The fix round adds the four files named in its section. On its tree the main thread's `make qa` passed with 1,728 unit tests in 570 s
+(2026-12-27, 22:01), and the builders' last `make test` with 1,802 passed and 1 skipped (21:51). The main thread's other runs stand in
+`DECISIONS.md`, the line of that round.
 
 The director's drive pins the md5 of `director_render.py` and SKIPS when it differs, so nothing turns red. A changed renderer moves the pin
 `RENDERER_MD5` in `tests/acceptance/test_b_director_flow.py`, and the run is read for skips.
@@ -467,19 +498,19 @@ three briefs are copied there too.
 | Constraint | Where it holds | Test |
 |---|---|---|
 | the server binds 127.0.0.1 only and answers a local Host only | `server.app.HOST`, `Handler._host_ok` | `test_server.py`: `test_the_server_binds_127_0_0_1_only`, `test_the_host_check` |
-| the server opens no outbound connection. One stage's child does, on the owner's press only (his order of 2026-12-27): `look` starts `claude`, and the frames of the clips its request names go to Anthropic. Since commit a337c86 also copies of the job's photos, the marks' pictures and the request with the settings, the plan and the measures; one press may start several runs under the two caps on its button. The Fable review calls the row CONTESTED: a chain left by a stopped server runs its remaining looks on the next server without a press (F1), and the server takes any number of looks (F5). The fix round of 2026-12-27 evening changes both | a stdlib HTTP server; the runtime dependencies are numpy and cv2; `scripts/research/second_look.py` holds the child's narrow argv | the first import contract; deptry over `pyproject.toml`; `test_look.py::test_the_child_is_as_narrow_as_the_trial_proved` |
+| the server opens no outbound connection. One stage's child does, on the owner's press only (his order of 2026-12-27): `look` starts `claude`, and the frames of the clips its request names go to Anthropic. Since commit a337c86 also copies of the job's photos, the marks' pictures and the request with the settings, the plan and the measures; one press may start several runs under the two caps on its button. The Fable review calls the row CONTESTED: a chain left by a stopped server runs its remaining looks on the next server without a press (F1), and the server takes any number of looks (F5). The fix round of 2026-12-27 evening closed both: such a chain waits as `paused` for a press, and 5 looks a chain and 5 dollars a look are the most | a stdlib HTTP server; the runtime dependencies are numpy and cv2; `scripts/research/second_look.py` holds the child's narrow argv | the first import contract; deptry over `pyproject.toml`; `test_look.py::test_the_child_is_as_narrow_as_the_trial_proved`; `test_paid_steps.py`: `test_no_look_starts_in_a_server_where_he_pressed_nothing`, `test_the_server_holds_the_ceilings` |
 | the originals are linked and hashed, never modified. One copy exists by the owner's answer of 2026-12-26: the stage `import_fixture` copies a pair into `fixtures/` on his press | `jobs.store`: the three creators link each input and record its sha256; `scripts/research/fixture_import.py` refuses a taken name, gives each run its own part files and leaves both photos or neither; a job copies its pair once. Since commit a337c86 a mark's mask and a job opened beside another one hold links and copies in the job folder only | `test_jobs.py`: `test_a_new_job_links_the_stills_in_order_and_hashes_them`, `test_a_pair_job_links_the_two_photos_with_their_extensions`; `test_align_flow.py`: `test_the_script_refuses_a_taken_or_a_bad_name`, `test_the_script_leaves_both_photos_or_neither`, `test_two_imports_of_one_name_never_share_a_file`, `test_a_job_copies_its_pair_once` |
-| every heavy call is a subprocess of the main venv's python. Since commit a337c86 four short children run outside the Runner ("Data flow" above); `select_region.py fold` and `overlay` keep no argv | `runner.argv.argv_for` and the argv modules, `Runner.start_stage`; `jobs.marks.run_child`, `runner.tables`, `runner.preview` | `test_runner.py`: `test_a_registration_runs_to_done_with_md5s_and_the_done_marker`, `test_argv_for_routes_a_shared_stage_before_the_flow_module` |
+| every heavy call is a subprocess of the main venv's python. Since commit a337c86 four short children run outside the Runner ("Data flow" above), five since the fix round; `select_region.py fold`, `overlay` and `develop` keep no argv | `runner.argv.argv_for` and the argv modules, `Runner.start_stage`; `jobs.marks.run_child`, `runner.tables`, `runner.preview` | `test_runner.py`: `test_a_registration_runs_to_done_with_md5s_and_the_done_marker`, `test_argv_for_routes_a_shared_stage_before_the_flow_module` |
 | the Runner hashes, watches and cancels the script a record's own `argv[1]` names, so a live child of any flow re-attaches after a restart (since phase B) | `runner.process.script_of`, `Runner.pid_alive`, `Runner.cancel` | `test_runner.py`: `test_reconcile_reattaches_a_live_child_of_another_flows_script`, `test_a_stage_whose_script_is_missing_is_refused_before_it_starts` |
 | neither tool nor any research script is imported; only `media/` imports cv2, for the page's pictures and, since phase B, the decoded step series | `.importlinter` | `make audit` (lint-imports) |
 | the job folder is the only state | every view reads the disk on each call | `test_compat.py`: the research script's records load |
 | a change he made is never lost by a reload or by a second writer, and one bad change stores none of its body (since commit a337c86) | `jobs.work.locked`, `add_changes` | `test_work.py`: `test_changes_are_stored_and_survive_a_reload`, `test_two_writers_never_lose_a_change`, `test_one_bad_change_refuses_the_body_with_a_reason_for_each` |
-| a chain never stays `running` after its server is gone (since commit a337c86) | `runner.chain.advance`, called on every read of the job | `test_chain.py`: `test_a_restart_ends_the_chain_done_or_failed`, `test_a_second_runner_on_the_same_folder_starts_no_step_twice` |
+| a chain never stays `running` after its server is gone (since commit a337c86); one that a look would follow waits as `paused` (since the fix round) | `runner.chain.advance`, called on every read of the job | `test_chain.py`: `test_a_restart_ends_the_chain_done_or_failed`, `test_a_second_runner_on_the_same_folder_starts_no_step_twice` |
 | the file dialog is the only source of a path the start screen shows; a request that holds a path gets a 404 (since commit a337c86) | `server.pick.PICKED` | `test_pick.py::test_a_picture_is_shown_for_what_the_dialog_returned_and_nothing_else` |
 | `models/` and the frozen plans are never written | `jobs.plans.save_plan` writes the job's `plans/` | `test_plans.py::test_frozen_plans_lists_the_tree_and_is_never_written` |
 | an output that exists is one that finished, and a page that is `done` has its round (since 2026-12-26) | the `.part` path renamed in `Runner.finalize`, `after_done` before the record is written; a stage written in place keeps the previous file beside its record instead | `test_runner.py`: the cancel and reconcile tests, `test_a_page_record_never_reads_done_before_its_round_exists`, `test_a_stage_written_in_place_keeps_the_previous_file_beside_the_record`, `test_an_in_place_record_after_a_restart_is_done_when_its_file_is_newer_than_its_start` |
 | one server finishes a record: the one it names, or the one that claimed it once that server was gone (since 2026-12-26) | `Runner._owned_elsewhere`, `Runner._claim`; `_finished_elsewhere` for older records | `test_runner.py`: `test_a_live_servers_record_is_left_alone_until_that_server_is_gone`, `test_a_gone_servers_live_child_is_claimed_by_one_server_only`; `test_two_servers.py` (two real servers) |
-| a finished render is never overwritten, nor is a completed export (the stage key `keep`). The Fable review calls one clause CONTESTED at commit a337c86: runs that start in the same instant take one free name and write into one `.part` folder (F2). The fix round of 2026-12-27 evening changes this | `Runner.start_stage` | `test_a_finished_render_is_never_overwritten` in `test_runner.py` and `test_pair_flow.py`; `test_wall_flow.py::test_a_completed_export_is_never_overwritten` |
+| a finished render is never overwritten, nor is a completed export (the stage key `keep`). The Fable review calls one clause CONTESTED at commit a337c86: runs that start in the same instant take one free name and write into one `.part` folder (F2). The fix round of 2026-12-27 evening closed it: a start holds the job's lock, and each record has a folder of its own | `Runner.start_stage` | `test_a_finished_render_is_never_overwritten` in `test_runner.py` and `test_pair_flow.py`; `test_wall_flow.py::test_a_completed_export_is_never_overwritten`; `test_starts.py::test_six_presses_at_once_start_one_run` |
 | the page refuses unjudged or NOT READY candidates unless overridden, and prints the override. An align job has no page and no round, so it has no gate | `views.page.build_page`, for the three flows with a page; the pair's writer runs after it | `test_views.py` (the page gate tests), `test_server.py::test_the_page_gate_over_http`, `test_server_pair.py::test_the_page_through_the_shared_route_behind_the_gate` |
 | the file route serves the run folder and the job folder. Since phase B it also serves, read-only, `fixtures/`, the job's layer and matte roots and the helper files its `job.json` names. `..`, an absolute path and a link out of the job are refused | `Handler._safe_file`, `server.handler.read_only_file` | `test_server.py`: `test_the_file_route_answers_ranges_and_refuses_escapes`, `test_the_file_route_serves_the_read_only_bases_of_a_director_job` |
 | PyPI is the only index: the lock names `pypi.org` and `files.pythonhosted.org`, never a machine's mirror | `pyproject.toml` `[[tool.uv.index]]`, the Makefile's `UV_DEFAULT_INDEX` export | `test_lock.py` (both tests; the GitHub workflow's `uv sync --frozen` is the live check) |
@@ -513,9 +544,9 @@ below are open; the backlog holds each with its evidence.
 | a refusal of `wall_pairs.py` | it exits with 1, so it shows as `failed` with its reason, never `refused` | T143 |
 | BEFORE covers too little for a 4:5 window | `wall_pairs.py` ends with a Python error; a window given by hand avoids it | T145 |
 
-The three reviews of commit a337c86 found more. These weigh most; the reports in `.claude/claude-docs/research/2026-12-27/agents/` hold the
-rest. The fix round of 2026-12-27 evening works on them. Its briefs were written before the drive reported the second row (D9), so they
-cover that one by their general rule only:
+The three reviews of commit a337c86 found more; the reports are in `.claude/claude-docs/research/2026-12-27/agents/`. These five weighed most,
+and the fix round of that evening closed all five, each with a test or a drive (`e_fx_s_server.md`, `e_fx_a_bar_flows.md`). What it left open
+stands in the backlog, T184 to T220. The rows say what commits a337c86 and f6071fc still do:
 
 | Defect | Effect | Report |
 |---|---|---|

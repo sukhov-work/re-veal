@@ -7,7 +7,7 @@ and runs the research scripts and the two tools as subprocesses of the MAIN venv
 `transitions.py`; the package is modular by owner order (2026-11-05, verbatim in DECISIONS
 2026-11-05). `STUDIO.md` is the design of record; `studio/ARCHITECTURE.md` is the as-built map.
 
-## Layout (fixed 2026-11-05; "(B)" marks the 21 modules of phase B, "(C)" the 9 of phase C, 2026-12-26; "(E)" the editor's of 2026-12-27, commit a337c86; "(S)" the sequence flow's, uncommitted on 2026-12-27 at 19:21)
+## Layout (fixed 2026-11-05; "(B)" marks the 21 modules of phase B, "(C)" the 9 of phase C, 2026-12-26; "(E)" the editor's of 2026-12-27, commit a337c86; "(S)" the sequence flow's, commit f6071fc; "(F)" the fix round's of the same evening)
 ```
 studio/pyproject.toml · uv.lock (tracked) · Makefile · .importlinter · README.md · ARCHITECTURE.md · GUIDE.md
 studio/src/reveal_studio/
@@ -24,7 +24,7 @@ studio/src/reveal_studio/
   jobs/      store.py · records.py · candidates.py · plans.py · rounds.py (B) · grades.py · annotations.py (C)
              changes.py (one change, its check; E) · work.py (work.json; E) · proposals.py (E) · targets.py (E)
              siblings.py (a change of technique; E) · marks.py · marks_changes.py · marks_plan.py · marks_space.py (E)
-             sequence.py (S)
+             sequence.py (S) · takes.py (which clips are takes, which previews; F)
   runner/    argv.py (the dispatcher) · argv_common.py (B) · argv_loop.py (B) · argv_pair.py (B)
              argv_director.py (B) · argv_align.py (C) · process.py (the Runner) · lock.py
              chain.py · choosers.py · first_cut.py · improve.py (several runs from one press; E)
@@ -32,7 +32,7 @@ studio/src/reveal_studio/
   views/     base.py (B) · job.py · tiles_loop.py (B) · pair.py (B) · director.py (B) · align.py (C)
              finish.py (the completed exports; C) · look.py (the second look; 2026-12-27) · render.py · models.py
              page.py · fits.py · measures.py (the last two since A2, 2026-11-05)
-             timeline.py (E) · proposals.py (E) · marks.py (E) · sequence.py (S)
+             timeline.py (E) · proposals.py (E) · marks.py (E) · sequence.py (S) · takes.py (what a take changed; F)
   media/     pictures.py · pair.py (B) · overlays.py (B) · align.py (C) · marks.py (E) · picked.py (E): the only modules
              that import cv2
   server/    app.py · handler.py · route.py (B) · routes.py · routes_pair.py (B) · routes_director.py (B)
@@ -72,7 +72,8 @@ studio/tests/  unit (the ten fakes of tests/fakes/: loop_seq.py, reveal.py, tran
   record's `log.txt`; the argv is recorded in `stage.json` and reproduces the stage from the
   shell. Since 2026-12-27 short children run outside a record, each with a time limit: the selection of a stroke (its argv
   in `marks.json`), the single frames of a directed clip (`cache/frames/<key>/run.json`) and the layer tables
-  (`tables/<key>.run.json`). `select_region.py fold` and `overlay` keep no argv. The file dialog is `osascript`, no python.
+  (`tables/<key>.run.json`). `select_region.py fold` and `overlay` keep no argv, nor does `develop`, which makes a JPEG of a HEIC photo once per job
+  (since the fix round of that evening). The file dialog is `osascript`, no python.
 - State: the job folder is the only state (`STUDIO.md §4`). A stage writes into a `.part` folder
   and renames it on success; a finished render is never overwritten; a `running` record whose
   process is gone is reconciled from its files at start and on read. Since phase B's fix round
@@ -138,7 +139,9 @@ studio/tests/  unit (the ten fakes of tests/fakes/: loop_seq.py, reveal.py, tran
   the no-slop checker: `tests/test_prose.py` runs `slop-check.py` over them. Since 2026-11-06 it
   checks every registry sentence at 60 words and holds the hints and the phase B flows' sentences
   to 40 words; the loop's stage and knob sentences keep the 60-word bar, since the loop's snapshot
-  test pins them.
+  test pins them. Since the fix round of 2026-12-27 evening a pair's settings are the exception to the copy.
+  `registry/pair.py` says them in plain words, because the page shows them (ruling 5 of that round). The tool's own words
+  stand as a table in `tests/integration/test_transitions_help.py`, so a change of the help still turns a test red.
 - Names: modules and functions `snake_case`; stage, knob and hint keys as the page shows them;
   record ids `<stamp>_<stage>`; `ui_version` is `reveal-studio <version>`.
 - Dependencies: PyPI is the only index (`[[tool.uv.index]]` with `default = true`; the Makefile exports
@@ -157,19 +160,30 @@ studio/tests/  unit (the ten fakes of tests/fakes/: loop_seq.py, reveal.py, tran
 - **Logic in Python; the page draws and posts.** The timeline's model, the checks, the recipes, the starter plan, the ranges
   and what a setting acts on stand on the server, because no test runs the page's JavaScript.
 - **A preview is not a take.** A run with `preview: true` or `part` in its record takes no pending change, no setting starts
-  from it, and the review page never lists it. It still stands in the list of clips and stays on disk; the fix round of
-  2026-12-27 evening changes this (a preview leaves the list when a newer one comes, and the five newest are kept).
+  from it, and the review page never lists it. Since the fix round of that evening (`jobs/takes.py`) it leaves the
+  row of takes when a newer one comes, and the five newest of a job stay on disk. "keep this one" makes it a take.
 - **No typed path on the page.** A photo, a clip or a folder is picked through the system's dialog (`server/pick.py`,
   `web/js/pick.js`). A typed field shows only where the server finds no dialog program.
-- **A paid run starts on his press only**, under the caps on the button. Commit a337c86 breaks this in one case: a chain
-  that holds a look goes on after a restart, also on another server of the same tree (the Fable review's finding F1). The
-  fix round of 2026-12-27 evening changes this: such a chain ends `paused` and goes on by a press.
+- **A paid run starts on his press only**, under the caps on the button. Commits a337c86 and f6071fc break this in one
+  case: a chain that holds a look goes on after a restart, also on another server of the same tree (the Fable review's
+  finding F1). The fix round of that evening closed it: such a chain ends `paused` and goes on by a press, and the server
+  refuses more than 5 looks a chain or 5 dollars a look. So no server of an older commit runs beside one of this code.
 - **A recipe or a rule fires on a measured value or on his mark**, never on a fixture's name. A threshold without graded
   clips behind it is named PROVISIONAL beside its number.
+- **The rulings of the fix round** (2026-12-27 evening; the ten stand in `STUDIO.md`, section 13). These bind every later
+  change. The bar speaks of the clip on the picture. A setting is shown by its name in `registry/called.py`, with its key in
+  the hint. A setting that cannot act is dim and says why. A press that starts Claude carries its price.
+- **One order of locks**: the chain's (`<job>/stages`), the start's (`<job>/cache`), a record's (its folder), the working
+  state's (`<job>`). A thread that holds a later one never asks for an earlier one.
+- **A mark is known by the clip's own frame**, never by its place on the timeline: a waiting change of length moves the place.
+- **A press that leaves a changed field waits for that change** (`sqPost` in `web/js/sequence.js`); without it the panel is drawn
+  anew under the pointer and the browser reports no click.
 
 How a session works on the package (the same day):
 - A builder's report and brief live in the tracked folder `.claude/claude-docs/research/<date>/agents/`: he may delete a run
   folder at any time.
+- A server for a drive starts with `REVEAL_STUDIO_DRIVE=1`, so its jobs stay out of his list. An agent stops its own processes
+  by pid: a `pkill -f` ended two other agents' test runs that evening.
 - No picture of his photos stands in a tracked folder. A report names a picture by its path under `benchmarks/runs/`.
 - A copy of the tree for mutations holds real files, no link into the repo, in a scratch folder of the agent's own name.
 
@@ -183,6 +197,7 @@ How a session works on the package (the same day):
 | a flow or a stage | `test_flows.py` (the flows, the union of names, the shared stages); `test_page.py::test_every_stage_stands_in_one_group_or_rides_its_parent`; `test_look.py` for a stage off the strip |
 | a loop stage, hint or schema row, or a ruling | `test_registry.py` `LOOP_REGISTRY_2026_11_05`; `test_rulings.py` holds the first seven rulings to the letter; `test_loop_snapshot.py`, never regenerated |
 | a hint table | `test_registry.py::test_the_hint_tables_are_disjoint_and_merged_into_one` |
+| a sentence or a button of the next bar, a card or the list of jobs (since the fix round) | `test_page_bar.py` |
 | a hint key or a chip text of the page | `test_registry.py`, the two tests on literal keys and chip texts; `test_page.py`, the two on the editor's and the marks' hints, which also fail for a hint without a control |
 | a sentence | `test_prose.py`: 40 words and the no-slop checker (60 for the loop's stage and knob sentences) |
 | a number setting or a slider's range | `test_ranges.py`: its default inside the range, and a row that says what it acts on |

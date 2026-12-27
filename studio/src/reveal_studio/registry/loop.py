@@ -254,7 +254,7 @@ LOOP_STAGES: list[dict[str, Any]] = [
         "kind": "builtin",
         "optional": False,
         "terminal": None,
-        "what": "His grade text for a round, saved verbatim with the page md5 it was given on. A new round's first render waits for the previous round's text, or for the round to be marked ungraded by his word.",
+        "what": "Your words for a round, saved as you typed them with the page md5 they were given on. The next render does not wait for them, and a round can be left ungraded.",
         "knobs": [],
     },
 ]

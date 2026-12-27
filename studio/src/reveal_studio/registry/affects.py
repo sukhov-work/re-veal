@@ -17,12 +17,13 @@ registry/ranges.py.
 
 from __future__ import annotations
 
-from typing import Literal, TypedDict
+from collections.abc import Mapping
+from typing import Any, Literal, TypedDict
 
 from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.schema import PLAN_SCHEMA
 
-ITEM_KINDS = ("hold", "leg", "chain", "transition", "beat", "clip", "effect")
+ITEM_KINDS = ("hold", "leg", "chain", "transition", "beat", "clip", "effect", "camera")
 """The kinds of item views/timeline.py puts on the clips and the effects tracks (a pair's photos, a sequence's plain
 cuts and the marks have no setting of their own)."""
 Region = Literal["frame"] | list[str] | None
@@ -154,7 +155,8 @@ SET_PREFIXES: tuple[tuple[str, Affect], ...] = (
     ("guard", _a("beat", "frame", "picture")),
     ("plate", _a("beat", "frame", "picture")),
     ("end_window", _a("effect", "", "timeline")),
-    ("end_scale", _a("", "frame", "picture")),
+    ("end_scale", _a("camera", "frame", "picture")),
+    ("parallax", _a("camera", "frame", "picture")),
     ("end_", _a("effect", "frame", "picture")),
     ("vacated_first", _a("effect", "frame", "picture")),
     ("", _a("", "frame", "picture")),
@@ -212,5 +214,41 @@ AFFECTS: dict[str, dict[str, Affect]] = {
 
 
 def affects_view(flow: str) -> dict[str, Affect]:
-    """The flow's rows by key, as the timeline route serves them."""
+    """The flow's rows by key."""
     return AFFECTS.get(flow, {})
+
+
+# ------------------------------------------------------------------ when a setting cannot act
+
+STILL_PRESETS = ("dissolve", "iris", "wipe", "luma")
+"""The presets of transitions.py that move no pixel: its `iter_frames` reads no flow for them."""
+IDLE = {
+    "still": "The preset {preset} moves nothing in the picture, so this setting does not show in it.",
+    "one_scene": "The two photos show one scene. This setting moves the camera between two different scenes only.",
+    "no_points": "No matched points are set, so this setting has nothing to work on.",
+}
+"""Why a setting shows nothing in the present clip (tests/test_prose.py reads the sentences). Each condition was seen in
+transitions.py and measured on a real pair: the clips came out byte for byte the same."""
+MOVES = ("warp", "anchors", "anchor_falloff", "force_class", "camera", "zoom")
+
+
+def idle(flow: str, knobs: Mapping[str, Any], pair_class: str | None) -> dict[str, str]:
+    """The settings that change nothing in the clip that these render settings make, each with the reason. `pair_class`
+    is the relation's class, "A" for one scene; None while it is not read. A setting no condition names may act."""
+    if flow != "pair":
+        return {}
+    preset = str(knobs.get("preset"))
+    if preset in STILL_PRESETS:
+        return {f"render.{k}": IDLE["still"].format(preset=preset) for k in MOVES}
+    out: dict[str, str] = {}
+    if (knobs.get("force_class") or pair_class) == "A":
+        out |= {f"render.{k}": IDLE["one_scene"] for k in ("camera", "zoom")}
+    if not knobs.get("anchors"):
+        out["render.anchor_falloff"] = IDLE["no_points"]
+    return out
+
+
+def affects_now(flow: str, knobs: Mapping[str, Any], pair_class: str | None = None) -> dict[str, dict[str, Any]]:
+    """The rows as the timeline route serves them: each with `acts`, {ok, why}, for the job's effective state."""
+    off = idle(flow, knobs, pair_class)
+    return {k: {**row, "acts": {"ok": k not in off, "why": off.get(k)}} for k, row in affects_view(flow).items()}

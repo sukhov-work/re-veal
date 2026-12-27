@@ -27,9 +27,18 @@ tr:hover .hint,.knob:hover .hint,h2:hover .hint,h3:hover .hint{color:var(--muted
 .rail .jobsbox{flex:1 1 0;min-height:120px;display:flex;flex-direction:column;border-bottom:0;padding-bottom:0}
 #jobFilter{margin:0 16px 8px;min-width:0}
 #jobs{overflow:auto;flex:1;min-height:0;scrollbar-width:thin}
-.job{padding:6px 16px 8px 14px}
-.job .name .muted{font-weight:400}
-.job .meta{font:400 .75rem/1.4 var(--mono);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a row: the job's picture, its name, its kind with the date, where it stands; "put away" shows while the row is pointed at */
+.job{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 10px;align-items:start;padding:6px 12px 7px 12px}
+.job .thumb,.job .thumb img{width:48px;height:48px;border-radius:3px}
+.job .thumb img{object-fit:cover}
+.job .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .meta{font:400 .75rem/1.4 var(--sans);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .meta b{font-weight:500;color:var(--text)}
+.job .putaway{position:absolute;right:8px;bottom:4px;padding:1px 6px;font-size:.75rem;background:var(--raised);opacity:0}
+.job:hover .putaway,.job:focus-within .putaway{opacity:1}
+.jobsec{padding:8px 16px 2px;color:var(--muted)}
+.railnote .btn{padding:0 2px;text-decoration:underline;text-underline-offset:3px}
+.rail .jobsaway{flex:none;align-self:flex-start;margin:4px 0 6px 8px;font-size:.75rem}
 .job:focus-visible,.jobmore:focus-visible{outline-offset:-2px}
 .job .stands{display:flex;flex-wrap:wrap;gap:0 8px}
 .job .stands .chip{background:none;padding:0;white-space:normal}
@@ -73,17 +82,7 @@ tr:hover .hint,.knob:hover .hint,h2:hover .hint,h3:hover .hint{color:var(--muted
 .recent{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:10px}
 .homenote{font-size:.8125rem;margin:10px 0 0;max-width:none}
 .homenote .btn{padding:2px 4px;text-decoration:underline;text-underline-offset:3px}
-#resumeBox{margin-top:28px}
-#resumeBox h2{margin-bottom:8px}
-.resume{width:100%;max-width:1200px}
-.resume td{vertical-align:middle;padding:4px 12px 4px 8px}
-.resume tr{cursor:pointer}
-.resume tr:first-child{cursor:default}
-.resume .linkish{font-weight:600}
-.resume tr.sub .linkish{font-weight:400}
-.resume td.pic{width:72px;padding:3px 8px}
-.resume .pic .thumb,.resume .pic img{height:40px;width:56px}
-.resume .pic img{object-fit:cover}
+#homeSay{margin-top:12px}
 
 /* the job's head and the compact strip: one row, three groups, tiles 44 px tall; an optional stage is a segment of its
    parent's tile */

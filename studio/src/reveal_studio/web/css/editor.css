@@ -11,7 +11,9 @@
 .editor .viewtoggle{flex:none}
 .viewtoggle{margin-left:auto}
 .editor .next{flex:none}
-.editor #msg{flex:none;max-width:none;padding:5px 12px}
+/* a message lies over the foot of the picture (viewer.js sizeFrame gives its place), so it never moves it */
+.editor #job{position:relative}
+.editor #msg{position:absolute;left:12px;right:12px;z-index:6;width:fit-content;max-width:75ch;margin:0;padding:5px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 
 /* the rail: one button folds it, and the picture takes its width */
 #railFold{margin-left:auto;padding:2px 0}
@@ -26,7 +28,6 @@
 .editor .framewrap{flex:1 1 0;min-height:0}
 .editor #panel .frame{height:100%;min-height:0}
 .ed-cmp{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 0 6px}
-.ed-cmp #edClip{max-width:184px}
 .ed-cmp .vmodes{flex-wrap:nowrap}
 .ed-cmp .vmodes a.btn{order:3}
 .ed-cmp .cmpctl{margin:0;gap:4px 12px;flex:1 1 320px;min-width:0}
@@ -38,6 +39,28 @@
 .cmpstack.whole{outline:1px dashed var(--text);outline-offset:-1px}
 .cmpstack.pointing{cursor:crosshair}
 .cmpstack .edov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* a preview's line, over the head of the picture */
+.ed-over{position:absolute;left:1px;right:1px;top:38px;z-index:4;display:flex;justify-content:center;pointer-events:none}
+.ed-over[hidden]{display:none}
+.ed-over .cmpctl{flex:0 1 auto;margin:0 8px;padding:4px 8px;background:var(--panel);border:1px solid var(--line-strong);border-radius:3px;pointer-events:auto}
+
+/* the takes: a row of pictures under the picture, one height */
+.takes{flex:none;display:flex;align-items:center;gap:8px;height:48px;margin-top:8px}
+.takes[hidden],.shell:not(.editor) .takes,.shell.editor.marking .takes{display:none}
+.tk-row{flex:1 1 0;min-width:0;display:flex;gap:6px;height:48px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.take{flex:none;display:flex;align-items:center;gap:7px;height:48px;max-width:212px;padding:2px 8px 2px 2px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:3px;font:500 .75rem/1.3 var(--sans);text-align:left;cursor:pointer}
+.take:hover{border-color:var(--line-strong)}
+.take[aria-pressed="true"]{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.take:focus-visible{outline-offset:-2px}
+.take.look{border-style:dashed}
+.take img,.tk-no{width:42px;height:42px;flex:none;object-fit:cover;background:var(--ground)}
+.take.word{padding:2px 10px;color:var(--muted)}
+.tk-t{min-width:0;display:flex;flex-direction:column}
+.tk-w,.tk-k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-k{color:var(--muted);font-weight:400}
+.tk-end{flex:none}
+.tk-kept{font:500 .75rem/1.3 var(--sans)}
 
 /* the right panel */
 .editor .inspector{grid-column:auto;height:auto;border-top:0;border-left:1px solid var(--line);padding:0 16px 24px}
@@ -55,6 +78,7 @@
 .ed-work li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:4px 0;border-top:1px solid var(--line);font-size:.8125rem}
 .ed-work li .ed-what{overflow-wrap:anywhere}
 .ed-work li .data{grid-column:1;font-size:.75rem;overflow-wrap:anywhere}
+.ed-work li .ed-fail{grid-column:1;font-size:.75rem;overflow-wrap:anywhere}
 .ed-work li .btn{grid-column:2;grid-row:1/3;align-self:center}
 .ed-note{width:100%;margin-top:4px}
 .ed-thumb{display:block;max-width:100%;max-height:220px;margin-bottom:8px}
@@ -75,6 +99,30 @@
 .ed-pvwhat{white-space:nowrap}
 .ed-pv .btn{padding:4px 9px}
 /* what a setting acts on, a word beside its name */
+.said{font-family:var(--sans)}
+.knob .key .said{font-size:.8125rem}
+/* a name in words takes the panel's width, and its control the line under it */
+.editor .inspector .knob:not(.al-knob){grid-template-columns:minmax(0,1fr)}
+.editor .inspector .knob:not(.al-knob) input:not([type=checkbox]),.editor .inspector .knob:not(.al-knob) select{width:100%}
+.editor .inspector .knob:not(.al-knob) .slide{grid-template-columns:minmax(0,1fr) 72px}
+body.showkeys [data-key].said::after{content:' ' attr(data-key);font-family:var(--mono);color:var(--muted)}
+/* a setting that cannot act on this clip: dim, and its reason stands where the others name their place */
+.idle .key,.idle .said{color:var(--muted)}
+.idle .slide,.idle select,.idle input{opacity:.55}
+.ed-on.why{display:block;margin:2px 0 0;white-space:normal;font-weight:400}
+.ed-beat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:4px 0 10px;border-bottom:1px solid var(--line);font-size:.8125rem}
+.ed-beat .ed-frame{width:58px}
+.ed-beat label{flex:1 1 100%}
+.shell.editor.hasclip #next>#nextRecipe{display:none}
+/* the steps of the rounds take the reason's line, so the bar keeps its height while they run */
+.shell.editor.hasclip .nextsay:has(.nextsteps:not([hidden])) #nextWhy{display:none}
+.shell.editor.hasclip .nextsteps:not([hidden]){display:flex;gap:4px 14px;margin:0;overflow:hidden}
+.shell.editor.hasclip .nextsteps .label{min-width:0}
+.ed-recipe .nextrecipe{margin:0 0 12px;padding:0 0 10px;border:0;border-bottom:1px solid var(--line);white-space:normal}
+.ed-recipe .rwhy{display:block;white-space:normal;overflow:visible}
+/* one control for one thing: "discard" and "keep this one" are the bar's while they stand there */
+body:has(#keepClip) #edKeep{visibility:hidden}
+body:has(#nextActs #workDiscard) .ed-work [data-ed="discard"]{display:none}
 .ed-on{color:var(--muted);font:400 .75rem/1.3 var(--sans);margin-left:8px;white-space:nowrap}
 .knob .key .ed-on{display:block;margin-left:0}
 .ed-pace{align-items:center;margin:0 0 4px}
@@ -93,7 +141,7 @@
 .ed-place{padding:2px 0;text-decoration:underline;text-underline-offset:3px}
 .ed-place[disabled]{text-decoration:none}
 /* a value you changed: its name bold with the small square, as a knob's, and the old value beside it */
-.pe-row.was .pe-k .key{font-weight:700}
+.pe-row.was .pe-k .key,.pe-row.was .pe-k .said{font-weight:700}
 .pe-row.was .pe-k .key::before{content:'';display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;background:var(--text);border-radius:1px}
 .ed-was{color:var(--muted);font-size:.75rem}
 .ed-was .data{font-size:.75rem;overflow-wrap:anywhere}
@@ -125,8 +173,4 @@
  .shell.editor.railshut{grid-template-columns:48px minmax(0,1fr) 320px}
  .editor .inspector{padding:0 16px 24px}
  .ed-cmp .seg button{padding:5px 9px}
- .ed-cmp #edClip{max-width:126px}
- /* a preview's line stands beside the clip's name, so the controls keep to two lines */
- .ed-cmp .vmodes{order:2}
- .ed-cmp .cmpctl:has(.ed-pv){order:1}
 }

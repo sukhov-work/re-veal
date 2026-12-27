@@ -37,7 +37,8 @@ async function dLoadPlan(st,ref){const [kind,name]=ref.split(':');const url=kind
 function dEnsurePlan(st){if(st.pv||st.loading)return;const ref=st.ref||dDefaultRef();if(!ref)return;st.loading=dLoadPlan(st,ref).then(()=>{st.loading=null;dRedraw();}).catch(e=>{st.loading=null;st.err=e.message;dRedraw();});}
 // the panel's body, redrawn in place (the panel head and its message stay)
 function dBody(stage,fn){return ()=>'<div id="dBody" data-stage="'+esc(stage)+'">'+fn()+'</div>';}
-function dRedraw(){if(S.view&&S.view.job.flow==='director')workSync();if(edOn()){if(S.view.job.flow==='director'){renderInspector();renderNext();}return;}const b=$('#dBody');if(!b||!S.view||S.view.job.flow!=='director')return;const fn=DIR_BODIES[b.dataset.stage];if(!fn)return;const fk=focusKey(b);b.innerHTML=fn();dWire();restoreFocus(b,fk);if(D_SET.includes(S.stage)&&!typing($('#inspector')))renderInspector();renderNext();}
+// It returns whether the changes were kept, which a press that left the field waits for (sequence.js sqPost).
+function dRedraw(){const kept=S.view&&S.view.job.flow==='director'?workSync():null;if(edOn()){if(S.view.job.flow==='director'){renderInspector();renderNext();}return kept;}const b=$('#dBody');if(!b||!S.view||S.view.job.flow!=='director')return kept;const fn=DIR_BODIES[b.dataset.stage];if(!fn)return kept;const fk=focusKey(b);b.innerHTML=fn();dWire();restoreFocus(b,fk);if(D_SET.includes(S.stage)&&!typing($('#inspector')))renderInspector();renderNext();return kept;}
 // the settings' command follows a keystroke in place, so the field being typed in is never rebuilt
 const D_SET=['resolve','render'];
 function dSyncIns(){const n=$('#dNextCmd'),s=S.view&&stageOf(S.stage);if(n&&s)n.textContent=dSentCommand(s);}
@@ -154,7 +155,7 @@ function dRows(rows,st,pre){let h='<table class="d-set"><tr><th>send</th><th>key
  rows.forEach((r,i)=>{const id='dS_'+pre+'_'+i;const on=dHas(st.set,r.set_key);let def=r.default;if(r.follows&&dHas(st.set,r.follows))def=st.set[r.follows];
   if(r.readonly){h+='<tr class="d-ro"><td></td><td class="data">'+esc(r.set_key)+hintBtn(r.hint)+'</td><td class="data">'+esc(JSON.stringify(def))+'</td><td>'+chip('read-only','info','director.readonly')+'</td><td class="muted">'+esc(r.readonly)+'</td></tr>';return;}
   const v=on?st.set[r.set_key]:def;
-  h+='<tr class="'+(r.applies===false?'d-off':'')+(on?' d-changed':'')+'"><td><input type="checkbox" class="dSetOn" data-set="'+esc(r.set_key)+'" data-row="'+id+'"'+(on?' checked':'')+' data-hint="control.director_set" aria-label="'+esc('send '+r.set_key)+'"></td><td class="data">'+esc(r.set_key)+hintBtn(r.hint)+'</td><td class="data">'+esc(JSON.stringify(def))+'</td><td>'+dSetInput(id,r,v)+'</td><td class="muted d-when">'+esc(r.when)+'</td></tr>';});
+  h+='<tr class="'+(r.applies===false?'d-off':'')+(on?' d-changed':'')+'"><td><input type="checkbox" class="dSetOn" data-set="'+esc(r.set_key)+'" data-row="'+id+'"'+(on?' checked':' disabled title="Change the value first: the box then ticks itself."')+' data-hint="control.director_set" aria-label="'+esc('send '+r.set_key)+'"></td><td class="data">'+esc(r.set_key)+hintBtn(r.hint)+'</td><td class="data">'+esc(JSON.stringify(def))+'</td><td>'+dSetInput(id,r,v)+'</td><td class="muted d-when">'+esc(r.when)+'</td></tr>';});
  return h+'</table>';}
 function dReadSet(el){const t=el.dataset.type;if(el.type==='checkbox')return el.checked;if(t==='bool')return el.value==='true';if(t==='int'||t==='float'){const n=parseFloat(el.value);return isNaN(n)?null:n;}if(t==='str')return el.value;try{return JSON.parse(el.value);}catch(e){return el.value;}}
 function dQuote(a){return a.map(x=>!/^[\w@%+=:,./-]+$/.test(x)?"'"+x.replace(/'/g,"'\\''")+"'":x).join(' ');}
@@ -179,7 +180,7 @@ function dSettings(s){if(!D_SET.includes(s.name))return null;const st=dSt(),keys
    :f('dSec','length',st.sec,'control.director_seconds','s')+f('dFps','rate',st.fps,'control.director_fps','fps')+f('dFull','full size',st.full,'control.director_full','px')+f('dTag','tag',st.tag,'control.director_tag','','named for you'))+'</div>'
   +'<p class="muted d-setline">'+(keys.length?count(keys.length,'change')+' to the plan '+hintBtn('control.director_set')+': <span class="data">'+esc(keys.join(', '))+'</span>':'The plan as written. '+hintBtn('control.director_set'))+'</p>'
   +'<details class="more" data-fold="command"'+(S.fold.command?' open':'')+'><summary data-hint="control.director_command">the command it sends</summary><div class="label muted sub">'+(s.name==='resolve'?'the next scene check':'the next 480 draft')+' '+hintBtn('control.director_command')+'</div><div class="cmd" id="dNextCmd">'+esc(dSentCommand(s))+'</div></details>';}
-function dWireSettings(){const st=dSt();dWirePick(st);[['dTag','tag'],['dSec','sec'],['dFps','fps'],['dFull','full']].forEach(([id,k])=>{const el=$('#'+id);if(el){el.oninput=()=>{st[k]=el.value;dSyncIns();};el.onchange=()=>workSync();}});
+function dWireSettings(){const st=dSt();dWirePick(st);[['dTag','tag'],['dSec','sec'],['dFps','fps'],['dFull','full']].forEach(([id,k])=>{const el=$('#'+id);if(el){el.oninput=()=>{st[k]=el.value;dSyncIns();};el.onchange=()=>sqPost(()=>workSync());}});
  const rl=$('#dRLong');if(rl)rl.onchange=()=>{st.rlong=parseInt(rl.value,10);dSyncIns();};}
 // The runs, which the next bar starts. An empty tag takes the next free one when a render holds the plan's plain name.
 function dTagFor(st,draft){if(st.tag)return st.tag;const c=dConcept(st),ref=st.ref||dDefaultRef();if(!ref)return '';const cid=c?c.id:((S.view.frozen_plans.find(p=>p.ref===ref)||{}).concepts||[])[0];const base=ref.split(':')[1]+'_'+cid,taken=S.view.candidates.filter(x=>x.kind===(draft?'draft':'full')).map(x=>x.name);if(!taken.includes(base))return '';let k=2;while(taken.includes(base+'-v'+k))k++;return 'v'+k;}
@@ -248,7 +249,7 @@ function dPicks(st,n){const v=S.view,r=v.rounds.find(x=>x.n===n),g=dGr(st,n),cli
 // the --set rows, in the plan panel and in the editor's properties
 function dWireSet(p){const st=dSt();
  p.querySelectorAll('.dSetOn').forEach(el=>el.onchange=()=>{dSnap(st);const key=el.dataset.set;if(!el.checked){delete st.set[key];}else{const val=$('#'+el.dataset.row);const x=val?dReadSet(val):null;st.set[key]=x;}dRedraw();});
- p.querySelectorAll('.dSetVal').forEach(el=>el.onchange=()=>{dSnap(st);st.set[el.dataset.set]=dReadSet(el);dRedraw();});}
+ p.querySelectorAll('.dSetVal').forEach(el=>el.onchange=()=>{const x=dReadSet(el);sqPost(()=>{dSnap(st);st.set[el.dataset.set]=x;return dRedraw();});});}
 function dWire(){const v=S.view,st=dSt();const p=$('#panel');
  if(S.stage==='plan')dWirePick(st);const any=$('#dAny');if(any)any.ontoggle=()=>{st.any=any.open;};
  // import
@@ -282,11 +283,10 @@ function dWire(){const v=S.view,st=dSt();const p=$('#panel');
  p.querySelectorAll('.dgNote').forEach(b=>b.oninput=()=>{dGClip(g(b),b.dataset.name).note=b.value;});
  p.querySelectorAll('.dgBest').forEach(b=>b.onchange=()=>{g(b).best[b.dataset.stem]=b.value;});
  p.querySelectorAll('.dgText').forEach(b=>b.oninput=()=>{g(b).text=b.value;});}
-const D_REVIEW={hints:{ask:'control.request_skeptic',build:'control.director_page',override:'control.page_override',save:'control.director_grade',skip:'control.director_grade_skip'},brief:'#skBrief',words:n=>'.dgText[data-round="'+n+'"]',restart:'plan',fix:'change the plan',
+const D_REVIEW={hints:{ask:'control.request_skeptic',build:'control.director_page',override:'control.page_override',save:'control.director_grade',skip:'control.director_grade_skip'},brief:'#skBrief',words:n=>'.dgText[data-round="'+n+'"]',
  ask:()=>LOOP_REVIEW.ask(),
  build:without=>{const v=S.view,notes={};document.querySelectorAll('.dpLook,.dpFaults').forEach(i=>{const x=i.value.trim();if(!x)return;const n=notes[i.dataset.name]||(notes[i.dataset.name]={});n[i.classList.contains('dpLook')?'look':'faults']=x;});
   return sendReview('/page',{title:fieldOr('#dpTitle',pageTitle()),key:fieldOr('#dpKey',v.job.id+'_r'+(v.rounds.length+1)),head:fieldOr('#dpHead',''),keyframes:fieldOr('#dpKeyframes',''),notes,override:without||!!($('#dpOverride')||{}).checked},builtSays);},
- again:v=>({say:'Change the plan, then look at a draft.',act:dActs(stageIn(v,'render'))[0]}),
  save:async n=>{const g=dGr(dSt(),n);if(!g.touched){setMsg(g.seeded?'These are your picks of round '+g.from+'. Change one or type your words, then save.':'Tick a box, choose the best or type your words first.','bad');const el=document.querySelector('.dgText[data-round="'+n+'"]');if(el)el.focus();return null;}return sendReview('/picks',dPicks(dSt(),n),()=>'Round '+n+' is graded: the picks file is saved, with your words as you typed them.');},
  skip:n=>sendReview('/picks',{round:n,ungraded_by_his_word:true},()=>skippedSays(n))};
 // a job made from two picked photos starts without a plan: his marks make the first one, by rule (jobs/marks_plan.py)
@@ -299,13 +299,12 @@ async function dFromMarks(){const id=S.view.job.id,r=await api('/api/jobs/'+dEnc
 // The server reads the stored changes, so a caller waits for its change to be saved first. A question a newer one overtook
 // rejects with extra.superseded, which a caller drops.
 async function dPreviewFrames(frames){return (await api('/api/jobs/'+dEnc(S.view.job.id)+'/director/frames',{frames})).frames;}
-// the next bar's rows: a draft first (the scene check beside it), the full render, then the review rows (next.js)
+// the next bar's rows: a draft first (the scene check beside it), then the row of the clip on screen (next.js clipRow)
 function dNext(v,p){const now=runningRow(v)||failedRow(v,p);if(now)return now;const s=stageIn(v,'render'),[draft,full]=dActs(s);
  if(!v.frozen_plans.length&&!v.plans.length)return dNoPlan(v);
  const c=dConcept(dSt()),cid=c?c.id:((v.frozen_plans[v.frozen_plans.length-1]||{}).concepts||[''])[0];
- if(!v.candidates.length)return {key:'draft',stage:'render',say:'Look at a quick draft'+(cid?' of '+cid:'')+'.',why:c?dFirst(c.idea):'A draft is small and stays off the review page.',act:draft,also:dActs(stageIn(v,'resolve'))};
- if(draftWaits(v)||!v.candidates.some(x=>x.kind==='full'))return {key:'full',stage:'render',say:'The draft is ready.',why:FULL_WHY,act:full,also:[{id:'editPlan',label:'change the plan',hint:'control.next_fix',run:()=>goStage('plan')}]};
- return reviewRow(v,p);}
+ if(!ownClips(v).length)return {key:'draft',stage:'render',say:'Look at a quick draft'+(cid?' of '+cid:'')+'.',why:c?dFirst(c.idea):'A draft is small and quick to make.',act:draft,also:dActs(stageIn(v,'resolve'))};
+ return clipRow(v,p,draft,full);}
 // the timeline's drag: the middle moves the window, within 6 px of an end resizes it; rounded to 0.01, at least 0.02
 // wide, inside 0 to 1 (director_ui.py:1042-1059); on release the window becomes <name>.window or end_window
 let dDrag=null;

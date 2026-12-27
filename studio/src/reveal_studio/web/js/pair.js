@@ -81,16 +81,17 @@ function pairSources(){const v=S.view,out=[];if(!v)return out;const r=pairRel();
  else if(r.exists){out.push({id:'k0',label:'frame 0 of the relation, photo A at '+r.long+' px',url:r.a_url});out.push({id:'k1',label:'frame '+(r.n_frames-1)+' of the relation, photo B',url:r.b_url});out.push({id:'strip',label:'the relation\'s strip.jpg',url:r.strip_url});}
  if(S.shown)out.push({id:'shown',label:'shown: '+S.shown.label,url:S.shown.url});
  return out;}
-// the decoded step series on the shared axis: one value per step at x = i + 0.5, the 0.12 bar of the largest step, and
+// the decoded step series on the shared axis: one value per step at x = i + 0.5, the 0.12 bar of the largest step (red only
+// when the clip passes it), and
 // the report's flicker mean and max (measured before the encode) as lines; the two endpoint steps the edge ratio reads
 // are marked
 function pairPlots(){const r=S.render;const steps=r.steps||[];const fl=r.flicker||{};const n=r.frames_available||r.frames||steps.length+1;const W=plotW(),H=120,x0=40,x1=W-10,y0=22,y1=H-22;
- const maxv=Math.max(0.13,...steps,fl.max||0);const yOf=x=>y1-(x/maxv)*(y1-y0);
+ const maxv=Math.max(0.13,...steps,fl.max||0),past=(fl.max||0)>0.12;const yOf=x=>y1-(x/maxv)*(y1-y0);
  let s='<svg viewBox="0 0 '+W+' '+(H+48)+'" width="'+W+'" height="'+(H+48)+'" style="width:100%;height:auto" aria-label="the decoded step series with the report\'s flicker numbers">';
  s+='<line x1="'+x0+'" y1="'+y1+'" x2="'+x1+'" y2="'+y1+'" stroke="'+LINE+'"/><line x1="'+x0+'" y1="'+y0+'" x2="'+x0+'" y2="'+y1+'" stroke="'+LINE+'"/>';
  [0,maxv/2,maxv].forEach(x=>{s+=svgText(x0-4,yOf(x)+4,x.toFixed(3),{anchor:'end',mono:true});});
  s+=svgText(x0,12,'decoded step, in grey from 0 to 1, after the encode');
- s+='<line x1="'+x0+'" y1="'+yOf(0.12)+'" x2="'+x1+'" y2="'+yOf(0.12)+'" stroke="'+FAILED+'" stroke-dasharray="4 4" opacity=".8"/>'+svgText(x1,yOf(0.12)-3,'0.12 flicker max bar',{anchor:'end',fill:FAILED});
+ s+='<line x1="'+x0+'" y1="'+yOf(0.12)+'" x2="'+x1+'" y2="'+yOf(0.12)+'" stroke="'+(past?FAILED:LINE)+'" stroke-dasharray="4 4" opacity=".8"/>'+svgText(x1,yOf(0.12)-3,(past?'past ':'under ')+'the 0.12 bar of the largest step',{anchor:'end',fill:past?FAILED:FAINT});
  if(fl.mean!=null)s+='<line x1="'+x0+'" y1="'+yOf(fl.mean)+'" x2="'+x1+'" y2="'+yOf(fl.mean)+'" stroke="'+MUTED+'" stroke-dasharray="1 3"><title>the report\'s flicker mean '+fl.mean+'</title></line>';
  if(fl.max!=null)s+='<line x1="'+x0+'" y1="'+yOf(fl.max)+'" x2="'+x1+'" y2="'+yOf(fl.max)+'" stroke="'+MUTED+'" stroke-dasharray="6 3"><title>the report\'s flicker max '+fl.max+'</title></line>';
  if(steps.length)[0,steps.length-1].forEach(i=>{const x=xOf(i+0.5).toFixed(1);s+='<line x1="'+x+'" y1="'+(y1+2)+'" x2="'+x+'" y2="'+(y1+12)+'" stroke="'+MUTED+'" stroke-width="2"><title>an endpoint step the edge ratio reads: f '+i+' to f '+(i+1)+'</title></line>';});
@@ -135,20 +136,18 @@ function wirePair(){const v=S.view,p=$('#panel');wireCands(p);p.querySelectorAll
  if(renderHosts().includes(S.stage))showNewest(v.candidates.filter(c=>c.kind==='full'));
  if(JUDGE.includes(S.stage))pairLoadPicks();
  wireReview(PAIR_REVIEW,'#pairSkGo','#pairPgGo','.pairGrSave','.pairGrSkip');}
-const PAIR_REVIEW={hints:{ask:'control.pair_skeptic',build:'control.pair_page',override:'control.pair_page_override',save:'control.pair_grade_save',skip:'control.pair_grade_skip'},brief:'#pairSkBrief',words:n=>'#pairWords_'+n,restart:'render',fix:'change the settings',
+const PAIR_REVIEW={hints:{ask:'control.pair_skeptic',build:'control.pair_page',override:'control.pair_page_override',save:'control.pair_grade_save',skip:'control.pair_grade_skip'},brief:'#pairSkBrief',words:n=>'#pairWords_'+n,
  ask:()=>{const names=checkedOr('.pairSkc',unjudgedNames());const crops=S.view.candidates.filter(c=>c.kind==='full'&&names.includes(c.name)).map(pairCrops);return askLook({brief:fieldOr('#pairSkBrief',''),candidates:names,crops});},
  build:without=>{const notes={};document.querySelectorAll('.pairPgNote').forEach(i=>{if(i.value.trim())notes[i.dataset.name]=i.value.trim();});return sendReview('/page',{title:fieldOr('#pairPgTitle',pageTitle()),intro:fieldOr('#pairPgIntro',''),footer:fieldOr('#pairPgFooter',''),notes,override:without||!!($('#pairPgOverride')||{}).checked,variants:pageVariants()},builtSays);},
- again:v=>({say:'Change a setting, then look at a draft.',act:draftAct(stageIn(v,'render'))}),
  // no answer is filled in for you: a round is graded once you chose the best render, or said that none is usable
  save:async n=>{const p=pairPicksOf(n);if(!Object.values(p.best)[0]){setMsg('Choose the best render first, or "none usable".','bad');const el=document.querySelector('input[name="pairBest_'+n+'"]');if(el)el.focus();return null;}return sendReview('/picks',{round:n,picks:p,text:fieldOr('#pairWords_'+n,'')},()=>'Round '+n+' is graded; your words are saved as you typed them.');},
  skip:n=>sendReview('/picks',{round:n,ungraded_by_his_word:true},()=>skippedSays(n))};
 // ------------------------------------------------------------------ the next bar's rows: the relation, a draft, the full
 // render, then the review rows every flow shares (next.js)
 function pairNext(v,p){const st=n=>stageIn(v,n),rel=v.relation||{},r=st('render');const now=runningRow(v)||failedRow(v,p);if(now)return now;
- if(!rel.exists&&!v.candidates.length)return {key:'relation',stage:'relation',say:'Read how the two photos relate.',why:'About 2 s. It says if the clip will morph or pan.',act:runAct(st('relation')),also:[draftAct(r)]};
- const cls=(rel.report||{}).class;if(!v.candidates.length)return {key:'draft',stage:'render',say:'Look at a quick draft.',why:cls?'Class '+cls+', '+classWords(cls)+'. A draft is small and stays off the review page.':'A draft is small and stays off the review page.',act:draftAct(r),also:[fullAct(r)]};
- if(draftWaits(v)||!v.candidates.some(c=>c.kind==='full'))return {key:'full',stage:'render',say:'The draft is ready.',why:FULL_WHY,act:fullAct(r),also:[settingsAct('render','change the settings')]};
- return reviewRow(v,p);}
+ if(!rel.exists&&!ownClips(v).length)return {key:'relation',stage:'relation',say:'Read how the two photos relate.',why:'About 2 s. It says if they show one scene or two.',act:runAct(st('relation')),also:[draftAct(r)]};
+ const cls=(rel.report||{}).class;if(!ownClips(v).length)return {key:'draft',stage:'render',say:'Look at a quick draft.',why:cls?classWords(cls).replace(/^./,x=>x.toUpperCase())+'. A draft is small and quick to make.':'A draft is small and quick to make.',act:draftAct(r),also:[fullAct(r)]};
+ return clipRow(v,p,draftAct(r),fullAct(r));}
 
 Object.assign(flowEntry('pair'),{
  panels:{import:pairImport,relation:pairRelation,verdict:pairVerdict,render:pairRender,skeptic:pairSkeptic,page:pairPage,grades:pairGrades},

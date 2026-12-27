@@ -29,7 +29,7 @@ function workPlanRef(v,s,k){return k.type==='plan'&&s.name==='render'&&v.job.flo
 function workPlanSet(v,ref){return workPost([{target:'knob',stage:'render',key:'plan',from:(wk(v).view.base||{}).plan||'',to:ref}],{loud:true});}
 function knobNow(v,s,k){const at=workPlanRef(v,s,k);if(at!==null)return at;const K=knobState(v,s);if(K[k.key]!==undefined)return K[k.key];const e=workEff(v,s.name,k.key);return e!==undefined?e:knobBase(s,k);}
 function knobChanged(v,s,k){return !wkSame(knobNow(v,s,k),knobBase(s,k));}
-function workKnob(v,s,k){if(workKeeps(v,s.name,k.key))workSync(v);}
+function workKnob(v,s,k){return workKeeps(v,s.name,k.key)?workSync(v):Promise.resolve();}
 function workReset(v,s,key){const c=workPending(v).find(c=>c.target==='knob'&&c.stage===s.name&&c.key===key);delete knobState(v,s)[key];if(c)workDrop([c]);}
 
 // ------------------------------------------------------------------ reading the working state
@@ -121,18 +121,29 @@ function workDirKnobs(v){const st=dSt(),now=workDirNow(st),was=(workPending(v).f
 // ------------------------------------------------------------------ the changes in words
 function workVal(x){if(x==null)return 'none';if(typeof x==='boolean')return x?'yes':'no';if(Array.isArray(x)&&x.some(isObj))return count(x.length,'part');if(isObj(x))return count(Object.keys(x).length,'setting');const t=typeof x==='string'?x:JSON.stringify(x);return t.length>28?t.slice(0,27)+'…':t;}
 const WORK_KEYS={n:'length',hold:'length',curve:'pace'};  // a loop's plan counts both in frames
+// a setting's name in the list of changes: the registry's (core.js calledOf), else the script's key
+function workSetHint(key){const c=dConcept(dSt()),r=c&&c.globals.concat(c.sky,c.transforms.flatMap(t=>t.rows)).find(r=>r.set_key===key);return r?r.hint:'';}
+function workPlanWord(plan,ptr){const k=ptr.split('/').filter(x=>!/^\d+$/.test(x)).pop(),e=peEntryAt(plan,ptr);return e&&calledOf(e.path)||WORK_KEYS[k]||k.replace(/_/g,' ');}
+// matched points are counted; the ones that only hold the border in place are not (jobs/marks_changes.py _held)
+function workPoints(x){const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);if(x==null||x===''||Array.isArray(x)&&!x.length)return 'none';
+ const n=typeof x==='string'?x.split(/:\s(?=[^:]*$)/).pop().split(';').filter(t=>t.trim()).filter(t=>{const [a,b]=t.split(/\s*(?:>|=)\s*/);return !b||a.trim()!==b.trim();}).length:(Array.isArray(x)?x:[]).reduce((s,e)=>{const ps=e&&e.pairs||(Array.isArray(e)&&Array.isArray(e[0])&&Array.isArray(e[0][0])?e:null);return s+(ps?ps.filter(p=>!same(p[0],p[1])).length:Array.isArray(e)&&!same(e[0],e[1])?1:0);},0);return count(n,'matched point');}
 // a whole list replaced (an edit of the structure): how many parts there are now, else that they moved, else what differs first
 function workList(c){const one=c.path==='/effects'?'effect':'part',a=c.from||[],b=c.to||[],key=x=>JSON.stringify(x);if(a.length!==b.length)return {what:'the '+one+'s of the clip',from:count(a.length,one),to:count(b.length,one)};
  if(wkSame(a.map(key).sort(),b.map(key).sort()))return {what:'the order of the '+one+'s',from:'as it was',to:'moved'};const d=planChanges(a,b)[0]||['',null,null],m=/^\/(\d+)\/?(.*)$/.exec(d[0]);if(!m)return {what:'the '+one+'s of the clip',from:'as they were',to:'changed'};
- return {what:(c.path==='/effects'?b[+m[1]].kind:tlStepWords({timeline:b},+m[1]))+(m[2]?', '+(WORK_KEYS[m[2]]||m[2].replace(/\//g,' ')):''),from:workVal(d[1]),to:workVal(d[2])};}
+ return {what:(c.path==='/effects'?b[+m[1]].kind:tlStepWords({timeline:b},+m[1]))+(m[2]?', '+workPlanWord({[c.path.slice(1)]:b},c.path+d[0]):''),from:workVal(d[1]),to:workVal(d[2])};}
 // a whole plan put in place of the one before it: whose it is, by its title (a recipe's is the one the bar names)
 function workWhole(c){const t=(c.by==='recipe'&&((S.choice||{}).now||{}).title)||(c.to||{}).title||'',who={recipe:'from the recipe',director:'the director\'s',marks:'from your marks'}[c.by]||'another one';return {what:'the whole plan',from:'as it was',to:(who+(t?' '+t:'')).slice(0,60)};}
 // where a change sits: the bar's own words for a step, the setting's key, and the two values
 function workWords(c){const own=flowUI().words&&flowUI().words(c);if(own)return own;const at=/^\/(timeline|effects)\/(\d+)\/(.+)$/.exec(c.path||'');let what=c.key||'';
- if(c.target==='plan'){if(at){const eff=((wk().view||{}).effective||{}).plan||{},x=(eff[at[1]]||[])[+at[2]]||{};what=(at[1]==='effects'?x.kind||'effect '+at[2]:tlStepWords(eff,+at[2]))+', '+(WORK_KEYS[at[3]]||at[3].replace(/\//g,' '));}else if(/^\/(timeline|effects)$/.test(c.path))return workList(c);else if(!c.path)return workWhole(c);else what=(c.path||'').slice(1).replace(/\//g,' ');}
- else if(c.target==='knob'&&c.stage==='align'){const t=AL_TUNE.find(t=>t[0]===c.key);if(t){const say=x=>x==null?'not set':+(x*t[3]).toFixed(2)+' '+t[4];return {what:t[1],from:say(c.from),to:say(c.to)};}}
+ if(c.target==='plan'){if(at){const eff=((wk().view||{}).effective||{}).plan||{},x=(eff[at[1]]||[])[+at[2]]||{};what=(at[1]==='effects'?x.kind||'effect '+at[2]:tlStepWords(eff,+at[2]))+', '+workPlanWord(eff,c.path);}else if(/^\/(timeline|effects)$/.test(c.path))return workList(c);else if(!c.path)return workWhole(c);else what=workPlanWord(((wk().view||{}).effective||{}).plan||{},c.path);}
+ else if(c.target==='knob'&&c.stage==='align'){const t=AL_TUNE.find(t=>t[0]===c.key);if(t){const say=x=>x==null?'not set':+(x*t[3]).toFixed(2)+' '+t[4];return {what:t[1],from:say(c.from),to:say(c.to)};}what=calledOf('align.'+c.key)||what;}
+ else if(c.target==='knob')what=calledOf(c.stage+'.'+c.key)||what;
+ else if(c.target==='set'){const h=workSetHint(c.key),beat=/^(\w+)\.\w+$/.exec(c.key||'');what=calledOf(h)?(beat&&beat[1]!=='sky'?beat[1].replace(/_/g,' ')+', ':'')+calledOf(h):what;}
+ if(/(^|[/.])(leg_)?anchors$/.test(c.path||c.key||''))return {what,from:workPoints(c.from),to:workPoints(c.to)};
  // a beat's window is dragged by its ends, so it is named by them
  const win=c.target==='set'&&/^(?:(\w+)\.window|end_window)\[([01])\]$/.exec(c.key||'');if(win)what=(win[1]?win[1].replace(/_/g,' '):'the end effect')+(win[2]==='1'?', its end':', its start');
+ // in the frames of the timeline, as the beat's own two fields say it
+ if(win&&TL.jid===S.view.job.id&&(TL.model||{}).frames){const at=x=>x==null?'not set':'frame '+Math.round(x*(TL.model.frames-1));return {what,from:at(c.from),to:at(c.to)};}
  const say=x=>/\/curve$/.test(c.path||'')?(x==null?'its ease':Array.isArray(x)?count(x.length,'point'):workVal(x)):c.key==='concept'&&x===''?'the first':c.key==='plan'?String(x||'none').split(':').pop():x===''?'none':workVal(x);return {what,from:say(c.from),to:say(c.to)};}
 // whether this tab holds a change the server knows nothing of (it is older than the page, or does not answer)
 function workLocal(v){return v.stages.some(s=>s.knobs.some(k=>workKeeps(v,s.name,k.key)&&knobChanged(v,s,k)))||(v.job.flow==='loop'&&PE.jid===v.job.id&&!!PE.plan&&planDiff(JSON.parse(PE.base),PE.plan).length>0)||(v.job.flow==='director'&&Object.keys(dAllSet(dSt())).length>0);}
@@ -147,8 +158,8 @@ function insBusy(){const a=document.activeElement;if(!typing($('#inspector')))re
 function workBox(v){const W=wk(v),ps=workPending(v),h=W.held;let out='';
  if(W.off&&workLocal(v))out+='<p class="ed-off">'+chip('kept in this tab only','bad','chip.tab_only')+' <span class="muted small">'+esc(W.off)+'</span></p>';
  if(h)out+='<p class="ed-off">'+chip(count(h.n,'change')+' refused','bad','chip.change_refused')+' <span class="small">'+esc(h.text)+'</span> <button class="btn ghost" data-ed="unhold" data-hint="control.work_undo">take it back</button></p>';
- if(ps.length)out+='<details class="ed-work" data-fold="work"'+(S.fold.work?' open':'')+'><summary data-hint="region.work"><b>'+count(ps.length,'unsaved change')+'</b><button class="btn ghost" data-ed="discard" data-hint="control.work_discard">discard</button></summary><ul>'
-  +ps.map((c,i)=>{const w=workWords(c);return '<li><span class="ed-what">'+esc(w.what)+'</span><span class="data"><span class="muted">'+esc(w.from)+' →</span> '+esc(w.to)+'</span><button class="btn ghost" data-ed="drop" data-i="'+i+'" data-hint="control.work_drop" aria-label="'+esc('take back '+w.what)+'">undo</button></li>';}).join('')+'</ul></details>';
+ if(ps.length)out+='<details class="ed-work" data-fold="work"'+(S.fold.work||ps.some(c=>c.failed)?' open':'')+'><summary data-hint="region.work"><b>'+count(ps.length,'unsaved change')+'</b><button class="btn ghost" data-ed="discard" data-hint="control.work_discard">discard</button></summary><ul>'
+  +ps.map((c,i)=>{const w=workWords(c);return '<li><span class="ed-what">'+esc(w.what)+'</span><span class="data"><span class="muted">'+esc(w.from)+' →</span> '+esc(w.to)+'</span>'+(c.failed?'<span class="ed-fail">'+chip(c.failed.state==='cancelled'?'you stopped its render':'its render failed','bad','chip.ed_failed')+(c.failed.state==='cancelled'?'':' '+esc(plainReason(c.failed.reason)))+'</span>':'')+'<button class="btn ghost" data-ed="drop" data-i="'+i+'" data-hint="control.work_drop" aria-label="'+esc('take back '+w.what)+'">undo</button></li>';}).join('')+'</ul></details>';
  return out;}
 
 // ------------------------------------------------------------------ the run that takes them, and the bar's rows
@@ -166,7 +177,8 @@ function workRow(v,row){const W=wk(v);if(W.held&&v.job.flow!=='align'&&!(row&&/^
  // a plan loaded in the plan panel and changed there speaks first: only its own save keeps it
  if(row&&row.key==='unsaved'||!['loop','pair','director','sequence'].includes(v.job.flow)||!workWaits(v,'render')||(row&&/^running/.test(row.key)))return row;const n=workPending(v).length,s=stageIn(v,'render'),acts=ownActs(Object.assign({},s,{state:'done'})),w=workWords(workPending(v)[n-1]);
  // a preview holds them already, and they still wait: the full size takes them, or you take them back
- if(pvHolds())return {key:'look:'+S.cand.name,stage:'render',say:'The preview holds your '+count(n,'change')+'.',why:'Render the full size to keep '+(n>1?'them':'it')+', or take '+(n>1?'them':'it')+' back.',act:acts[1],also:[acts[0],{id:'workDiscard',label:'discard',hint:'control.work_discard',run:()=>workDrop(null)}]};
+ if(pvHolds()&&pvSame()){const why=pvWhy(workPending(v)[n-1]);return {key:'same:'+S.cand.name,quiet:true,stage:'render',say:edSay('preview.same'),why:(n>1?'The last one: ':'')+w.what+', '+w.from+' → '+w.to+'.'+(why?' '+why:''),act:{id:'workLast',label:'take it back',hint:'control.work_drop',run:()=>workDrop([workPending()[n-1]])},also:n>1?[acts[1]]:[]};}
+ if(pvHolds())return {key:'look:'+S.cand.name,quiet:true,stage:'render',say:'The preview holds your '+count(n,'change')+'.',why:'Render the full size with '+(n>1?'them':'it')+', keep this small clip, or take '+(n>1?'them':'it')+' back.',act:acts[1],also:[{id:'workDiscard',label:'discard',hint:'control.work_discard',run:()=>workDrop(null)}]};
  return {key:'work:'+n+JSON.stringify(workPending(v)[n-1]),stage:'render',say:v.candidates.length?'Changed since the last clip: '+count(n,'change')+'.':count(n,'change')+' to the first plan.',why:(n>1?'The last one: ':'')+w.what+', '+w.from+' → '+w.to+'.',act:acts[0],also:[acts[1],{id:'workDiscard',label:'discard',hint:'control.work_discard',run:()=>workDrop(null)}]};}
 
 // ------------------------------------------------------------------ a chain of stages the server runs after one press

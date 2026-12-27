@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -28,9 +29,11 @@ from typing import Any
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, md5_file, read_json, rel, write_json
+from reveal_studio.jobs.changes import set_value
+from reveal_studio.jobs.takes import KEEP_PREVIEWS
 from reveal_studio.jobs.work import effective
 from reveal_studio.registry.flows import stage_def
-from reveal_studio.runner.argv import script_rel
+from reveal_studio.runner.argv import coerce, script_rel
 from reveal_studio.runner.argv_director import (
     MIN_FRAMES,
     check_pair,
@@ -48,6 +51,7 @@ LONGEST = 960
 MOST = 9
 """The most frames of one question; nine take about as long as half a draft."""
 LIMIT_S = 180.0
+KEY_RE = re.compile(r"[0-9a-f]{16}")
 LOCKS: dict[str, threading.Lock] = {}
 NEWEST: dict[str, int] = {}
 _COUNT = threading.Lock()
@@ -69,12 +73,11 @@ def _numbers(body: Json, n: int) -> list[int]:
 def _state(settings: Settings, d: Path, job: Json, body: Json) -> tuple[Json, Json]:
     """The plan and the render's settings: the effective ones, each replaced by what the body names."""
     state = effective(settings, d, job)
-    knobs = {**state["knobs"]["render"]}
-    for key in ("concept", "seconds", "fps", "set"):
-        if body.get(key) is not None:
-            knobs[key] = body[key]
-    if not isinstance(knobs.get("set") or {}, dict):
+    given = {k: body[k] for k in ("concept", "seconds", "fps", "set") if body.get(k) is not None}
+    if not isinstance(given.get("set") or {}, dict):
         raise StudioError("set is an object of --set keys", 400, {"field": "set"})
+    typed = coerce(stage_def("director", "render"), given)
+    knobs = {**state["knobs"]["render"], **{k: typed[k] for k in given}}
     plan = state["plan"]
     if body.get("plan"):
         _, plan = director_plan(settings, d, body["plan"])
@@ -91,12 +94,15 @@ def _long(body: Json) -> int:
 
 
 def preview_frames(settings: Settings, d: Path, job: Json, body: Json) -> Json:
-    """POST /api/jobs/<id>/director/frames: {key, n, frames: [{frame, url, made}], seconds, argv}. `n` is the clip's
-    number of frames; `seconds` what this answer took to render, 0 when every picture was on disk."""
+    """POST /api/jobs/<id>/director/frames: {key, n, frames: [{frame, url, made}], seconds, argv, same}. `n` is the
+    clip's number of frames; `seconds` what this answer took to render, 0 when every picture was on disk; `same` whether
+    the pictures equal those of the question before (null when it asked for other frames)."""
     plan, knobs = _state(settings, d, job, body)
     check_pair(plan, job)
     concept = concept_of(plan, Path("the effective plan"), knobs.get("concept"))
     check_set(knobs, concept)
+    for key, v in (body.get("set") or {}).items():
+        set_value(concept, key, v)  # as a stored change is checked
     seconds, fps = float(knobs.get("seconds") or 3.0), int(knobs.get("fps") or 30)
     n = round(seconds * fps)
     if n < MIN_FRAMES:
@@ -136,9 +142,33 @@ def preview_frames(settings: Settings, d: Path, job: Json, body: Json) -> Json:
                 *roots_flags(settings, roots),
             ]
             took = _render(settings, argv, folder, missing)
+        same = _same_as_before(d, folder, frames)
+        _clear(d)
     url = f"/api/jobs/{job['id']}/file/{folder.relative_to(d)}"
     rows = [{"frame": i, "url": f"{url}/f{i:04d}.png", "made": i in missing} for i in frames]
-    return {"key": key, "n": n, "frames": rows, "seconds": took, "argv": argv}
+    return {"key": key, "n": n, "frames": rows, "seconds": took, "argv": argv, "same": same}
+
+
+def _asked(d: Path) -> list[Path]:
+    """The folders of the questions answered so far, the newest last. The decoded clips lie beside them under names
+    with a kind in front, and are none."""
+    rows = [p for p in (d / "cache" / "frames").iterdir() if KEY_RE.fullmatch(p.name) and (p / "run.json").is_file()]
+    return sorted(rows, key=lambda p: (p / "run.json").stat().st_mtime_ns)
+
+
+def _same_as_before(d: Path, folder: Path, frames: list[int]) -> bool | None:
+    """Whether every picture equals the one of the question before; None when that one did not hold these frames."""
+    before = [p for p in _asked(d) if p != folder][-1:]
+    names = [f"f{i:04d}.png" for i in frames]
+    if not before or not all((before[0] / x).is_file() for x in names):
+        return None
+    return all(md5_file(before[0] / x) == md5_file(folder / x) for x in names)
+
+
+def _clear(d: Path) -> None:
+    """The five newest questions of a job stay on disk, as its previews do (jobs/takes.py)."""
+    for p in _asked(d)[:-KEEP_PREVIEWS]:
+        shutil.rmtree(p, ignore_errors=True)
 
 
 def _render(settings: Settings, argv: list[str], folder: Path, frames: list[int]) -> float:

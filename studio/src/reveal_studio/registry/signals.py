@@ -353,8 +353,12 @@ def _plan_of(d: Path, ref: Any) -> Any:
 
 
 def _clip(d: Path, job: Json, folder: Path | None) -> Json | None:
+    """The clip in `folder`, else the newest one he asked for: a preview or a part of a clip is a look, and no rule
+    speaks of it (the drive of 2026-12-27, F3)."""
     flow = str(job.get("flow") or "")
     for rec in finished(d, "render"):
+        if folder is None and (rec.get("preview") or rec.get("part")):
+            continue
         made = out_of(d, rec)
         if made is not None and (folder is None or made == folder.resolve() or made == folder):
             got = clip_signals(flow, made, rec.get("knobs"))

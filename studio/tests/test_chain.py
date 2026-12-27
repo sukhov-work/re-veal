@@ -283,7 +283,7 @@ def test_cancelling_the_run_itself_cancels_its_chain(
         ({"kind": "polish"}, 400, "a chain is one of ['first_cut', 'improve', 'apply', 'full']"),
         ({}, 400, "a chain is one of"),
         ({"kind": "improve"}, 409, "there is no clip to improve yet"),  # its rounds: tests/test_proposals.py
-        ({"kind": "first_cut", "caps": {"looks": 0}}, 400, "looks is a whole number, 1 or more, not 0"),
+        ({"kind": "first_cut", "caps": {"looks": 0}}, 400, "looks is a whole number from 1 to 5, not 0"),
         ({"kind": "first_cut", "caps": {"usd": "one"}}, 400, "usd is an amount above 0"),
         ({"kind": "first_cut", "caps": {"hours": 1}}, 400, "caps is {looks, usd}"),
     ],

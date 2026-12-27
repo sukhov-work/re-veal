@@ -136,7 +136,7 @@ def test_a_set_key_takes_the_first_prefix_that_fits() -> None:
     """The order of the table decides: `end_scale` is the camera's, `end_band` the end effect's, and `<name>.mix` is not
     `<name>.mix_window`. Mutation: the `end_` row put before `end_scale` turns this red."""
     assert SET_PREFIXES[-1][0] == ""
-    assert set_affect("end_scale")["items"] == [] and set_affect("end_band")["items"] == ["effect"]
+    assert set_affect("end_scale")["items"] == ["camera"] and set_affect("end_band")["items"] == ["effect"]
     assert set_affect("end_window")["shows"] == set_affect("<name>.window")["shows"] == "timeline"
     assert set_affect("<name>.mix")["shows"] == "picture" and set_affect("<name>.mix_window")["shows"] == "measure"
     assert set_affect("sky.key_band") == {"items": [], "region": "frame", "shows": "picture"}

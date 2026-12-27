@@ -58,7 +58,7 @@ NEEDS = ("marks", "a generated still", "an outline")
 
 class Fit(TypedDict):
     level: Level
-    why: str
+    clauses: list[str]
     caution: str | None
 
 
@@ -89,7 +89,9 @@ class Recipe(TypedDict):
 
 
 class Choice(TypedDict):
-    """A recipe that fits, as JSON: `why` holds the numbers that made it fit."""
+    """A recipe that fits, as JSON. `why` holds what is known: the numbers, and what he marked or drew. `measured` holds
+    the clauses with a number alone. What nobody measured stands in no clause: it is the recipe's question, `asks`
+    (the main thread's ruling 7 of 2026-12-27)."""
 
     recipe: str
     title: str
@@ -97,6 +99,7 @@ class Choice(TypedDict):
     status: str
     level: Level
     why: str
+    measured: list[str]
     caution: str | None
     asks: str | None
     missing: list[str]
@@ -197,8 +200,8 @@ def named(s: Signals, flow: str) -> list[str]:
 # ------------------------------------------------------------------ the triggers: two photos
 
 
-def _fit(level: Level, why: str, caution: str | None = None) -> Fit:
-    return {"level": level, "why": why, "caution": caution}
+def _fit(level: Level, clauses: list[str], caution: str | None = None) -> Fit:
+    return {"level": level, "clauses": [c for c in clauses if c], "caution": caution}
 
 
 def _count(n: Any, one: str) -> str:
@@ -220,30 +223,28 @@ def _geometry(s: Signals) -> str:
     if _related(s):
         return f"{points} over one plane, certainty {s.get('certainty', 0):.2f}"
     if s.get("pair_class") != "B":
-        return "the relation of the photos is not read yet"
+        return ""  # the relation is not read yet, so there is no number to give
     if s.get("matched_points", 0) >= PLANE_POINTS:  # a homography that fails transitions.py's sanity test
         return f"{points}, on a plane that would bend the photo out of shape"
     return f"{points}, and {PLANE_POINTS} over one plane are needed"
 
 
-def _asked(s: Signals, kind: str, allowed: bool, why: str) -> Fit | None:
+def _asked(s: Signals, kind: str, allowed: bool, clauses: list[str]) -> Fit | None:
     """The fit of a recipe that only its kind of change can call for."""
     if kind in named(s, "pair"):
-        return _fit("named", why)
-    return _fit("open", why) if allowed else None
+        return _fit("named", clauses)
+    return _fit("open", clauses) if allowed else None
 
 
 def t_aligned_wipe(s: Signals) -> Fit | None:
     """An outline, or his word. Open where the flow finds no geometry and Reveal did not refuse: a painted subject
     leaves few points, or points on whatever stands round it."""
     reveal = s.get("reveal") or {}
-    why = _geometry(s)
+    why = ["you drew the subject's outline" if s.get("outline") else "", _geometry(s)]
     if reveal.get("on_subject") is not None:
-        why += f"; {round(100 * reveal['on_subject'])} % of Reveal's points lie on the subject"
+        why.append(f"{round(100 * reveal['on_subject'])} % of Reveal's points lie on the subject")
     elif reveal.get("points"):
-        why += f"; Reveal found {_count(reveal['points'], 'point')} ({reveal.get('method')})"
-    if s.get("outline"):
-        why = f"you drew the subject's outline; {why}"
+        why.append(f"Reveal found {_count(reveal['points'], 'point')} ({reveal.get('method')})")
     return _asked(s, "repainted_whole", _unrelated(s) and reveal.get("state") != "refused", why)
 
 
@@ -252,49 +253,50 @@ def t_flow_morph(s: Signals) -> Fit | None:
         return None
     if s.get("certainty", 1) < CERTAIN:
         dirty = "The photos agree in part only, so a sky or another part that differs can look dirty in the clip."
-        return _fit("measured", f"{_geometry(s)}: partly the same scene", dirty)
-    return _fit("measured", f"{_geometry(s)}: the same spot")
+        return _fit("measured", [f"{_geometry(s)}: partly the same scene"], dirty)
+    return _fit("measured", [f"{_geometry(s)}: the same spot"])
 
 
 def t_repaint_in_place(s: Signals) -> Fit | None:
     changed = (s.get("reveal") or {}).get("changed_pct")
-    part = f"; {changed:.0f} % of the picture changed" if number(changed) else ""
-    return _asked(s, "repainted", _related(s), _geometry(s) + part)
+    part = f"{changed:.0f} % of the picture changed" if number(changed) else ""
+    return _asked(s, "repainted", _related(s), [_geometry(s), part])
 
 
 def t_hand_anchored(s: Signals) -> Fit | None:
     refused = (s.get("reveal") or {}).get("state") == "refused"
-    return _asked(s, "one_scene", _unrelated(s) and not refused, _geometry(s))
+    return _asked(s, "one_scene", _unrelated(s) and not refused, [_geometry(s)])
 
 
-def _marked(s: Signals, kind: str, what: str) -> str:
-    """The clause of a recipe that two marks call for."""
+def _marked(s: Signals, kind: str) -> list[str]:
+    """The clauses of a recipe that two marks call for: what he marked, then the relation's numbers. Without the marks
+    nothing says that the photos hold such a pair."""
     pair = next((p for p in partners(s) if _pair_kind(*p) == kind), None)
     if pair is None:
-        return f"{_geometry(s)}; {what}"
+        return [_geometry(s)]
     a, b = pair
     names = f"your marks: {a.get('label') or 'most of photo A'} becomes {b.get('label') or 'a region of photo B'}"
     ratio = light_ratio(a, b) if kind in ("light", "far_light") else None
     size = f", at {ratio:.2f} of its size" if ratio is not None else ""
     if kind == "pane" and b.get("share"):
         size = f", {round(100 * b['share'])} % of photo B"
-    return f"{names}{size}; {_geometry(s)}"
+    return [f"{names}{size}", _geometry(s)]
 
 
 def t_through_the_window(s: Signals) -> Fit | None:
-    return _asked(s, "pane", _unrelated(s), _marked(s, "pane", "a frame in photo B can hold photo A"))
+    return _asked(s, "pane", _unrelated(s), _marked(s, "pane"))
 
 
 def t_light_onto_light(s: Signals) -> Fit | None:
-    return _asked(s, "light", _unrelated(s), _marked(s, "light", "both photos show a light of like size"))
+    return _asked(s, "light", _unrelated(s), _marked(s, "light"))
 
 
 def t_light_into_far_light(s: Signals) -> Fit | None:
-    return _asked(s, "far_light", _unrelated(s), _marked(s, "far_light", "photo B's light is much the smaller one"))
+    return _asked(s, "far_light", _unrelated(s), _marked(s, "far_light"))
 
 
 def t_subject_becomes_subject(s: Signals) -> Fit | None:
-    return _asked(s, "subject", _unrelated(s), _marked(s, "subject", "a person or a thing stands in both"))
+    return _asked(s, "subject", _unrelated(s), _marked(s, "subject"))
 
 
 # ------------------------------------------------------------------ the triggers: several stills
@@ -323,8 +325,8 @@ def _change(s: Signals, kind: str, allowed: bool, low: Level = "open") -> Fit | 
     if not allowed or not _ready(s):
         return None
     if kind in named(s, "loop"):
-        return _fit("named", _lined(s))
-    return _fit(low, _lined(s))
+        return _fit("named", [_lined(s)])
+    return _fit(low, [_lined(s)])
 
 
 def t_two_poses(s: Signals) -> Fit | None:
@@ -372,8 +374,8 @@ def t_one_subject(s: Signals) -> Fit | None:
     lost = _count(len(s.get("lost") or []), "still")
     why = f"{_count(s['stills'], 'still')}, {lost} without a fit"
     if "one_subject" in named(s, "loop"):
-        return _fit("named", why)
-    return _fit("open", why) if s.get("lost") else None
+        return _fit("named", [why])
+    return _fit("open", [why]) if s.get("lost") else None
 
 
 # ------------------------------------------------------------------ the starts: changes
@@ -885,8 +887,12 @@ def family(flow: str) -> list[Recipe]:
 def missing_of(r: Recipe, s: Signals, concept: Json | None = None) -> list[str]:
     """What the recipe needs and the job does not hold yet."""
     chains = [t.get("params") or {} for t in (concept or {}).get("transforms") or [] if t.get("by") == "keyframe_chain"]
+    if r["kind"] == "changes_place":  # two places that lie apart, or the slide has no box to leave from and to land in
+        marked = any(_apart(a, b) for a, b in partners(s))
+    else:
+        marked = bool(partners(s)) or any(m.get("meaning") == STILL for m in s.get("marks") or [])
     has = {
-        "marks": bool(partners(s)) or any(m.get("meaning") == STILL for m in s.get("marks") or []),
+        "marks": marked,
         "an outline": "repainted_whole" in named(s, "pair") and bool(s.get("outline") or s.get("marks")),
         "a generated still": any(c.get("keyframes") for c in chains),
     }
@@ -901,7 +907,7 @@ def _choices(flow: str, s: Signals, levels: tuple[Level, ...]) -> list[Choice]:
         fit = r["trigger"](s)
         if fit is None or fit["level"] not in levels:
             continue
-        elsewhere = r["flow"] != flow and fit["level"] != "open"
+        elsewhere, missing = r["flow"] != flow and fit["level"] != "open", missing_of(r, s)
         order = (LEVELS.index(fit["level"]), elsewhere, STATUSES.index(r["status"]), i)
         choice: Choice = {
             "recipe": r["id"],
@@ -909,10 +915,12 @@ def _choices(flow: str, s: Signals, levels: tuple[Level, ...]) -> list[Choice]:
             "flow": r["flow"],
             "status": r["status"],
             "level": fit["level"],
-            "why": fit["why"],
+            "why": "; ".join(fit["clauses"]),
+            "measured": [c for c in fit["clauses"] if re.search(r"\d", c)],
             "caution": fit["caution"],
-            "asks": r["asks"] if fit["level"] in ("default", "open") else None,
-            "missing": missing_of(r, s),
+            # a press names the recipe, and his marks alone answer whether the photos hold what it needs
+            "asks": r["asks"] if fit["level"] in ("default", "open") or "marks" in missing else None,
+            "missing": missing,
         }
         rows.append((order, choice))
     return [c for _, c in sorted(rows, key=lambda x: x[0])]
@@ -926,6 +934,15 @@ def choose(flow: str, signals: Signals) -> list[Choice]:
 def open_recipes(flow: str, signals: Signals) -> list[Choice]:
     """The recipes the numbers allow and nobody has called for: each carries its question under `asks`."""
     return _choices(flow, signals, ("open",))
+
+
+def _by_reveal(reveal: Json) -> str:
+    """What Reveal said of two photos that no recipe fits, as a sentence with its numbers; empty before it ran."""
+    if reveal.get("state") == "refused":
+        return " Reveal refused to line them up."
+    if not number(reveal.get("points")):
+        return ""
+    return f" Reveal lined them up on {_count(reveal['points'], 'point')} only, below its bar."
 
 
 def no_fit(flow: str, signals: Signals) -> str:
@@ -946,14 +963,14 @@ def no_fit(flow: str, signals: Signals) -> str:
                 f"{_count(reveal.get('points', 0), 'point')}, so say whether both show one scene."
             )
         return (
-            f"The two photos share no geometry: {_geometry(s)}. "
+            f"The two photos share no geometry: {_geometry(s)}.{_by_reveal(reveal)} "
             "Mark what becomes what, or let the director plan the clip."
         )
     if "lines" not in s:
         return "The stills are not lined up yet."
     lost = next((r for r in s["lines"] if r["how"] == "lost"), None)
     if lost is None:
-        return "No recipe is written for this count of stills."
+        return f"No recipe is written for this count of stills. Measured: {_lined(s)}."
     said = [f"{lost['points']} matched points of the {MIN_POINTS} needed"] if "points" in lost else []
     said += [f"correlation {lost['cc']:.2f} of the {ECC_FLOOR} needed"] if "cc" in lost else []
     found = ": " + ", ".join(said) if said else ""

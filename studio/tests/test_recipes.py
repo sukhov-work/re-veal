@@ -172,7 +172,9 @@ def test_an_answer_names_the_recipe() -> None:
             if r["id"] == "flow_morph":
                 continue
             first = choose("pair", {**s, "kind": r["kind"]})[0]
-            assert (first["recipe"], first["level"], first["asks"]) == (r["id"], "named", None)
+            # a press answers the question, but for what only his marks can show (ruling 7 of 2026-12-27)
+            asks = r["asks"] if "marks" in r["needs"] else None
+            assert (first["recipe"], first["level"], first["asks"]) == (r["id"], "named", asks)
     s = {**read("B", 6), "reveal": {"state": "refused"}}
     questions = open_recipes("pair", s)
     assert ids(questions) == [
@@ -642,3 +644,42 @@ def test_the_signals_of_a_real_job_of_today() -> None:
     for p in found("loop_lights_*"):
         s = signals_for(p.parent, read_json(p))
         assert choose("loop", s) == [] and "12 matched points of the 40 needed" in no_fit("loop", s)
+
+
+def test_a_reason_holds_only_what_was_measured() -> None:
+    """Ruling 7: "both photos show a light of like size" stood on the page of a bar crowd and a lounge. Without his
+    marks a recipe gives the relation's numbers and its question. Mutation: a clause of its own for the kind of change,
+    or the question dropped once he pressed the recipe."""
+    s: Any = {"pair_class": "B", "relation_long": 1920, "matched_points": 6}
+    rows = open_recipes("pair", s)
+    assert {"light_onto_light", "light_into_far_light", "subject_becomes_subject"} <= {r["recipe"] for r in rows}
+    for r in rows:
+        assert r["asks"] and r["measured"] == [r["why"]] == ["6 matched points, and 30 over one plane are needed"]
+    pressed = next(r for r in choose("pair", {**s, "kind": "light"}) if r["recipe"] == "light_onto_light")
+    assert pressed["level"] == "named" and pressed["missing"] == ["marks"] and pressed["asks"]
+    unread = next(r for r in choose("pair", {"kind": "light"}) if r["recipe"] == "light_onto_light")
+    assert (unread["why"], unread["measured"]) == ("", [])
+
+
+def test_a_person_changes_places_once_two_places_are_marked() -> None:
+    """The drive's F10: offered on two stills, then refused for want of a box. Mutation: any pair of marks counted."""
+    s: Any = {"stills": 2, "lines": [{"i": 1, "how": "points", "points": 99}], "canvas": [100, 100]}
+    row = next(r for r in open_recipes("loop", s) if r["recipe"] == "changes_place")
+    assert row["missing"] == ["marks"]
+    a = {"id": "m1", "on": 0, "colour": "red", "meaning": "becomes", "label": "cookie", "box": [0.1, 0.1, 0.3, 0.3]}
+    b = {**a, "id": "m2", "on": 1}
+    row = next(r for r in open_recipes("loop", {**s, "marks": [a, b]}) if r["recipe"] == "changes_place")
+    assert row["missing"] == ["marks"]  # the same place on both: nothing changes places
+    apart = {**b, "box": [0.6, 0.1, 0.8, 0.3]}
+    rows = [*open_recipes("loop", {**s, "marks": [a, apart]}), *choose("loop", {**s, "marks": [a, apart]})]
+    assert next(r for r in rows if r["recipe"] == "changes_place")["missing"] == []
+
+
+def test_no_fit_says_what_reveal_found() -> None:
+    """Row 11 of the follow-ups. Mutation: Reveal's answer left out."""
+    s: Any = {"pair_class": "B", "relation_long": 1920, "matched_points": 6}
+    assert "Reveal" not in no_fit("pair", s)
+    assert "Reveal refused to line them up." in no_fit("pair", {**s, "reveal": {"state": "refused"}})
+    weak = no_fit("pair", {**s, "reveal": {"state": "weak", "points": 11}})
+    assert "Reveal lined them up on 11 points only, below its bar." in weak
+    assert "Measured: 1 still" in no_fit("loop", {"stills": 1, "lines": []})

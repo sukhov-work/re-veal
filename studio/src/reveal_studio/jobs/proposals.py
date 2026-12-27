@@ -36,7 +36,7 @@ from reveal_studio.fs import Json, log, now_iso, read_json
 from reveal_studio.jobs.candidates import candidates
 from reveal_studio.jobs.changes import Coerce, set_parts, tokens, value_at
 from reveal_studio.jobs.records import records
-from reveal_studio.jobs.work import add_changes, locked, read_work, refusals, write_whole
+from reveal_studio.jobs.work import GAVE_BACK, add_changes, locked, read_work, refusals, work_view, write_whole
 from reveal_studio.registry.faults import rule_proposals
 from reveal_studio.registry.signals import signals_for
 
@@ -160,8 +160,9 @@ def from_rules(settings: Settings, d: Path, job: Json) -> list[Json]:
 def holders(d: Path) -> dict[str, str | None]:
     """The proposals whose changes the job holds: the run that took one, or None while its change waits for a run."""
     out: dict[str, str | None] = {p["proposal"]: None for p in read_work(d)["pending"] if p.get("proposal")}
-    for r in records(d):
-        out |= {c["proposal"]: r["id"] for c in r.get("changes") or [] if c.get("proposal")}
+    for r in records(d):  # a run without a result gave its changes back (jobs/work.py run_ended)
+        if r["state"] not in GAVE_BACK:
+            out |= {c["proposal"]: r["id"] for c in r.get("changes") or [] if c.get("proposal")}
     return out
 
 
@@ -205,7 +206,7 @@ def _state(settings: Settings, d: Path, job: Json, p: Json, held: Json, taken: J
 
 
 def writer_of(p: Json) -> str:
-    return "director" if p["source"] == "director" else "recipe"
+    return "director" if p["source"] == "director" else "rule"
 
 
 def proposals_of(settings: Settings, d: Path, job: Json, coerce: Coerce) -> list[Json]:
@@ -232,7 +233,7 @@ def _keep(d: Path, p: Json, row: Json) -> None:
     with locked(d):
         rows = read_rows(d)
         bare = {k: v for k, v in p.items() if k not in ("state", "reason", "refused", "record", "opened")}
-        rows[p["id"]] = {**row, "at": now_iso(), "clip": p.get("clip")} | (
+        rows[p["id"]] = {**row, "at": now_iso(), "clip": p.get("clip"), "title": p.get("title")} | (
             {"proposal": bare} if p["source"] == "rule" else {}
         )
         write_whole(d / FILE, {"rows": rows})
@@ -255,7 +256,7 @@ def apply_proposal(settings: Settings, d: Path, job: Json, p: Json, coerce: Coer
     # a switch of technique leaves no pending change that names its proposal, so the job it led to says that it was made
     _keep(d, p, {"state": "applied", "opened": (view.get("technique") or {}).get("job")})
     log(f"{d.name}: the proposal {p['id']} is applied ({len(p['changes'])} change(s))")
-    return view
+    return {**view, **work_view(settings, d, job)}  # with the card's title on its changes, which `_keep` just wrote
 
 
 def dismiss_proposal(d: Path, p: Json) -> None:

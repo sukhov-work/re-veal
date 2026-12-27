@@ -1,12 +1,14 @@
-// home.js: the start screen: one tile per flow with its form under the row, and every scene with where it stands. It shows
-// when no job was ever opened here, and from the wordmark or "new…" in the rail. The keys list is here too.
+// home.js: the start screen: one tile per flow with its form under the row. It shows when no job was ever opened here, and from
+// the wordmark or "new…" in the rail, which holds the one list of the jobs (rail.js). The keys list is here too.
 'use strict';
 Object.assign(S,{homeFlow:null,thumbs:{}});
 // going to the start screen closes the open job: the poll, the player and every global key read the state cleared here
 function showHome(on){const was=$('#home').hidden;$('#home').hidden=!on;$('#job').hidden=on;if(!on)return;
  stopPlay();Object.assign(S,{jid:null,view:null,stage:null,cand:null,render:null,ask:null,msg:null,focusLater:null,panelStage:null,insSig:null});try{sessionStorage.setItem('studio_open','{"home":true}');}catch(e){}
- document.title='Reveal studio';$('#panel').innerHTML='';renderInspector();markOpenJob();drawHome();schedulePoll(null,was?1500:5000);}
-function drawHome(){drawNewJobs();drawHomeJobs();drawKept();}
+ document.title='Reveal studio';$('#panel').innerHTML='';homeSay('');renderInspector();markOpenJob();drawHome();schedulePoll(null,was?1500:5000);}
+function drawHome(){drawNewJobs();drawKept();}
+// why the job you pressed did not open
+function homeSay(text){const m=$('#homeSay');m.textContent=text;m.hidden=!text;}
 // what this browser keeps beside the job folders: the paths you used and the rows you answered with "go on" (the owner's
 // ruling of 2026-12-26); one press clears both
 function drawKept(){let any=false;try{any=['studio_recent','studio_goon'].some(k=>Object.values(JSON.parse(localStorage.getItem(k)||'{}')).some(x=>x.length));}catch(e){}$('#kept').hidden=!any;}
@@ -26,11 +28,12 @@ async function jobThumbs(j){const k=standsKey(j);if(!S.thumbs[k])S.thumbs[k]=api
 
 // ------------------------------------------------------------------ the forms, one open at a time
 function openForm(flow,form,focus){closeForms();S.homeFlow=flow;form.hidden=false;document.querySelectorAll('#newJobs [data-flow]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.flow===flow)));drawRecent();focusQuiet($(focus));}
-function closeForms(back){const f=S.homeFlow;S.homeFlow=null;document.querySelectorAll('#newForm,#adoptForm,#flowForms > *').forEach(x=>{x.hidden=true;});document.querySelectorAll('#newJobs [data-flow]').forEach(b=>b.setAttribute('aria-expanded','false'));
+function closeForms(back){const f=S.homeFlow;S.homeFlow=null;drawRecent();document.querySelectorAll('#newForm,#adoptForm,#flowForms > *').forEach(x=>{x.hidden=true;});document.querySelectorAll('#newJobs [data-flow]').forEach(b=>b.setAttribute('aria-expanded','false'));
  if(back&&f){const b=document.querySelector('#newJobs [data-flow="'+f+'"]');if(b)b.focus();}}
 // a new job: the paths are kept for next time, and the first cut starts at once. `quiet` opens the job with nothing running;
 // an older run folder has its clips already
-async function makeJob(err,body,recent,fields,quiet){formErr(err,'');try{const r=await api('/api/jobs',body);if(recent)keepRecent(recent[0],recent[1]);closeForms();const why=quiet||body.adopt?'':await startCut(r.id);await loadJobs();await openJob(r.id);if(why)setMsg('The first cut did not start: '+why,'bad');focusQuiet($('#nextSay'));}catch(e){formErr(err,e.message,fields&&e.extra&&fields[e.extra.field]);}}
+async function makeJob(err,body,recent,fields,quiet){formErr(err,'');try{const r=await api('/api/jobs',body);if(recent)keepRecent(recent[0],recent[1]);closeForms();// the next job starts without this one's name (critique 24)
+ const seq=fields&&fields.seq&&$(fields.seq);if(seq)seq.value='';const why=quiet||body.adopt?'':await startCut(r.id);await loadJobs();await openJob(r.id);if(why)setMsg('The first cut did not start: '+why,'bad');focusQuiet($('#nextSay'));}catch(e){formErr(err,e.message,fields&&e.extra&&fields[e.extra.field]);}}
 // the two buttons of a new-job form: the amber one makes a first cut, the other opens the job alone (`make` takes which)
 function wireStart(go,open,make){$(go).onclick=()=>busy($(go),()=>make(false));$(open).onclick=()=>busy($(open),()=>make(true));}
 
@@ -64,16 +67,6 @@ function keepRecent(flow,v){if(!v||(Array.isArray(v)&&!v[0]))return;const m=rece
 function drawRecent(){const box=$('#recent'),f=S.homeFlow,rs=(recents()[f]||[]);box.hidden=!f||!rs.length||!$('#adoptForm').hidden;if(box.hidden)return;const leaf=p=>String(p).replace(/\/+$/,'').split('/').pop();
  box.innerHTML='<span class="label muted">used before</span>'+rs.map((r,i)=>'<button class="btn ghost" data-recent="'+i+'" data-hint="control.recent" data-detail="'+esc([].concat(r).join(' → '))+'">'+esc([].concat(r).map(leaf).join(' → '))+'</button>').join('');
  box.querySelectorAll('[data-recent]').forEach(b=>b.onclick=()=>{const r=[].concat(rs[+b.dataset.recent]);const ids=f==='loop'?['newFolder']:((FLOW_UI[f].start||{}).paths||[]);ids.forEach((id,i)=>{const o=PICKS[id];if($('#'+id)){clearErr($('#'+id));pickInto(id,o.multiple?r:[r[i]]);if(o.multiple)o.after();}});const go=document.querySelector('#forms .newform:not([hidden]) .btn.primary');if(go)go.focus();});}
-
-// ------------------------------------------------------------------ every scene, newest first, with where it stands
-function drawHomeJobs(){const box=$('#resume');if(!box||$('#home').hidden)return;const gs=jobGroups(S.jobs);const sig=JSON.stringify([gs,S.openGroups]);if(sig===S.homeSig)return;S.homeSig=sig;const fk=focusKey(box);
- $('#resumeBox').hidden=!gs.length;if(!gs.length)return;
- const row=(j,g,first)=>{const more=g.rest.length,open=!!S.openGroups[g.key];return '<tr'+(first?'':' class="sub"')+'><td class="pic">'+(first?'<span class="thumb empty" data-pic="'+esc(j.id)+'"></span>':'')+'</td><td><button class="linkish" data-open="'+esc(j.id)+'" data-hint="control.home_open" data-detail="'+esc(j.id)+'">'+esc(j.seq)+'</button></td><td class="muted">'+esc(flowWord(j.flow))+'</td><td class="data muted">'+esc(jobDay(j))+'</td><td><span data-stands="'+esc(j.id)+'">'+jobStands(j)+'</span>'+(j.running.length?' '+chip('running','run'):'')+'</td><td>'+(first&&more?'<button class="btn ghost" data-more="'+esc(g.key)+'" data-hint="control.job_group" aria-expanded="'+open+'">'+(open?'hide ':'')+count(more,'earlier job')+'</button>':'')+'</td></tr>';};
- box.innerHTML='<tr><th></th><th>name</th><th>what</th><th>started</th><th>where it stands</th><th></th></tr>'+gs.map(g=>g.tops.map((j,i)=>row(j,g,!i)).join('')+(S.openGroups[g.key]?g.rest.map(j=>row(j,g,false)).join(''):'')).join('');
- restoreFocus(box,fk);rowPictures(gs);}
-async function rowPictures(gs){for(const g of gs.slice(0,24)){const t=(await jobThumbs(g.jobs[0])).any;const el=document.querySelector('[data-pic="'+CSS.escape(g.jobs[0].id)+'"]');if(el&&t){el.classList.remove('empty');el.innerHTML='<img src="'+esc(t)+'" alt="">';}}}
-$('#resume').addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(m){S.openGroups[m.dataset.more]=!S.openGroups[m.dataset.more];S.homeSig=null;drawHomeJobs();return;}
- const b=e.target.closest('[data-open]')||(e.target.closest('tr')||document.createElement('i')).querySelector('[data-open]');if(b&&!e.target.closest('.hint'))goJob(b.dataset.open).then(()=>focusQuiet($('#nextSay')));});
 
 // ------------------------------------------------------------------ the keys, every binding of the page in one list
 const KEYS=[

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from reveal_studio.config import Settings
+from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, read_json, write_json
 from reveal_studio.jobs import work as wk
 from reveal_studio.jobs.candidates import candidates
@@ -18,6 +19,7 @@ from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import create_director_job, create_job, create_pair_job, find_job
 from reveal_studio.registry.hints_editor import HINTS
 from reveal_studio.runner.argv import coerce
+from reveal_studio.runner.preview import preview_frames
 from reveal_studio.runner.process import Runner
 from reveal_studio.server.routes_preview import WAITS, preview
 from reveal_studio.views.job import job_view
@@ -231,3 +233,25 @@ def test_the_route_answers_and_refuses(client: Client, fixture_pair: str) -> Non
 def test_every_reason_to_wait_has_its_sentence() -> None:
     """Mutation: a reason without a row in registry/hints_editor.py (the page would say nothing)."""
     assert [w for w in WAITS if f"preview.{w}" not in HINTS] == []
+
+
+def test_a_question_for_frames_is_checked_like_a_change(settings: Settings, directed: Job) -> None:
+    """The review's N2: `seconds: "x"` answered 500, and `end_band: "--out"` rendered a frame. Mutation: the body taken
+    as it comes."""
+    d, j = directed
+    for given, code in (({"seconds": "x"}, 400), ({"fps": 0}, 400), ({"set": {"end_band": "--out"}}, 400)):
+        with pytest.raises(StudioError) as e:
+            preview_frames(settings, d, j, {"frames": [1], **given})
+        assert e.value.code == code, given
+
+
+def test_equal_frames_are_named_and_old_ones_cleared(settings: Settings, directed: Job) -> None:
+    """Mutation: `same` told from the settings, or the folders of old questions left for good."""
+    d, j = directed
+    assert preview_frames(settings, d, j, {"frames": [1, 5]})["same"] is None
+    got = preview_frames(settings, d, j, {"frames": [1, 5], "set": {"end_band": 0.2}})
+    assert got["same"] in (True, False)
+    for i in range(6):
+        preview_frames(settings, d, j, {"frames": [1], "set": {"end_band": round(0.21 + i / 100, 2)}})
+    asked = [p for p in (d / "cache/frames").iterdir() if (p / "run.json").is_file()]
+    assert len(asked) == 5

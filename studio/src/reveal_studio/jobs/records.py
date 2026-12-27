@@ -19,7 +19,7 @@ def records(d: Path) -> list[Json]:
     out = []
     for sj in (d / "stages").glob("*/stage.json"):
         r = read_json(sj)
-        if r:
+        if isinstance(r, dict) and r.get("id") and r.get("stage") and r.get("state"):  # else the job view names it
             out.append(r)
     return sorted(out, key=lambda r: (r.get("started") or "", r["id"]))
 

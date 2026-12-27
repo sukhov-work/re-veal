@@ -10,8 +10,9 @@ import threading
 from pathlib import Path
 
 from reveal_studio.config import Settings
-from reveal_studio.fs import Json
-from reveal_studio.jobs.marks import known_sizes
+from reveal_studio.errors import StudioError
+from reveal_studio.fs import Json, log
+from reveal_studio.jobs.marks import developed, known_sizes
 from reveal_studio.media.pictures import PHOTO_SUFFIXES
 
 _measured: dict[tuple[str, int, int], list[int] | None] = {}
@@ -20,12 +21,22 @@ _lock = threading.Lock()
 
 
 def photo_sizes(settings: Settings, d: Path, job: Json) -> list[list[int] | None]:
-    """Every photo's [w, h] after EXIF; None for a format cv2 does not read and for an original that is gone."""
+    """Every photo's [w, h] after EXIF; None for an original that is gone or that nothing here reads. A HEIC or RAW
+    photo is developed first (jobs/marks.py `developed`): the page then shows that, and the selection reads it."""
     out = known_sizes(settings, d, job)
     for i, size in enumerate(out):
         if size is None:
-            out[i] = _measure(settings, job["inputs"][i])
+            out[i] = _measure(settings, job["inputs"][i]) or _developed_size(settings, d, job, i)
     return out
+
+
+def _developed_size(settings: Settings, d: Path, job: Json, i: int) -> list[int] | None:
+    try:
+        made = developed(settings, d, job, i)
+    except StudioError as e:
+        log(f"{d.name}: {e}")
+        return None
+    return list(made["size"]) if made else None
 
 
 def _measure(settings: Settings, row: Json) -> list[int] | None:

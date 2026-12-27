@@ -674,9 +674,10 @@ def test_every_editor_route_is_hit(client: Client, settings: Settings, fixture_p
     assert view["chain"]["state"] == "failed"  # the fake pair shares no geometry: no preset is made of it
     assert view["work"]["pending"] == 0
     assert client.post(f"{base}/chain/cancel")[0] == 409
+    assert client.post(f"{base}/chain/resume")[0] == 409  # tests/test_paid_steps.py
     missing = sorted(r.name for r in routes_edit.ROUTES if r.name not in HITS)
     assert not missing, f"editor routes no test reaches: {missing}"
-    assert len(routes_edit.ROUTES) == 8 and routes.ROUTES[-2:] == routes.FALLBACKS
+    assert len(routes_edit.ROUTES) == 9 and routes.ROUTES[-2:] == routes.FALLBACKS
 
 
 def test_two_writers_never_lose_a_change(settings: Settings, loop: Job) -> None:
@@ -686,7 +687,7 @@ def test_two_writers_never_lose_a_change(settings: Settings, loop: Job) -> None:
     d, j = loop
     keys = [f"/timeline/{i}/{k}" for i in (0, 2) for k in ("hold",)] + [f"/{k}" for k in ("crf", "gif_long", "title")]
     now = wk.effective(settings, d, j)["plan"]
-    to = {"hold": 9, "crf": 9, "gif_long": 9, "title": "t"}
+    to = {"hold": 9, "crf": 9, "gif_long": 900, "title": "t"}
     from reveal_studio.jobs.changes import tokens, value_at
 
     jobs = [

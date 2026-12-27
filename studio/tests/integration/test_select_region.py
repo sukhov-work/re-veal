@@ -276,3 +276,25 @@ def test_the_research_strokes_give_the_research_region(photo: str, tmp_path: Pat
     no = {"tool": "brush", "pts": [[219, 640], [547, 640]], "r": 25, "not": True}
     cut = region("cut", "grabcut", [*strokes, no])
     assert not cut[620:660, 230:540].any() and grown[620:660, 230:540].mean() > 0.8
+
+
+@pytest.mark.parametrize("name", ["match_1_S.HEIC", "fabra_12_F.heic"])
+def test_a_heic_photo_develops_to_the_pixels_the_tools_work_on(name: str, tmp_path: Path) -> None:
+    """Same size, same way up, nearly the same colours (a JPEG of quality 95, without the photo's colour profile) as
+    transitions.py's own reader. Mutation: the EXIF turn left out, or applied twice. No RAW photo is in fixtures/, so
+    that branch is UNVERIFIED."""
+    src = REPO / "fixtures" / name
+    if not src.is_file():
+        pytest.skip(f"fixtures/{name} is absent")
+    out = tmp_path / "full.jpg"
+    argv = [str(MAIN_PY), SCRIPT, "develop", "-"]
+    req = json.dumps({"photo": str(src), "out": str(out)})
+    p = subprocess.run(argv, cwd=REPO, input=req, capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0, p.stdout + p.stderr
+    there = str(tmp_path / "t.png")
+    code = f"import cv2, transitions as T; cv2.imwrite({there!r}, T.load_image_rgb({str(src)!r})[..., ::-1])"
+    subprocess.run([str(MAIN_PY), "-c", code], cwd=REPO, check=True, timeout=120)
+    ours, theirs = cv2.imread(str(out)), cv2.imread(there)
+    assert ours is not None and theirs is not None and ours.shape == theirs.shape
+    assert json.loads(p.stdout)["size"] == [ours.shape[1], ours.shape[0]]
+    assert float(np.abs(ours.astype(np.float32) - theirs).mean()) < 12

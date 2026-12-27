@@ -3,10 +3,13 @@ tags and decode path, the models, the open requests, the registry payload, and t
 
 from __future__ import annotations
 
+import json
 import subprocess
 import time
+import urllib.request
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -18,10 +21,12 @@ from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import create_director_job, create_job, create_pair_job
 from reveal_studio.registry import director as director_registry
 from reveal_studio.registry import pair as pair_registry
+from reveal_studio.registry.affects import affects_view
 from reveal_studio.registry.common import VERDICT_STAGE
 from reveal_studio.registry.flows import FLOWS, stage_def, stage_order
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.loop import LOOP_STAGES
+from reveal_studio.registry.ranges import ranges_view
 from reveal_studio.runner.argv import ScriptFlags
 from reveal_studio.runner.process import Runner
 from reveal_studio.views import align as align_views
@@ -33,11 +38,11 @@ from reveal_studio.views import sequence as sequence_views
 from reveal_studio.views import tiles_loop
 from reveal_studio.views.base import TileContext, base_render_view
 from reveal_studio.views.job import job_row, job_view, record_view, stage_views
-from reveal_studio.views.models import models_view, open_requests, registry_view
+from reveal_studio.views.models import called_view, models_view, open_requests, registry_view
 from reveal_studio.views.page import build_page
 from reveal_studio.views.render import frame_tag, render_view
 
-from .conftest import FLAGS, run, wait_for, wait_record, write_stills
+from .conftest import FLAGS, Client, run, wait_for, wait_record, write_stills
 
 RENDER = {"plan": "frozen:tiny_a1", "name": "c1", "draft": 0}
 
@@ -58,6 +63,7 @@ def test_job_view_has_every_key_the_page_reads(runner: Runner, rendered: tuple[P
     v = job_view(runner, d, j)
     assert set(v) == {
         "job",
+        "broken",
         "stages",
         "candidates",
         "plans",
@@ -300,7 +306,12 @@ def test_the_rail_row(settings: Settings, runner: Runner, rendered: tuple[Path, 
         "last_render": "done",
         "last_attempt": None,
         "running": [],
+        "hidden": False,
+        "drive": False,
+        "kept": None,
+        "thumb": row["thumb"],
     }
+    assert row["thumb"].startswith(f"/api/jobs/{j['id']}/thumb/render/full/")
     assert job_row(settings, d, runner) == row  # with the Runner: nothing runs, nothing to reconcile
     (d / "job.json").write_text("")
     assert job_row(settings, d) is None
@@ -404,6 +415,7 @@ def test_open_requests_lists_the_unanswered_ones_across_jobs(settings: Settings,
 def test_registry_view_is_what_the_page_builds_from(settings: Settings) -> None:
     v = registry_view(settings, FLAGS, FLOWS)
     assert set(v) == {
+        "called",
         "flows",
         "shared",  # 2026-12-27: the shared stages that no flow lists (the second look)
         "stage_order",
@@ -657,3 +669,64 @@ def test_the_page_knobs_come_from_the_flows_page_stage(runner: Runner, rendered:
     assert "head" not in rec["knobs"] and rec["knobs"]["footer"] == rec["knobs"]["override"]
     assert rel(d / "index.html", runner.settings.root) == rec["out_final"]
     assert wait_record(d, rec["id"])["state"] == "done"
+
+
+# ------------------------------------------------------------------ the fix round of 2026-12-27
+
+
+def test_a_job_with_nan_in_a_measure_opens(client: Client, runner: Runner, registered: tuple[Path, Json]) -> None:
+    """The drive's F9: `loop_seq.py` wrote `"dexp_max": NaN`, and the browser refused the whole view. Mutation: NaN read
+    as a number and sent on."""
+    d, j = registered
+    run(runner, d, j, "render", {"plan": "frozen:tiny_a1", "draft": 480, "name": "c1"})
+    p = next(d.glob("drafts/**/c1/measure.json"))
+    m = json.loads(p.read_text())
+    p.write_text(json.dumps({**m, "dexp_max": float("nan")}))
+    rows = json.loads((p.parent / "frames.json").read_text())
+    (p.parent / "frames.json").write_text(json.dumps([{**r, "dexp": float("nan")} for r in rows]))
+    for path in ("", "/render/draft/c1", "/timeline?kind=draft&name=c1", "/proposals", "/work"):
+        with urllib.request.urlopen(f"http://127.0.0.1:{client.port}/api/jobs/{j['id']}{path}", timeout=20) as r:
+            v = json.loads(r.read(), parse_constant=pytest.fail)
+    v = client.get(f"/api/jobs/{j['id']}")[1]
+    assert v["candidates"][0]["dexp_max"] is None and v["broken"] == []
+    assert read_json(p)["dexp_max"] is None  # no rule compares with a number that is none
+
+
+def test_no_file_of_the_studio_holds_nan(tmp_path: Path) -> None:
+    write_json(tmp_path / "x.json", {"a": float("nan"), "b": [1.5, float("-inf")]})
+    assert json.loads((tmp_path / "x.json").read_text(), parse_constant=pytest.fail) == {"a": None, "b": [1.5, None]}
+
+
+def test_a_job_with_a_broken_record_opens_and_names_it(
+    runner: Runner, registered: tuple[Path, Json], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mutation: a half-written record or an error of one tile let out, which shuts every other clip of the job."""
+    d, j = registered
+    rec = d / "stages" / "20261227-190000_render"
+    rec.mkdir()
+    (rec / "stage.json").write_text('{"id": "20261227-190000_render", "sta')
+    (d / "stages" / "20261227-190001_render").mkdir()  # a run that starts now has no record yet
+    v = job_view(runner, d, j)
+    why = "The record of the run 20261227-190000_render cannot be read, so the run is left out."
+    assert v["broken"] == [{"what": "stages/20261227-190000_render/stage.json", "why": why}]
+    assert v["stages"][0]["name"] == "import"
+
+    def odd(*_: Any) -> None:
+        raise KeyError("frames")
+
+    monkeypatch.setitem(job_views.TILES["loop"], "render", odd)
+    v = job_view(runner, d, j)
+    assert [b["what"] for b in v["broken"]] == ["stages/20261227-190000_render/stage.json", "stage render"]
+    assert len(v["stages"]) == len(LOOP_STAGES)
+
+
+def test_every_setting_has_a_plain_name() -> None:
+    """What the page prints in place of a key (ruling 5), under the keys that ranges and affects use. Mutation: a flow's
+    `--set` rows or plan keys left out."""
+    for flow in FLOWS:
+        names = called_view(flow)
+        keys = {k for k in [*ranges_view(flow), *affects_view(flow)] if not k.startswith(("items", "joints"))}
+        assert keys <= set(names), keys - set(names)
+        assert all(names.values())
+    assert called_view("pair")["render.anchors"] == "the matched points"
+    assert called_view("loop")["timeline[*].n"] == "the length in frames"

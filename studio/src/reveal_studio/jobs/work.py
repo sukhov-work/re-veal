@@ -15,7 +15,9 @@
 A job without the file behaves as it did before 2026-12-27. The file is written whole through `work.json.part`; a
 read-change-write holds a lock on the job's folder, so two requests, or two servers, never lose one another's change.
 
-A run takes its stage's changes with it (`run_started`): they are in its record then. Two runs are looks and take
+A run takes its stage's changes with it (`run_started`): they are in its record then, under `took`. A run that ends
+without its result gives them back (`run_ended`), and a stage's settings start from its last run that ended well, so a
+value that broke a draft is a change he can still take back. Two runs are looks and take
 nothing: a run of some steps alone (`cut_plan`), since the whole clip does not hold the changes yet, and a preview the
 page started after a changed setting (`preview: true` in its record, server/routes_preview.py), so the changes can
 still be taken back one by one. No stage's settings start from such a run, but for a preview he went on from.
@@ -26,7 +28,6 @@ from __future__ import annotations
 import contextlib
 import copy
 import fcntl
-import json
 import os
 import re
 from collections.abc import Iterator
@@ -35,7 +36,7 @@ from typing import Any
 
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
-from reveal_studio.fs import Json, log, read_json
+from reveal_studio.fs import Json, log, read_json, write_json
 from reveal_studio.jobs.candidates import candidate
 from reveal_studio.jobs.changes import (
     Coerce,
@@ -47,6 +48,7 @@ from reveal_studio.jobs.changes import (
     bad,
     concept_of,
     id_of,
+    index_of,
     key_problem,
     knob_of,
     knob_value,
@@ -65,6 +67,7 @@ from reveal_studio.jobs.changes import (
 from reveal_studio.jobs.plans import VALIDATORS, resolve_plan, save_plan
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import director_plans_of, prep_dir
+from reveal_studio.jobs.takes import looks
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.registry.hints_start import say
 from reveal_studio.registry.recipes import BY_ID, start_of
@@ -72,11 +75,17 @@ from reveal_studio.registry.rulings import knob_hits, plan_hits
 from reveal_studio.registry.signals import signals_for
 
 FILE = "work.json"
+CARDS = "proposals.json"
+"""jobs/proposals.py FILE, whose rows hold the title of each card he applied."""
 PLAN_FLOWS = frozenset(VALIDATORS)
 """The flows whose render reads a plan: the loop, the director and the sequence, whose plan is its list of items."""
-AUTHOR_OF = {"owner": "owner", "marks": "owner", "director": "director", "recipe": "generator"}
+AUTHOR_OF = {"owner": "owner", "marks": "owner", "director": "director", "recipe": "generator", "rule": "generator"}
 """A saved plan's author by who wrote its changes; the marks are his. Changes of more than one author make a plan of the
 owner's: he put them together."""
+
+
+GAVE_BACK = ("failed", "refused", "lost", "cancelled")
+"""The ends of a run that leave no result."""
 
 
 # ------------------------------------------------------------------ the file
@@ -95,10 +104,8 @@ def locked(folder: Path) -> Iterator[None]:
 
 
 def write_whole(p: Path, obj: Json) -> None:
-    """Writes `<name>.part` and renames it, so a reader never sees half a file."""
-    part = p.with_name(p.name + ".part")
-    part.write_text(json.dumps(obj, indent=1))
-    os.replace(part, p)
+    """A file of the working state, written as every record is (fs.py write_json)."""
+    write_json(p, obj)
 
 
 def read_work(d: Path) -> Json:
@@ -156,8 +163,9 @@ class Working:
     # ---- the base
 
     def record_of(self, stage: str) -> Json | None:
-        """The record a stage's settings start from: the one he went on from, else its last run."""
-        mine = [r for r in self.recs if r["stage"] == stage]
+        """The record a stage's settings start from: the one he went on from, else its last run that ended well or
+        still goes on. A run that failed gave its changes back (`run_ended`)."""
+        mine = [r for r in self.recs if r["stage"] == stage and r["state"] not in GAVE_BACK]
         named = self.base["records"].get(stage)
         kept = next((r for r in self.runs if r["id"] == named and r["stage"] == stage), None)
         return kept or (mine[-1] if mine else None)
@@ -308,13 +316,40 @@ def warnings_of(state: Json) -> list[Json]:
     return [dict(h) for h in hits]
 
 
+def _last_runs(d: Path) -> dict[str, Json]:
+    return {r["stage"]: r for r in records(d) if not r.get("part") and not r.get("preview")}
+
+
+def _came_back(change: Json, last: dict[str, Json]) -> Json:
+    """{failed: {record, state, reason}} for a change that the stage's last run took and gave back."""
+    r = last.get(change.get("stage") or "render") or {}
+    if r.get("state") not in GAVE_BACK:
+        return {}
+    same_one = any(address(c) == address(change) and same(c["to"], change["to"]) for c in _took(r))
+    return {"failed": {"record": r["id"], "state": r["state"], "reason": r.get("reason")}} if same_one else {}
+
+
+def _card(change: Json, cards: dict[str, Json]) -> Json:
+    row = cards.get(str(change.get("proposal"))) or {}
+    title = row.get("title") or (row.get("proposal") or {}).get("title")
+    return {"card": title} if title else {}
+
+
+def _took(rec: Json) -> list[Json]:
+    return list((rec.get("took") or {}).get("changes") or [])
+
+
 def work_view(settings: Settings, d: Path, job: Json) -> Json:
     """GET /api/jobs/<id>/work: {base, pending, effective: {plan, knobs, set}, warnings}. A pending row carries its
-    `id`, which `discard` takes."""
+    `id`, which `discard` takes, `failed` when the last run took it and ended without a result, and `card`, the title of
+    the proposal it came from."""
     state = effective(settings, d, job)
+    rows, last = read_work(d)["pending"], _last_runs(d) if (d / FILE).exists() else {}
+    held = read_json(d / CARDS) if any(p.get("proposal") for p in rows) else None
+    cards: dict[str, Json] = (held if isinstance(held, dict) else {}).get("rows") or {}
     return {
         "base": state["base"],
-        "pending": [{"id": id_of(p), **p} for p in read_work(d)["pending"]],
+        "pending": [{"id": id_of(p), **p, **_came_back(p, last), **_card(p, cards)} for p in rows],
         "effective": {k: state[k] for k in ("plan", "knobs", "set")},
         "warnings": warnings_of(state),
     }
@@ -322,13 +357,13 @@ def work_view(settings: Settings, d: Path, job: Json) -> Json:
 
 def work_brief(settings: Settings, d: Path, job: Json) -> Json:
     """The job view's `work`: how many changes wait, and the base. `looks` names the clips that are only looks, the
-    previews and the parts, as `draft:<name>`, and `on` the clip he went on from (`base_on`); each is absent without
-    one."""
+    previews and the parts he did not keep (jobs/takes.py), as `draft:<name>`, and `on` the clip he went on from
+    (`base_on`); each is absent without one."""
     w = Working(settings, d, job)
     out: Json = {"pending": len(w.pending), "base": {**w.base, "plan": w.plan_ref(w.pending)}}
-    made = [r for r in records(d) if r["state"] == "done" and (r.get("part") or r.get("preview"))]
-    if made:
-        out["looks"] = [f"draft:{Path(r['out_final']).name}" for r in made]
+    aside = looks(settings, d)
+    if aside:
+        out["looks"] = [f"{kind}:{name}" for kind, name in aside]
     on = next((r for r in w.runs if r["id"] == w.base["records"].get("render")), None)
     if on:
         kind = "draft" if (on.get("knobs") or {}).get("draft") else "full"
@@ -396,6 +431,10 @@ def _plan_target(w: Working, pending: list[Json], change: Json) -> None:
         raise StudioError("this job has no plan yet: make a first plan, then change it", 409)
     if not toks and not isinstance(change["to"], dict):
         raise bad("a whole plan is a JSON object; it can be replaced, not removed")
+    there, parent = value_at(plan, toks[:-1])
+    odd = isinstance(parent, list) and toks[-1] != "-" and index_of(toks[-1]) is None
+    if toks and (odd or (not there and toks[:-1] != ["effects"])):
+        raise bad(f"the plan holds nothing at {change['path']}")
     why = key_problem(plan, toks) if w.flow == "loop" and change["to"] is not None else None
     if why:
         raise bad(f"{why} ({change['path']})")
@@ -515,7 +554,14 @@ def switch(settings: Settings, d: Path, job: Json, body: Json, coerce: Coerce) -
     `technique`: {job, flow, recipe, opened, marks, stored, missing, note}, where `job` is the one to open, `stored` how
     many start values wait there, `missing` what the recipe still needs from him, and `note` a sentence for him or null.
     A director plan that makes another kind of clip keeps its own values, and the recipe's name does not go on it."""
-    from reveal_studio.jobs.siblings import answer_of, keep_answer, open_sibling, plan_for, pressed  # as in `_place`
+    from reveal_studio.jobs.siblings import (  # as in `_place`
+        answer_of,
+        keep_answer,
+        leads,
+        open_sibling,
+        plan_for,
+        pressed,
+    )
 
     if len(body["changes"]) != 1:
         raise bad("a change of technique stands alone: send the other changes after it")
@@ -532,9 +578,17 @@ def switch(settings: Settings, d: Path, job: Json, body: Json, coerce: Coerce) -
         said: Json = {"job": job["id"], "flow": flow, "recipe": recipe, "opened": False, "marks": None, "note": None}
         said |= _start(settings, d, job, recipe, coerce)
         keep_answer(d, recipe, fit)
+    elif flow == "director" and recipe is not None and not leads(settings, d, job):
+        # his marks make the plan, and there are none: his press is kept here, and no empty job is made
+        said = {"job": job["id"], "flow": flow, "recipe": recipe, "opened": False, "stored": 0, "missing": ["marks"]}
+        said |= {"marks": {"copied": 0, "left": [], "kept": False}, "note": say("cut.needs_marks")}
+        keep_answer(d, recipe, fit)
     else:
         sd, sibling, said = open_sibling(settings, d, job, flow, recipe)
         said |= {"stored": 0, "missing": [], "note": None}
+        before = answer_of(d)
+        if recipe is None and before and BY_ID[before]["flow"] == flow and answer_of(sd) is None:
+            keep_answer(sd, before, pressed(d, job, before))  # he pressed it here, before he painted what it needs
         fits = plan_for(recipe, effective(settings, sd, sibling)) if flow == "director" and recipe else "takes"
         # a job an earlier press opened keeps what he changed there, unless this press names another recipe
         new = said["opened"] or answer_of(sd) != recipe
@@ -587,6 +641,10 @@ def discard(settings: Settings, d: Path, job: Json, body: Json) -> Json:
             rest = [p for p in w.pending if id_of(p) not in keys]
             _still_sound(w, rest)
         write_whole(d / FILE, {"base": w.base, "pending": rest})
+    if any(p["by"] == "recipe" for p in w.pending) and not any(p["by"] == "recipe" for p in rest):
+        from reveal_studio.jobs.siblings import drop_answer  # as in `_place`
+
+        drop_answer(d)
     log(f"{d.name}: {len(w.pending) - len(rest)} pending change(s) discarded, {len(rest)} left")
     return work_view(settings, d, job)
 
@@ -643,14 +701,59 @@ def of_stage(pending: list[Json], stage: str) -> list[Json]:
     return [p for p in pending if p.get("stage") == stage or (p["target"] == "plan" and stage == "render")]
 
 
+def _plan_of_run(job: Json, rec: Json) -> str | None:
+    """The plan a render was started with, for a flow that has plans."""
+    return (rec.get("knobs") or {}).get("plan") if rec["stage"] == "render" and job["flow"] in PLAN_FLOWS else None
+
+
+def takes(d: Path, job: Json, rec: Json) -> Json:
+    """What a run is about to take out of the working state, as `took` in its record: {changes, plan, record}. `plan` is
+    the base plan before it (a chooser names it in `was`), `record` the one he went on from. {} when it takes
+    nothing."""
+    if rec.get("part") or rec.get("preview") or not (d / FILE).exists():
+        return {}
+    work = read_work(d)
+    mine = rec["changes"] if "changes" in rec else of_stage(work["pending"], rec["stage"])
+    held = work["base"]["records"].get(rec["stage"])
+    if not mine and not held:
+        return {}
+    return {"took": {"changes": mine, "plan": rec.get("was") or work["base"]["plan"], "record": held}}
+
+
+def run_ended(d: Path, rec: Json) -> None:
+    """Puts back what a run took when it ends without its result: its changes, before the ones he made meanwhile, and
+    the plan and the record they were applied to. A newer change of the same place wins. Nothing comes back once he went
+    on from another clip or another plan, since the changes were not made there. Called twice, it does the same once."""
+    took, stage = rec.get("took"), rec["stage"]
+    if rec["state"] not in GAVE_BACK or not took:
+        return
+    with locked(d):
+        work = read_work(d)
+        job: Json = read_json(d / "job.json") or {}
+        plan, base = _plan_of_run(job, rec), work["base"]
+        if stage in base["records"] or (plan and base["plan"] not in (plan, took["plan"])):
+            return
+        newer = [address(p) for p in work["pending"]]
+        back = [c for c in took["changes"] if not any(address(c)[: len(n)] == n for n in newer)]
+        if not took["plan"]:  # his first plan: it stays the plan of the job
+            back = [c for c in back if c["target"] != "plan"]
+        elif plan:
+            base["plan"] = took["plan"]
+        if took["record"]:
+            base["records"][stage] = took["record"]
+        work["pending"] = [*back, *work["pending"]]
+        write_whole(d / FILE, work)
+    if back:
+        log(f"{d.name} {rec['id']}: {len(back)} change(s) wait again")
+
+
 def run_started(d: Path, job: Json, rec: Json) -> None:
     """What a run changes in the working state, whoever started it: its stage's pending changes leave, since the record
     holds them now, and a render that names a plan makes it the base. A record with `changes` took those and no others:
     one stored while it was being started stays. A run of a part and a preview change nothing."""
     if rec.get("part") or rec.get("preview"):
         return
-    stage = rec["stage"]
-    plan = (rec.get("knobs") or {}).get("plan") if stage == "render" and job["flow"] in PLAN_FLOWS else None
+    stage, plan = rec["stage"], _plan_of_run(job, rec)
     if not plan and not (d / FILE).exists():
         return
     with locked(d):

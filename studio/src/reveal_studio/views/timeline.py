@@ -47,12 +47,13 @@ from reveal_studio.jobs.store import prep_dir
 from reveal_studio.jobs.work import Working, add_changes, cut_plan, effective, of_stage, read_work, record_of_clip
 from reveal_studio.media import overlays
 from reveal_studio.media.pair import step_series
-from reveal_studio.registry.affects import affects_view
+from reveal_studio.registry.affects import affects_now
 from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.flows import stage_def
 from reveal_studio.registry.ranges import Range, ranges_view
 from reveal_studio.registry.schema import GROUPS, METHODS, PLAN_SCHEMA, element_groups
 from reveal_studio.registry.sequence import PHOTO_FPS
+from reveal_studio.registry.signals import signals_for
 from reveal_studio.runner.argv import coerce
 from reveal_studio.views.base import render_fps
 from reveal_studio.views.director import DEFAULT_END, motion_marks
@@ -516,6 +517,8 @@ def director_clips(s: Scene) -> Json:
         select = _select("render", f"/concepts/{ci}/end_effect", [], list(END_KEYS))
         edit = _window_edit("end_window", w, n)
         items.append(_item("end", "effect", *_span(w, n), "end effect", kind, select, edit=edit, window=w))
+        camera = _camera_item(concept, info, n)
+        items += [camera] if camera else []
     row: Range = {
         "key": "render.seconds",
         "min": round(DIRECTOR_MIN_FRAMES / fps, 3),
@@ -524,6 +527,23 @@ def director_clips(s: Scene) -> Json:
         "source": "",
     }
     return _made(fps, n, _stack(items), marks=marks, length=_seconds_handle(seconds, fps, row))
+
+
+CAMERAS = {"homog": "draws back out of the frame", "sim": "draws back from the light"}
+"""What the camera of a directed clip does, by info.json's `camera`."""
+HOLDS = {"quad": "homog", "rect": "homog", "disc": "sim"}
+"""The camera a concept's container gives its clip (director_render.py `resolve`)."""
+
+
+def _camera_item(concept: Json, info: Json, n: int) -> Json | None:
+    """The camera's own move as a bar: it eases from the first frame to the last one, whatever the beats do. None for a
+    clip whose camera stands still. The plan has no window for it, so the bar has no handle."""
+    kind = info.get("camera") or HOLDS.get(str((concept.get("container") or {}).get("kind")))
+    if kind not in CAMERAS:
+        return None
+    keys = ["end_scale", "parallax_gain", "parallax_gain_A", "parallax_push"]
+    select = _select("render", None, [], keys if kind == "sim" else keys[1:])
+    return _item("camera", "camera", 0, n, "the camera", CAMERAS[kind], select)
 
 
 def _generated(s: Scene, j: int, t: Json, w: list[float], info: Json, n: int) -> list[Json]:
@@ -541,6 +561,7 @@ def _generated(s: Scene, j: int, t: Json, w: list[float], info: Json, n: int) ->
     for i, (path, share) in enumerate(zip(stills, times, strict=True)):
         f = round((w[0] + float(share) * (w[1] - w[0])) * (n - 1))
         mark: Json = {"id": f"g{j}_{i}", "kind": "generated", "a": f, "b": f, "label": Path(path).name, "by": "plan"}
+        mark["frame"] = None  # a place in the plan, not a frame of the clip that he marked
         out.append(mark | {"est": True, "thumb": f"{s.url}/file/{path}" if path in helpers else None})
     return out
 
@@ -744,19 +765,61 @@ def _measure_track(s: Scene, flow: str, c: Json | None, stale: bool) -> Json:
 # ------------------------------------------------------------------ the model
 
 
-def _owner_marks(settings: Settings, d: Path, job: Json, kind: str, name: str, shift: int) -> list[Json]:
+def _same_step(a: Json, b: Json) -> bool:
+    return (a.get("key"), a.get("to"), "to" in a) == (b.get("key"), b.get("to"), "to" in b)
+
+
+def _step_of(i: int, held: list[Json], now: list[Json]) -> int | None:
+    """Where the held plan's step i stands in the plan of now: counted from the front while the steps before it are the
+    same, else from the back; None for a step inside the part that changed."""
+    front = next((k for k, (a, b) in enumerate(zip(held, now, strict=False)) if not _same_step(a, b)), None)
+    front = min(len(held), len(now)) if front is None else front
+    if i < front:
+        return i
+    back = len(now) - (len(held) - i)
+    same = all(_same_step(a, b) for a, b in zip(held[i:], now[max(back, 0) :], strict=False))
+    return back if back >= front and same else None
+
+
+def _stands(f: int, shown: Shown, now: State, frames: int) -> int:
+    """Where frame `f` of the shown clip stands on the timeline that is drawn. The two are one while the timeline is the
+    clip's own. With a change waiting, a loop's frame keeps its place inside its step, and any other clip's its share
+    of the length."""
+    if shown.part is not None:
+        return f + int(shown.part["offset"] or 0)
+    if shown.draws or shown.c is None:
+        return f
+    long = max(int(shown.c.get("frames") or 0), 1)
+    held = plan_steps(shown.held.plan) if shown.held and shown.held.plan and "timeline" in shown.held.plan else []
+    rows = plan_steps(now.plan) if held else []
+    i = next((k for k, r in enumerate(held) if r["a"] <= f < r["a"] + r["n"]), None)
+    j = _step_of(i, [r["st"] for r in held], [r["st"] for r in rows]) if i is not None else None
+    if i is not None and j is not None and rows[j]["n"]:
+        share = (f - held[i]["a"]) / held[i]["n"]
+        return int(rows[j]["a"] + min(int(share * rows[j]["n"] + 1e-9), rows[j]["n"] - 1))
+    return min(round(f * max(frames - 1, 0) / max(long - 1, 1)), max(frames - 1, 0))
+
+
+def _owner_marks(
+    settings: Settings, d: Path, job: Json, kind: str, name: str, stands: Callable[[int], int]
+) -> list[Json]:
     """His marked frames of the shown render, with his note as the label, and the regions he painted on its frames
-    (jobs/marks.py; `kind` `painted`, with the mark's id and colour). `shift` is where the render's first frame stands
-    on the timeline. A region painted on an earlier clip of the same name is left out."""
+    (jobs/marks.py; `kind` `painted`, with the mark's id and colour). `frame` is the clip's own frame, which a press on
+    the mark names; `a` and `b` are where it `stands` on the timeline as drawn. A region painted on an earlier clip of
+    the same name is left out."""
+
+    def at(f: int) -> Json:
+        return {"frame": f, "a": stands(f), "b": stands(f)}
+
     mine = [o for o in owner_frames(d) if o and o.get("name") == name and o.get("kind") == kind]
     noted = [
-        {"id": f"m{o['frame']}", "kind": "mark", "a": o["frame"] + shift, "b": o["frame"] + shift}
+        {"id": f"m{o['frame']}", "kind": "mark", **at(int(o["frame"]))}
         | {"label": o.get("note", ""), "by": o.get("by", "owner"), "est": False, "thumb": None}
         for o in sorted(mine, key=lambda o: int(o["frame"]))
     ]
     painted = [m for m in load_marks(settings, d, job) if not on_photo(m) and not m["stale"]]
     return noted + [
-        {"id": f"p_{m['id']}", "kind": "painted", "a": m["on"]["frame"] + shift, "b": m["on"]["frame"] + shift}
+        {"id": f"p_{m['id']}", "kind": "painted", **at(int(m["on"]["frame"]))}
         | {"label": m["label"], "by": "owner", "est": False, "thumb": None, "mark": m["id"], "colour": m["colour"]}
         for m in painted
         if (m["on"]["kind"], m["on"]["name"]) == (kind, name)
@@ -832,13 +895,18 @@ def _shown(settings: Settings, d: Path, job: Json, kind: str, name: str, now: St
     return Shown(c, held, other=True, go_on=go_on if rec else None)
 
 
+def _class_of(d: Path, job: Json) -> str | None:
+    """The relation's class of a pair's two photos; None while no run read it."""
+    return signals_for(d, job).get("pair_class") if job.get("flow") == "pair" else None
+
+
 def _tracks(s: Scene, flow: str, made: Json, shown: Shown, marks: list[Json]) -> list[Json]:
     lanes = 1 + max((it["lane"] for it in made["items"]), default=0)
     marks = sorted(made["marks"] + marks, key=lambda m: (m["a"], m["id"]))
     return [
         {"id": "clips", "title": "clips", "lanes": lanes, "items": made["items"]},
         {"id": "effects", "title": "effects", "items": made["effects"]},
-        {"id": "marks", "title": "marks", "items": marks},
+        {"id": "marks", "title": "faults", "items": marks},
         _measure_track(s, flow, shown.c, shown.stale) | {"offset": shown.shift},
     ]
 
@@ -858,7 +926,9 @@ def timeline_view(settings: Settings, d: Path, job: Json, kind: str | None = Non
             it["edit"] = _no_edit() | {"go_on": shown.go_on}
             if it.get("curve"):
                 it["curve"]["change"] = None
-    marks = _owner_marks(settings, d, job, kind, name, shown.shift) if kind and name and shown.shift is not None else []
+    marks: list[Json] = []
+    if kind and name and shown.shift is not None:
+        marks = _owner_marks(settings, d, job, kind, name, lambda f: _stands(f, shown, now, made["frames"]))
     return {
         "flow": flow,
         "fps": made["fps"],
@@ -877,7 +947,7 @@ def timeline_view(settings: Settings, d: Path, job: Json, kind: str | None = Non
         "length": None if shown.other else made["length"],
         "ops": list(OPS_OF.get(flow, ())) if now.plan and not shown.other else [],
         "tracks": _tracks(scene, flow, made, shown, marks),
-        "tables": {"ranges": ranges_view(flow), "affects": affects_view(flow)},
+        "tables": {"ranges": ranges_view(flow), "affects": affects_now(flow, now.knobs, _class_of(d, job))},
     }
 
 
@@ -891,6 +961,8 @@ NOTES = {
     "dropped": "Left out, since only the old method reads them: {keys}.",
 }
 """What an op says beside its changes; tests/test_timeline.py runs the prose checker over these."""
+NO_CHANGE = "That would leave a leg from a still to the same still, and it would show nothing. Remove that leg first."
+"""An edit that takes away what stood between two legs, or puts a leg where the next one leads already."""
 REPEATABLE = ("rife", "dissolve", "morph", "repaint", "snap")
 """The methods whose settings name no place in one of the two stills, so a copy may lead to another still."""
 
@@ -910,6 +982,8 @@ def refuse_faults(before: Json, after: Json, stills: int) -> None:
     if "to" not in first and "to" in now_first:  # in the words of who pressed remove
         raise StudioError("the first step has to be a hold: a leg starts from the still that stands before it", 400)
     new = added(plan_problems(before, stills), plan_problems(after, stills))
+    if any("show nothing" in text for _, text in new):
+        raise StudioError(NO_CHANGE, 400, {"problems": new})
     if new:
         raise StudioError("; ".join(f"{text} ({ptr or '/'})" for ptr, text in new), 400, {"problems": new})
 
@@ -933,8 +1007,14 @@ def _still_after(steps: Steps, i: int) -> int:
 def _next_still(steps: Steps, i: int, stills: int) -> int:
     """Where a new leg after step i leads (web/js/plan.js, peAddTr): to the next step's still, and after the last step
     to the first step's, which closes the loop. A leg from a still to itself draws nothing, so it goes one still on."""
-    to = _still_after(steps, i + 1 if i + 1 < len(steps) else 0)
-    return (to + 1) % max(1, stills) if steps and to == _still_after(steps, i) else to
+    cur, to = _still_after(steps, i), _still_after(steps, i + 1 if i + 1 < len(steps) else 0)
+    if steps and to == cur:
+        return (to + 1) % max(1, stills)
+    if i + 1 < len(steps) and "to" in steps[i + 1] and not steps[i + 1].get("through"):
+        # the next step is a leg to that still already: a third still goes between the two, when there is one
+        between = [k % stills for k in range(to + 1, to + stills) if k % stills not in (cur, to)]
+        return between[0] if between else to
+    return to
 
 
 def _add_hold(steps: Steps, i: int | None, args: Json, stills: int) -> Edited:

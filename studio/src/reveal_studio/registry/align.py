@@ -140,7 +140,7 @@ ALIGN_STAGES: list[dict[str, Any]] = [
         "kind": "builtin",
         "optional": False,
         "terminal": None,
-        "what": "Two photos read in place: BEFORE, the earlier one, and AFTER, the later one. Each is a symlink under raw/<pair>/ that keeps its extension, with a sha256. Pick a fixture pair by name or give two paths; the originals are never copied or modified.",
+        "what": "Two photos read in place: BEFORE, the earlier one, and AFTER, the later one. Each is a symlink under raw/<pair>/ that keeps its extension, with a sha256. Pick a fixture pair by name or choose two photos in the file dialog; the originals are never copied or modified.",
         "knobs": [],
     },
     {

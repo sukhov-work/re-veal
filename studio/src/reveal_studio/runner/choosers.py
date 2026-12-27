@@ -91,20 +91,24 @@ class Wait:
 # ------------------------------------------------------------------ one run of the working state
 
 
-def prepare(runner: Runner, d: Path, job: Json, stage: Json, given: Json, *, fresh: bool = False) -> Choice:
+def prepare(
+    runner: Runner, d: Path, job: Json, stage: Json, given: Json, *, fresh: bool = False, prefix: str = ""
+) -> Choice:
     """One run of the stage from the working state: the effective settings (`fresh`: the defaults with the pending
-    changes), then the ones in `given`: `draft`, `name`, and `steps`, the plan's steps to render alone."""
+    changes), then the ones in `given`: `draft`, `name`, and `steps`, the plan's steps to render alone. `prefix` stands
+    before the free name a run without one takes."""
     state = effective(runner.settings, d, job, fresh)
     declared = {k["key"] for k in stage["knobs"]}
     if stage["kind"] != "script" or stage["name"] == "page":
         raise StudioError(f"the {stage['name']} stage is not started here", 400)
     if given.get("draft") and "draft" not in declared:
         raise StudioError(f"the {stage['title']} has no draft size: leave `draft` out", 400)
-    knobs: Json = {**state["knobs"].get(stage["name"], {}), "draft": 0, "name": ""}
+    pending = of_stage(read_work(d)["pending"], stage["name"])
+    typed = next((p["to"] for p in pending if p.get("key") == "name"), "")
+    knobs: Json = {**state["knobs"].get(stage["name"], {}), "draft": 0, "name": typed}
     knobs |= {k: v for k, v in given.items() if k != "steps" and v is not None}
     knobs = {k: v for k, v in knobs.items() if k in declared}
-    pending = of_stage(read_work(d)["pending"], stage["name"])
-    extra: Json = {"changes": pending}
+    extra: Json = {"changes": pending, "was": state["base"]["plan"]}
     saved: Path | None = None
     if given.get("steps") is not None:
         if stage["name"] != "render":
@@ -120,7 +124,7 @@ def prepare(runner: Runner, d: Path, job: Json, stage: Json, given: Json, *, fre
     try:
         knobs = coerce(stage, knobs)
         if stage["name"] in NAMED and not knobs.get("name"):
-            knobs["name"] = free_run_name(runner, d, job, stage, knobs)
+            knobs["name"] = free_run_name(runner, d, job, stage, knobs, prefix)
     except StudioError:
         drop(saved)
         raise
@@ -142,11 +146,36 @@ def start(runner: Runner, d: Path, job: Json, stage: Json, choice: Choice, extra
         raise
 
 
-def free_run_name(runner: Runner, d: Path, job: Json, stage: Json, knobs: Json) -> str:
+def run_now(
+    runner: Runner, d: Path, job: Json, stage: Json, given: Json, extra: Json | None = None, fresh: bool = False
+) -> Json:
+    """One press on a run of the working state: `prepare` and `start` under the job's start lock. A second press for a
+    run that goes on with the same settings is refused; a chain's step is none, and takes a free name beside it."""
+    with runner.starting(d):
+        choice = prepare(runner, d, job, stage, given, fresh=fresh)
+        twin = None if given.get("name") or choice.extra.get("part") else _twin(d, stage, choice.knobs)
+        if twin is not None:
+            drop(choice.saved)
+            raise StudioError(f"this run goes on already ({twin['id']})", 409, {"record": twin["id"]})
+        return start(runner, d, job, stage, choice, extra)
+
+
+def _twin(d: Path, stage: Json, knobs: Json) -> Json | None:
+    """The run of these very settings, its name aside, that has not ended yet; a look (a preview, a part) is none."""
+
+    def bare(k: Json) -> Json:
+        return {x: v for x, v in k.items() if x != "name"}
+
+    live = [r for r in records(d) if r["stage"] == stage["name"] and r["state"] in ("running", "cancelling")]
+    return next((r for r in live if not (r.get("preview") or r.get("part")) and bare(r["knobs"]) == bare(knobs)), None)
+
+
+def free_run_name(runner: Runner, d: Path, job: Json, stage: Json, knobs: Json, prefix: str = "") -> str:
     """The run's name when nobody typed one: empty while the script's own default is free, else default_2, default_3.
     A director's render carries a tag, so it takes v2, v3 (js/director.js dTagFor). The stage's own argv says where a
-    name lands, so no rule of a flow is written twice."""
-    live = {r.get("out_final") for r in records(d) if r["state"] in ("running", "cancelling")}
+    name lands, so no rule of a flow is written twice. With a `prefix` (a preview's) the name is never empty, and one
+    that any run of the job had is taken: an old preview is cleared, and the browser may still hold its pictures."""
+    live = {r.get("out_final") for r in records(d) if prefix or r["state"] in ("running", "cancelling")}
 
     def lands(name: str) -> tuple[str, bool]:
         at = {**knobs, "name": name}
@@ -154,9 +183,12 @@ def free_run_name(runner: Runner, d: Path, job: Json, stage: Json, knobs: Json) 
         return out.name, out.exists() or rel(out, runner.settings.root) in live
 
     base, taken = lands("")
-    if not taken:
+    if not taken and not prefix:
         return ""
     base = base.removeprefix(FINISH_PREFIX) if stage["name"] == "finish" else base
+    base = f"{prefix}{base}"[:53]
+    if prefix and not lands(base)[1]:
+        return base
     names = (f"v{k}" if job["flow"] == "director" else f"{base[: 53 - len(str(k))]}_{k}" for k in itertools.count(2))
     return next(n for n in names if not lands(n)[1])
 

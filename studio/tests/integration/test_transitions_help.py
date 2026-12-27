@@ -63,15 +63,30 @@ def test_the_choices_are_the_clis() -> None:
         assert m.group(1).split(",") == knobs()[key]["choices"], flag
 
 
-def test_the_registry_copies_the_help_sentences() -> None:
-    """A knob's sentence starts with the CLI's own where the help has one. Mutation: a sentence reworded away from the
-    help (the hint then says something the script does not) turns this red."""
+SAID = {
+    "--color": "color path strength 0..1",
+    "--warp": "geometric warp amount 0..1",
+    "--max-long": "cap the canvas long edge (0 = native)",
+    "--canvas": "canvas aspect: finish = the AFTER photo's ratio (default); common = the smaller width and "
+    "height of the two",
+    "--anchors": '"ax,ay,bx,by;..." canvas pixels, A -> B, >= 3 pairs',
+    "--anchor-falloff": "anchors: fade the anchored field to zero at the canvas border over this fraction of the "
+    "short edge (default 0.45; 0 = the plain MLS field, whose frame edge shows; T16)",
+    "--class": "force the pair class",
+    "--camera": "class B camera move: flat = the pan-and-zoom as is; ramp = near content (bottom rows) moves more, "
+    "no model; model = the same from Depth Anything V2 Small (needs `transitions.py warmup` once)",
+    "--zoom": "class B zoom fraction per frame, clamped to [0.02, 0.5]",
+}
+"""The tool's own sentences on 2026-12-27, when the page's were written anew in plain words (registry/pair.py)."""
+
+
+def test_the_help_still_says_what_the_plain_sentences_were_written_from() -> None:
+    """The page says each setting in plain words since 2026-12-27 (the critique's finding 7), so the two texts are held
+    apart: a help that changed turns this red, and the sentence in registry/pair.py is then read again beside it.
+    Mutation: a word of the tool's help changed."""
     flags = help_flags(help_text())
-    for key, k in knobs().items():
-        said = flags.get(str(k["flag"])) if k["flag"] else None
-        if said:
-            assert " ".join(str(k["what"]).split()).startswith(said), key
-    assert " ".join(str(knobs()["max_long"]["what"]).split()).startswith(flags["--max-long"])
+    assert {f: said for f, said in flags.items() if said and f in SAID} == SAID
+    assert {str(k["flag"]) for k in knobs().values() if k["flag"] and flags.get(str(k["flag"]))} <= set(SAID)
 
 
 def test_the_defaults_and_the_ranges_are_the_tools() -> None:

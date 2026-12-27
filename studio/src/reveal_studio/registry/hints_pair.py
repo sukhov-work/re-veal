@@ -17,24 +17,15 @@ B = "b_pair_research.md Part 1"
 HINTS: dict[str, dict[str, Any]] = {
     # the new-job form in the rail
     "control.pair_new_job": H(
-        "Opens the form for a new pair job: a fixture pair by name, or two photo paths, A the start and B the finish. Each photo is linked under raw/<pair>/ with its sha256; nothing is copied."
+        "Turns one photo into another. Choose photo A, the start, and photo B, the finish, in the file dialog, or a pair of the catalogue. The photos are read where they are and never changed."
     ),
     "control.pair_fixture": H(
         "A pair from fixtures/: <name>_S.<ext> is A and <name>_F.<ext> is B, the first file of each in name order. The pair's name becomes the job's name.",
         source="jobs/store.py fixture_photos",
     ),
-    "control.pair_photo_a": H(
-        "Photo A, the start (BEFORE): a path, absolute or relative to the repo root. transitions.py reads JPEG, PNG, WebP, TIFF, BMP, HEIC and the camera raws DNG and ARW.",
-        source="transitions.py:269-323",
-    ),
-    "control.pair_photo_b": H(
-        "Photo B, the finish (AFTER): a path, absolute or relative to the repo root. The canvas takes B's aspect by default (the render's canvas knob).",
-        source="transitions.py:269-323",
-    ),
     "control.pair_name": H(
         "The pair's name: letters, digits, dash and underscore. Empty takes the fixture's name, or the two file names joined. The renders go under <name>/ and drafts/<name>/."
     ),
-    "control.pair_create": H("Makes the job: links the two photos, hashes them, and opens the job on its import."),
     # the panels' controls
     "control.pair_relation_run": H(
         "Runs transitions.py pair on A and B at 1920 px for three frames (about 2 s on this laptop): the class, the method and the correspondence it reports. A rerun replaces relation/.",
@@ -100,11 +91,11 @@ HINTS: dict[str, dict[str, Any]] = {
         stage="grades",
     ),
     "control.pair_grade_save": H(
-        "Saves the picks file (picks/director_picks_<stamp>.json, the director rounds' shape) and the round's grade. The next round's first full render waits for it.",
+        "Saves the picks file (picks/director_picks_<stamp>.json, the director rounds' shape) and the round's grade. The next render does not wait for it.",
         stage="grades",
     ),
     "control.pair_grade_skip": H(
-        "Leaves the round without a grade, so the next round's first full render may start. The bar asks once before it does.",
+        "Leaves the round without a grade, and it takes none after that. The bar asks once before it does.",
         stage="grades",
     ),
     # the relation panel

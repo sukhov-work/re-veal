@@ -6,6 +6,7 @@ The mutations applied to a copy on 2026-12-27 are named in the report e_b2b_firs
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,7 +21,7 @@ from reveal_studio.jobs.store import create_director_job, create_job, create_pai
 from reveal_studio.registry.hints import HINTS
 from reveal_studio.registry.hints_start import say
 from reveal_studio.registry.recipes import RECIPES
-from reveal_studio.runner import first_cut
+from reveal_studio.runner import first_cut, tables
 from reveal_studio.runner.argv import coerce
 from reveal_studio.runner.process import Runner
 from reveal_studio.views.align import SUBJECT_FLOOR
@@ -139,11 +140,14 @@ def test_the_marks_name_the_recipe_of_the_plan_they_make(
     """He pressed one light onto another and painted a window: the plan is a window's. Mutation: the press named over
     the recipe his marks decided."""
     monkeypatch.setenv("FAKE_REFUSE", "align")
+    sha = [i["sha256"] for i in pair[1]["inputs"]]
+    rows = [{**m, "image": {"sha256": sha["AB".index(m["side"])], "w": 64, "h": 48}} for m in WINDOW_MARKS]
+    paint(pair[0], *({**m, "mask": f"marks/{m['id']}_r1.png"} for m in rows))
+    for m in rows:
+        (pair[0] / f"marks/{m['id']}_r1.png").write_bytes(b"a mask")
     got = turn(settings, pair, "director", "light_onto_light")
     sd = find_job(settings, got["job"])
     at = sd, read_json(sd / "job.json")
-    sha = [i["sha256"] for i in pair[1]["inputs"]]
-    paint(sd, *({**m, "image": {"sha256": sha["AB".index(m["side"])], "w": 64, "h": 48}} for m in WINDOW_MARKS))
     cut(runner, at)
     assert ended(sd)["state"] == "done"
     assert first_cut.choice_view(*at)["now"]["recipe"] == "through_the_window"
@@ -171,6 +175,7 @@ def test_the_reason_goes_with_the_press(settings: Settings, runner: Runner, pair
     monkeypatch.setenv("FAKE_REFUSE", "align")
     cut(runner, pair)
     ended(pair[0])
+    write_marks(pair[0], *(mark(*pair, f"m{i + 1}", i, "red") for i in (0, 1)))
     got = turn(settings, pair, "director", "through_the_window")
     sd = find_job(settings, got["job"])
     now = first_cut.choice_view(sd, read_json(sd / "job.json"))["now"]
@@ -540,3 +545,78 @@ def test_the_first_cut_over_http(client: Client, settings: Settings, fixture_pai
     assert client.post(f"{base}/chain", {"kind": "first_cut"})[0] == 202
     wait_for(lambda: client.get(base)[1]["chain"]["state"] == "done")
     assert client.get(f"{base}/choice")[1]["now"]["title"] == "Flow morph"
+
+
+# ------------------------------------------------------------------ a second job only with a plan (2026-12-27)
+
+
+def test_a_recipe_without_marks_opens_no_empty_job(settings: Settings, runner: Runner, pair: Job) -> None:
+    """The critique's finding 4: a press on "One light becomes the other" opened a second job that asked him the same
+    again. His press is kept here with its question, and the marks he then paints lead on. Mutation: the sibling opened
+    whatever the marks say, or the press forgotten."""
+    cut(runner, pair)
+    ended(pair[0])
+    n = len(job_dirs(settings))
+    got = turn(settings, pair, "director", "light_onto_light")
+    assert (got["job"], got["opened"], got["missing"]) == (pair[1]["id"], False, ["marks"]) and got["note"]
+    assert len(job_dirs(settings)) == n
+    now = first_cut.choice_view(*pair)["now"]
+    assert (now["recipe"], now["here"], now["missing"]) == ("light_onto_light", False, ["marks"])
+    assert now["asks"].endswith("?") and all(any(ch.isdigit() for ch in c) for c in now["measured"])
+    write_marks(pair[0], *(mark(*pair, f"m{i + 1}", i, "red") for i in (0, 1)))
+    now = first_cut.choice_view(*pair)["now"]
+    assert (now["missing"], now["asks"]) == ([], None)  # his marks answered the question
+    direct = turn(settings, pair, "director", by="marks")  # "make a directed clip from these marks" names no recipe
+    assert direct["opened"] and siblings.answer_of(find_job(settings, direct["job"])) == "light_onto_light"
+    assert turn(settings, pair, "director", "light_onto_light")["job"] == direct["job"]
+
+
+def test_marks_that_decide_no_plan_leave_no_job(
+    client: Client, settings: Settings, runner: Runner, pair: Job, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Row 17 of the follow-ups: two painted men gave no plan and an empty director job in the list. Mutation: the job
+    left there, one of an earlier press taken away, or the job for the director's own plan refused."""
+    d, j = pair
+    write_marks(d, *(mark(d, j, f"m{i + 1}", i, "red") for i in (0, 1)))
+    said: Json = {"plan": None, "why": "neither is a window"}
+    monkeypatch.setattr(tables, "ensure_tables", lambda *_: SimpleNamespace(doc={}))
+    monkeypatch.setattr(tables, "decide", lambda *_: said)
+    body = {"changes": [{"target": "technique", "to": {"flow": "director"}}], "by": "marks"}
+    n, url = len(job_dirs(settings)), f"/api/jobs/{j['id']}/work/changes"
+    code, got, _ = client.post(url, body)
+    assert (code, got["undecided"], len(job_dirs(settings))) == (409, True, n), got
+    assert got["error"] == "your marks do not decide a plan alone: neither is a window"
+    said["plan"] = {"a": "plan"}
+    code, got, _ = client.post(url, body)
+    assert code == 200 and got["technique"]["opened"] and len(job_dirs(settings)) == n + 1
+    said["plan"] = None
+    assert client.post(url, body)[0] == 200 and len(job_dirs(settings)) == n + 1  # it is there from before
+    alone = create_pair_job(settings, a=j["inputs"][0]["path"], b=j["inputs"][1]["path"], seq="alone")
+    code, got, _ = client.post(f"/api/jobs/{alone['id']}/work/changes", {**body, "by": "owner"})
+    assert code == 200 and got["technique"]["opened"]  # "let the director plan it": Claude writes into that job
+
+
+def test_a_discarded_recipe_is_named_no_more(settings: Settings, runner: Runner, pair: Job) -> None:
+    """The drive's F11. Mutation: the answer left in choice.json when its start values are taken back."""
+    related(settings)
+    cut(runner, pair)
+    ended(pair[0])
+    made = first_cut.choice_view(*pair)["now"]["recipe"]
+    turn(settings, pair, "pair", "repaint_in_place")
+    assert first_cut.choice_view(*pair)["now"]["recipe"] == "repaint_in_place" != made
+    ids = [p["id"] for p in wk.work_view(settings, *pair)["pending"]]
+    wk.discard(settings, *pair, {"keys": ids[:1]})
+    assert first_cut.choice_view(*pair)["now"]["recipe"] == "repaint_in_place"
+    wk.discard(settings, *pair, {"all": True})
+    assert first_cut.choice_view(*pair)["now"]["recipe"] == made
+
+
+def test_a_reason_written_before_loses_what_nobody_measured(settings: Settings, runner: Runner, pair: Job) -> None:
+    """A job of this afternoon holds the old sentence in choice.json. Mutation: the kept row shown as it is."""
+    cut(runner, pair)
+    ended(pair[0])
+    old: Json = {"recipe": "light_onto_light", "title": "x", "flow": "director", "status": "ACCEPTED", "level": "named"}
+    old |= {"why": "0 matched points; both photos show a light of like size", "caution": None, "asks": None}
+    write_json(pair[0] / "choice.json", {"answer": "light_onto_light", "fit": {**old, "missing": []}, "at": "2099"})
+    now = first_cut.choice_view(*pair)["now"]
+    assert "like size" not in now["why"] and now["asks"] and now["measured"]

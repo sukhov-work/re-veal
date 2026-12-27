@@ -220,7 +220,10 @@ def test_the_rail_rows_and_the_rounds_are_the_snapshot(snap: Json) -> None:
     """Mutation: open_round writing another key or order into round.json, page.md5 elsewhere than beside the page, or
     the rail row reading another field, turns this red."""
     for job in ("fresh", "full", "stale"):
-        assert snap[job]["row"] == EXPECTED[job]["row"], job
+        row = dict(snap[job]["row"])
+        since = {k: row.pop(k) for k in ("hidden", "drive", "kept", "thumb")}  # 2026-12-27, tests/test_takes.py
+        assert (since["hidden"], since["drive"], since["kept"]) == (False, False, None) and since["thumb"], job
+        assert row == EXPECTED[job]["row"], job
         assert snap[job]["rounds"] == EXPECTED[job]["rounds"], job
     assert snap["page_md5_beside_the_page"] is True
     assert snap["round_files"] == EXPECTED["round_files"]
@@ -644,7 +647,7 @@ EXPECTED: Json = {
             "5b042f522f741d93",
             "82fde4229a120ddc",
             "f0008b0ceb58fca5",
-            "54324428ce4e16c3",
+            "41b49f016a042c61",
         ],
         "row": {
             "id": "loop_fresh_<stamp>",
@@ -924,7 +927,7 @@ EXPECTED: Json = {
             "5b042f522f741d93",
             "82fde4229a120ddc",
             "f0008b0ceb58fca5",
-            "54324428ce4e16c3",
+            "41b49f016a042c61",
         ],
         "row": {
             "id": "loop_tiny_<stamp>",
@@ -1250,7 +1253,7 @@ EXPECTED: Json = {
             "5b042f522f741d93",
             "82fde4229a120ddc",
             "f0008b0ceb58fca5",
-            "54324428ce4e16c3",
+            "41b49f016a042c61",
         ],
         "row": {
             "id": "loop_tiny_<stamp>",

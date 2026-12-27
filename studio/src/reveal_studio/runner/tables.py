@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -36,8 +37,9 @@ from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, md5_file, now_iso, read_json, rel, sha256_file, write_json
 from reveal_studio.jobs.marks_plan import decide
 from reveal_studio.jobs.plans import save_plan
-from reveal_studio.jobs.store import TABLES, by_path, table_photo
-from reveal_studio.jobs.work import free_name, plan_names
+from reveal_studio.jobs.siblings import answer_of
+from reveal_studio.jobs.store import TABLES, by_path, load_job, table_photo
+from reveal_studio.jobs.work import effective, free_name, plan_names
 from reveal_studio.runner.argv import script_rel
 
 SCRIPT = "marks_to_layers"
@@ -236,13 +238,35 @@ def tables_for(settings: Settings, d: Path, job: Json, concept: Json, table: Jso
     return ensure_tables(settings, d, job) if named and max(named) > _highest(settings, job) else None
 
 
+def settled(settings: Settings, view: Json, by: str) -> None:
+    """After a change of technique that made a directed job for a recipe or for his marks: 409 when the marks decide no
+    plan, and the job, a minute old at most and empty, goes again (`_followups.md` row 17). A job made for the
+    director's own plan stays, since Claude writes into it. `view` is what jobs/work.py `switch` answered."""
+    t = view.get("technique") or {}
+    if t.get("flow") != "director" or not t.get("opened") or not (t.get("recipe") or by == "marks"):
+        return
+    d, job = load_job(settings, t["job"])
+    if effective(settings, d, job)["plan"] is not None:
+        return
+    try:
+        if not (d / MARKS).is_file():
+            raise StudioError("you have marked nothing yet: paint what becomes what on the two photos", 409)
+        got = decide(ensure_tables(settings, d, job).doc, answer_of(d))
+        if got["plan"] is None:
+            raise StudioError(f"your marks do not decide a plan alone: {got['why']}", 409, {"undecided": True})
+    except StudioError:
+        shutil.rmtree(d)
+        log(f"{d.name}: taken back, the marks decide no plan")
+        raise
+
+
 def plan_from_marks(settings: Settings, d: Path, job: Json, name: str | None = None) -> Json:
     """Saves the plan his marks decide: {name, ref, path, recipe, title, why, used, left, notes, words}. Marks that
     decide nothing are a 409 with the reason; the director's own run is the way on then."""
     if not (d / MARKS).is_file():
         raise StudioError("you have marked nothing yet: paint what becomes what on the two photos", 409)
     tables = ensure_tables(settings, d, job)
-    got = decide(tables.doc)
+    got = decide(tables.doc, answer_of(d))
     if got["plan"] is None:
         raise StudioError(f"your marks do not decide a plan alone: {got['why']}", 409, {"undecided": True})
     named = name or free_name(got["recipe"], plan_names(d))

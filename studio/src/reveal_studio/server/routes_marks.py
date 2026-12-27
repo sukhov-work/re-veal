@@ -2,7 +2,8 @@
 
 GET  /api/jobs/<id>/marks                  the marks, the colours, the meanings, and each photo's size and visible part
 POST /api/jobs/<id>/marks                  a stroke: {on, size, colour, label, meaning, tool, strokes: [{pts, r, not}],
-                                           mark, engine, tolerance} -> {mark, marks}; 201 for a new mark, 200 when
+                                           mark, engine, tolerance} -> {mark, too_much, marks};
+                                           201 for a new mark, 200 when
                                            `mark` names the one it goes on with; {mark, drop_last: true} takes the
                                            last stroke back
 POST /api/jobs/<id>/marks/<mid>            {label, meaning, colour} -> {mark, marks}
@@ -39,7 +40,8 @@ def post_marks(h: Handler, m: re.Match[str], body: Json) -> None:
     s = h.app.settings
     d, job = load_job(s, m.group(1))
     row = save_mark(s, d, job, body, lambda c: frames_dir(d, c))
-    h._send(200 if body.get("mark") else 201, {"mark": row, "marks": load(s, d, job)})
+    answer = {"mark": row, "too_much": row["too_much"], "marks": load(s, d, job)}
+    h._send(200 if body.get("mark") else 201, answer)
 
 
 def post_mark_edit(h: Handler, m: re.Match[str], body: Json) -> None:

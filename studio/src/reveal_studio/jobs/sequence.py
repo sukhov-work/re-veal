@@ -31,7 +31,7 @@ from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, now_iso, read_json, rel, sha256_file, write_json
 from reveal_studio.jobs.candidates import candidates
 from reveal_studio.jobs.records import records
-from reveal_studio.jobs.store import PHOTO_EXTS, _job_dir, find_job, slug
+from reveal_studio.jobs.store import PHOTO_EXTS, _job_dir, find_job, save_job, slug
 from reveal_studio.jobs.work import locked
 from reveal_studio.registry.hints_sequence import say
 from reveal_studio.registry.schema import NAME_RE
@@ -145,7 +145,7 @@ def create_sequence_job(settings: Settings, files: Any, seq: str | None = None) 
         "inputs": list({r["link"]: r for r in rows}.values()),
         "adopted": False,
     }
-    write_json(d / "job.json", job)
+    save_job(settings, d, job)
     from reveal_studio.jobs.plans import save_plan  # it reads this flow's validator from the registry
 
     plan = {"canvas": {"like": None}, "items": items, "joints": {}}

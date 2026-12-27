@@ -4,6 +4,8 @@ two photos (2026-12-27).
 
   benchmarks/runs/<date>/studio/<job_id>/
     job.json                 {id, flow, created, ui_version, root, seq, inputs: [{name, path, sha256, bytes}], adopted}
+                             (`drive`: a drive's server made it)
+    shelf.json               whether he put the job away; absent until he did
                              (every flow writes `seq`: the sequence, or the pair's name; the inputs of a two-photo
                              flow carry `role` A or B and keep their extension in the link)
     raw/<seq>/<nn>.jpg       symlinks to the originals in capture order (a new job; `prep` reads this folder)
@@ -29,6 +31,7 @@ under tables/current.
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
 import shutil
@@ -49,9 +52,10 @@ def studio_dir(settings: Settings, date: str | None = None) -> Path:
 
 
 def job_dirs(settings: Settings) -> list[Path]:
-    """Every job folder of every date, oldest first by `created`."""
+    """Every job folder of every date, oldest first: by `created`, then by the id, so two jobs of one instant stand in
+    one order on every system (a folder's own listing has another order on Linux than on a Mac)."""
     out = [jj.parent for jj in settings.runs.glob("*/studio/*/job.json")]
-    return sorted(out, key=lambda d: (read_json(d / "job.json", {}) or {}).get("created", ""))
+    return sorted(out, key=lambda d: (str((read_json(d / "job.json") or {}).get("created") or ""), d.name))
 
 
 def find_job(settings: Settings, jid: str) -> Path:
@@ -134,6 +138,33 @@ def _job_dir(settings: Settings, flow: str, seq: str) -> tuple[str, Path]:
             jid = f"{base}_{k}"
 
 
+def save_job(settings: Settings, d: Path, job: Json) -> None:
+    """A new job's job.json. `created` is written here, to the microsecond, since the list of jobs is in its order and
+    a script makes several in one millisecond. A drive's server marks the jobs it makes (config.py ENV_DRIVE)."""
+    job["created"] = dt.datetime.now().isoformat(timespec="microseconds")
+    if settings.drive:
+        job["drive"] = True
+    write_json(d / "job.json", job)
+
+
+SHELF = "shelf.json"
+"""{"hidden": bool, "at"}: his word on whether the job stands in the list. Without the file a drive's job is put away
+from the start and every other one is shown."""
+
+
+def is_hidden(d: Path, job: Json) -> bool:
+    said = read_json(d / SHELF)
+    return bool(said["hidden"]) if isinstance(said, dict) and "hidden" in said else bool(job.get("drive"))
+
+
+def put_away(d: Path, hidden: Any) -> None:
+    """POST hide: puts the job away or brings it back. Nothing of the job is changed or deleted."""
+    if not isinstance(hidden, bool):
+        raise StudioError("hidden is true or false", 400, {"field": "hidden"})
+    write_json(d / SHELF, {"hidden": hidden, "at": now_iso()})
+    log(f"{d.name}: {'put away' if hidden else 'back in the list'}")
+
+
 def adopt_loop_job(settings: Settings, adopt: str, seq: str | None) -> Json:
     """A run folder made before the studio (benchmarks/runs/<date>/<run>) as a loop job: its page becomes round 1."""
     flow = "loop"
@@ -170,7 +201,7 @@ def adopt_loop_job(settings: Settings, adopt: str, seq: str | None) -> Json:
         "adopted": True,
         "adopted_from": rel(root, settings.root),
     }
-    write_json(d / "job.json", job)
+    save_job(settings, d, job)
     page = root / "index.html"
     if page.exists():
         md5v = md5_file(page)
@@ -252,7 +283,7 @@ def create_loop_job(settings: Settings, folder: str | None, seq: str | None) -> 
         "adopted": False,
         "source_folder": str(src),
     }
-    write_json(d / "job.json", job)
+    save_job(settings, d, job)
     log(f"job {jid}: {len(stills)} stills of {src} linked under {rel(raw, settings.root)}")
     return job
 
@@ -367,7 +398,7 @@ def create_pair_job(
         "fixture": fixture or None,
         "adopted": False,
     }
-    write_json(d / "job.json", job)
+    save_job(settings, d, job)
     log(f"job {jid}: photos {photos[0].name} and {photos[1].name} linked under {rel(raw, settings.root)}")
     return job
 
@@ -479,7 +510,7 @@ def _director_by_path(settings: Settings, a: str | None, b: str | None, seq: str
         "helpers": [],
         "adopted": False,
     }
-    write_json(d / "job.json", job)
+    save_job(settings, d, job)
     log(f"job {jid}: photos {photos[0].name} and {photos[1].name}, no plan and no table yet")
     return job
 
@@ -536,6 +567,6 @@ def create_director_job(
         "helpers": helpers,
         "adopted": False,
     }
-    write_json(d / "job.json", job)
+    save_job(settings, d, job)
     log(f"job {jid}: the pair {pair} ({len(plans)} plans, {len(helpers)} helper files) under {rel(d, settings.root)}")
     return job

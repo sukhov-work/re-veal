@@ -11,22 +11,27 @@ server that runs it (`server_pid`, `server_started`): another server leaves it a
 over once it is gone (backlog T88, T119).
 
 A run that starts takes its stage's pending changes out of the job's working state (jobs/work.py `run_started`), whoever
-started it. A run that ended moves the job's chain on (runner/chain.py), after its record is written and outside the
-state lock.
+started it, and one that ends without its result puts them back (`run_ended`). A run that ended moves the job's chain on
+(runner/chain.py), after its record is written and outside the state lock.
+
+Locks, in the order a thread may take them: the chain's (`<job>/stages`), the start's (`<job>/cache`, `starting`), a
+record's (`_writing`: this server's own lock, then the record's folder), the working state's (`<job>`). All but the
+first half of `_writing` hold between servers too.
 """
 
 from __future__ import annotations
 
 import contextlib
 import datetime as dt
-import fcntl
 import fnmatch
+import itertools
 import os
 import shutil
 import signal
 import subprocess
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 from reveal_studio.config import Settings
@@ -50,7 +55,8 @@ from reveal_studio.jobs.plans import run_warnings
 from reveal_studio.jobs.records import outputs_of, progress_of, record_dir, records
 from reveal_studio.jobs.rounds import open_round
 from reveal_studio.jobs.store import job_dirs
-from reveal_studio.jobs.work import run_started
+from reveal_studio.jobs.takes import clear_previews, same_picture
+from reveal_studio.jobs.work import locked, run_ended, run_started, takes
 from reveal_studio.registry.flows import identity_of
 from reveal_studio.runner import chain
 from reveal_studio.runner.argv import ScriptFlags, argv_for, coerce
@@ -131,6 +137,19 @@ def copied_anyway(settings: Settings, rec: Json) -> str:
     return f"; the copy had finished: both photos are in fixtures/ as {name}, and no request for their row was written"
 
 
+def _new_record(d: Path, stage: str) -> Path:
+    """The run's own folder under stages/, made here: <stamp>_<stage>, then _2, _3 while another run holds the name."""
+    base = f"{stamp()}_{stage}"
+    for k in itertools.count(1):
+        p = d / "stages" / (base if k == 1 else f"{base}_{k}")
+        try:
+            p.mkdir(parents=True)
+            return p
+        except FileExistsError:
+            continue
+    raise AssertionError  # the count has no end
+
+
 def ungraded_round(d: Path, stage: str, knobs: Json) -> list[Json]:
     """The warning of a full render that starts while the last round has no grade: one row {text, key, round}, which the
     page shows as a chip. Until 2026-12-27 it was a refusal (a new round's first full render waited for the words). The
@@ -169,13 +188,42 @@ class Runner:
         self.left: set[tuple[str, str]] = set()
         self.state_lock = threading.Lock()
         self.me = (os.getpid(), started_at(os.getpid()))
+        self._starts = threading.local()
 
     progress_of = staticmethod(progress_of)
 
     def _rel(self, p: Path) -> str:
         return rel(p, self.settings.root)
 
+    @contextlib.contextmanager
+    def starting(self, d: Path) -> Iterator[None]:
+        """One start at a time in a job, between threads and servers: whoever picks a free name holds this until the
+        run's record is on disk, so two runs never write into one `.part` folder. The thread that holds it may enter
+        again. cache/ is what is locked, because the chain and the working state hold the job's other two folders."""
+        held: set[str] = self._starts.__dict__.setdefault("held", set())
+        if str(d) in held:
+            yield
+            return
+        (d / "cache").mkdir(exist_ok=True)
+        with locked(d / "cache"):
+            held.add(str(d))
+            try:
+                yield
+            finally:
+                held.discard(str(d))
+
+    @contextlib.contextmanager
+    def _writing(self, rec_dir: Path) -> Iterator[None]:
+        """Holds a record while it is read and written: between this server's threads, and between servers. Two that
+        saw one run end then finish it one after the other, and the second one finds it finished."""
+        with self.state_lock, locked(rec_dir):
+            yield
+
     def start_stage(self, d: Path, job: Json, stage: Json, knobs: Json | None, extra: Json | None = None) -> Json:
+        with self.starting(d):
+            return self._start_stage(d, job, stage, knobs, extra)
+
+    def _start_stage(self, d: Path, job: Json, stage: Json, knobs: Json | None, extra: Json | None = None) -> Json:
         """Starts one run of a script stage into a new record; refuses (409) what the gates refuse. `extra` adds keys to
         the record before its first write: `changes` (the pending changes this run took), `part` (it renders some steps
         of a plan alone; `knobs` then names the whole plan, so the next run starts from that one) and `chain` (the
@@ -187,14 +235,8 @@ class Runner:
             busy = [r["id"] for r in records(d) if r["state"] in ("running", "cancelling")]
             if busy:
                 raise StudioError(f"the registration waits: {', '.join(busy)} still read the prep", 409)
-        rid = f"{stamp()}_{stage['name']}"
-        rec_dir = d / "stages" / rid
-        k = 1
-        while rec_dir.exists():
-            k += 1
-            rec_dir = d / "stages" / f"{rid}_{k}"
+        rec_dir = _new_record(d, stage["name"])
         rid = rec_dir.name
-        rec_dir.mkdir(parents=True)
         try:
             argv, out_final, out_part, inputs = argv_for(self.settings, self.flags, stage, d, job, knobs, rec_dir)
             # what a run warns about never refuses it: the rulings, and a last round without a grade
@@ -263,6 +305,7 @@ class Runner:
         if links or stage.get("scratch"):
             rec["work"] = links + list(stage.get("scratch") or [])  # finalize takes these out of the finished folder
         rec |= extra or {}
+        rec |= takes(d, job, rec)
         self.procs[d.name, rid] = p  # before the record: a poll that reads a running record finds its child here
         write_json(rec_dir / "stage.json", rec)
         run_started(d, job, rec)
@@ -305,7 +348,7 @@ class Runner:
         """Writes the terminal state of a record from its exit code (None: unknown, after a restart) and its files."""
         rec_dir = d / "stages" / rid
         root = self.settings.root
-        with self.state_lock:
+        with self._writing(rec_dir):
             rec: Json | None = read_json(rec_dir / "stage.json")
             if not rec or rec["state"] not in ("running", "cancelling"):
                 return rec
@@ -435,6 +478,7 @@ class Runner:
                         else "the page was written and its round did not open"
                     )
                     rec["reason"] = f"{what}: {type(e).__name__}: {e}"
+            run_ended(d, rec)  # before the record says how it ended: whoever reads that finds the changes back
             write_json(rec_dir / "stage.json", rec)
         if (
             rec["state"] == "done" and out_final is not None
@@ -466,15 +510,20 @@ class Runner:
                 )
                 if theirs == mine:
                     unchanged = prev_recs[-1]["id"]
-            with self.state_lock:
+            with self._writing(rec_dir):
                 fresh: Json = read_json(rec_dir / "stage.json")
                 fresh["outputs"] = outputs
+                if fresh.get("preview"):
+                    same = same_picture(d, fresh)
+                    fresh |= {} if same is None else {"same": same}
                 if unchanged:
                     fresh["unchanged_from"] = (
                         unchanged  # STUDIO.md §4: a rerun whose outputs' md5s equal the previous run's says so
                     )
                 write_json(rec_dir / "stage.json", fresh)
             rec = fresh
+            if rec.get("preview"):
+                clear_previews(self.settings, d)
         log(f"{d.name} {rid}: {rec['state']}" + (f" ({rec.get('reason')})" if rec.get("reason") else ""))
         return rec
 
@@ -553,21 +602,16 @@ class Runner:
 
     def _claim(self, d: Path, rid: str) -> Json | None:
         """Writes this server's name on a running record whose own server is gone, and returns the record; None when it
-        is no longer running or another server took it first. The flock on the record's folder makes the check and the
-        write one step between servers (`state_lock` holds inside one process only)."""
+        is no longer running or another server took it first. The record's lock makes the check and the write one step
+        between servers."""
         rec_dir = d / "stages" / rid
-        with self.state_lock:
-            fd = os.open(rec_dir, os.O_RDONLY)
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX)
-                rec: Json | None = read_json(rec_dir / "stage.json")
-                if not rec or rec["state"] not in ("running", "cancelling") or self._owned_elsewhere(rec):
-                    return None
-                rec["server_pid"], rec["server_started"] = self.me
-                write_json(rec_dir / "stage.json", rec)
-                return rec
-            finally:
-                os.close(fd)  # which drops the lock
+        with self._writing(rec_dir):
+            rec: Json | None = read_json(rec_dir / "stage.json")
+            if not rec or rec["state"] not in ("running", "cancelling") or self._owned_elsewhere(rec):
+                return None
+            rec["server_pid"], rec["server_started"] = self.me
+            write_json(rec_dir / "stage.json", rec)
+            return rec
 
     def reconcile(self, d: Path, rec: Json) -> Json:
         """A running record whose process this server did not start. Another live server runs it: left alone, since that
@@ -616,7 +660,7 @@ class Runner:
         rec: Json = read_json(rec_dir / "stage.json")
         if rec["state"] == "running" and (d.name, rid) not in self.procs and not self.pid_alive(rec["pid"], rec):
             return self.reconcile(d, rec)  # the process is gone (or the pid is a stranger's): no signal
-        with self.state_lock:
+        with self._writing(rec_dir):
             rec = read_json(rec_dir / "stage.json")
             if rec["state"] != "running":
                 raise StudioError(f"{rid} is {rec['state']}, not running", 409)
@@ -635,7 +679,7 @@ class Runner:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 p.wait(timeout=5)
         self.procs.pop((d.name, rid), None)
-        with self.state_lock:
+        with self._writing(rec_dir):
             rec = read_json(rec_dir / "stage.json")
             rec["state"] = "cancelled"
             rec["ended"] = now_iso()
@@ -652,6 +696,7 @@ class Runner:
             ):
                 _remove(out_part)
                 rec["note"] = "the .part folder was removed"
+            run_ended(d, rec)
             write_json(rec_dir / "stage.json", rec)
         log(f"{d.name} {rid}: cancelled")
         return rec

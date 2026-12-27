@@ -18,6 +18,7 @@ from typing import Any
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, rel
+from reveal_studio.registry.ranges import KNOB_BOUNDS, out_of_bounds
 
 Argv = tuple[list[str], Path, Path, list[Json]]
 """What a stage's argv builder returns: the argv, the final output path, its .part twin, the inputs."""
@@ -125,10 +126,14 @@ def coerce(stage: Json, knobs: Json | None) -> Json:
                 out[key] = as_object(v)
             else:
                 out[key] = str(v)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise StudioError(f"knob {key} takes a {k['type']}, not {v!r}", 400) from None
         if k["choices"] and out[key] not in k["choices"]:
             raise StudioError(f"the {key} is one of {k['choices']}, not {out[key]!r}", 400)
+        if k["type"] in ("int", "float") and k["range"] is None:
+            why = out_of_bounds(key, out[key], KNOB_BOUNDS.get(key))
+            if why is not None:
+                raise StudioError(why, 400)
     for key, k in known.items():
         d = k["default"]
         out.setdefault(key, list(d) if isinstance(d, list) else dict(d) if isinstance(d, dict) else d)

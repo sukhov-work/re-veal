@@ -4,7 +4,7 @@ The first row whose method and regex match the path answers. Every job route loa
 refused (400) or unknown (404) before the route's own checks; the two fallback rows load the job and then answer
 404 "no such route", as the research script did. `GET /static/<path>` serves the page's assets from `web/`.
 
-CORE holds the 29 rows every flow shares, the two fallbacks among them. ROUTES is what `match` walks: the shared rows,
+CORE holds the 30 rows every flow shares, the two fallbacks among them. ROUTES is what `match` walks: the shared rows,
 then each flow's list (routes_pair.py, routes_director.py, routes_align.py), then the two fallbacks, so a flow's row
 answers before a fallback. `match` filters by method first, so the GET fallback's place among the POST rows is moot.
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import parse_qs, urlsplit
 
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, inside, read_json
@@ -21,7 +22,7 @@ from reveal_studio.jobs.candidates import candidate
 from reveal_studio.jobs.grades import mark_frame, save_grade, unmark_frame
 from reveal_studio.jobs.plans import resolve_plan, save_plan
 from reveal_studio.jobs.records import record_dir
-from reveal_studio.jobs.store import create_job, job_dirs, load_job
+from reveal_studio.jobs.store import create_job, job_dirs, load_job, put_away
 from reveal_studio.media.pictures import frames_dir, photo_picture, thumb_path
 from reveal_studio.registry.flows import stage_def
 from reveal_studio.registry.hints_sequence import say
@@ -79,8 +80,11 @@ def get_registry(h: Handler, m: re.Match[str], body: Json) -> None:
 
 
 def get_jobs(h: Handler, m: re.Match[str], body: Json) -> None:
+    """The rail's rows; `?all=1` holds the jobs put away too."""
     s = h.app.settings
-    h._send(200, [r for r in (job_row(s, d, h.app.runner) for d in job_dirs(s)) if r])
+    whole = parse_qs(urlsplit(h.path).query).get("all") == ["1"]
+    rows = [r for r in (job_row(s, d, h.app.runner) for d in job_dirs(s)) if r]
+    h._send(200, [r for r in rows if whole or not r["hidden"]])
 
 
 def get_requests(h: Handler, m: re.Match[str], body: Json) -> None:
@@ -174,6 +178,12 @@ def post_job(h: Handler, m: re.Match[str], body: Json) -> None:
     h._send(201, {"id": job["id"], "job": job})
 
 
+def post_hide(h: Handler, m: re.Match[str], body: Json) -> None:
+    d, _job = load_job(h.app.settings, m.group(1))
+    put_away(d, body.get("hidden"))
+    h._send(200, job_row(h.app.settings, d, h.app.runner))
+
+
 def post_pick(h: Handler, m: re.Match[str], body: Json) -> None:
     h._send(200, pick_paths(h.app.settings, body.get("kind"), body.get("multiple", False), body.get("prompt_key")))
 
@@ -258,6 +268,7 @@ CORE: list[Route] = [
     _r("GET", JOB + r"(/.*)?$", job_route_unknown),
     _r("POST", r"^/api/jobs$", post_job),
     _r("POST", r"^/api/pick$", post_pick),
+    _r("POST", JOB + r"/hide$", post_hide),
     _r("POST", JOB + r"/stages/([^/]+)/run$", post_run),
     _r("POST", JOB + r"/stages/([^/]+)/cancel$", post_cancel),
     _r("POST", JOB + r"/plans$", post_plan),

@@ -136,7 +136,7 @@ def keep_made(d: Path, fit: Fit) -> None:
     write_json(d / CHOICE, {**(held if isinstance(held, dict) else {}), "made": {**fit, "at": now_iso()}})
 
 
-def _row(fit: Fit, job: Json) -> Json:
+def _row(fit: Fit | Json, job: Json) -> Json:
     """A recipe as the bar shows it: its choice, how he graded it, and whether it stays in this job."""
     return {**fit, "says": say(f"recipe.{fit['recipe']}"), "here": fit["flow"] == job["flow"]}
 
@@ -153,10 +153,16 @@ def choice_view(d: Path, job: Json) -> Json:
     rows = [*fits, *open_recipes(job["flow"], s)]
     now, answer = held.get("made"), answer_of(d)
     if answer and (now is None or str(held.get("at")) > str(now["at"])):
-        now = held.get("fit") or next((r for r in rows if r["recipe"] == answer), None)
+        fresh = next((r for r in rows if r["recipe"] == answer), None)
+        now = held.get("fit") or fresh
+        if now and fresh:  # its numbers are those of the job of the press; what it still needs is read here and now
+            now = {**now, "missing": fresh["missing"], "asks": fresh["asks"]}
     c = read_json(d / "chain.json") or {}
     cut = c.get("state") if c.get("kind") == "first_cut" else None
     note = c["steps"][-1]["note"] if now is None and cut == "done" else None
+    if now is not None and "measured" not in now:  # written before 2026-12-27's evening, with clauses nobody measured
+        again: Json = dict(next((r for r in rows if r["recipe"] == now["recipe"]), None) or {})
+        now = {**now, "why": again.get("why", ""), "measured": again.get("measured", []), "asks": again.get("asks")}
     if now is None and cut != "failed":
         return {"now": None, "note": note, "chips": []}
     chips = [_row(r, job) for r in rows if now is None or r["recipe"] != now["recipe"]]
@@ -164,7 +170,8 @@ def choice_view(d: Path, job: Json) -> Json:
 
 
 def _said(fit: Fit) -> str:
-    return f"{fit['title']}: {fit['why']}." + (f" {fit['caution']}" if fit["caution"] else "")
+    why = f"{fit['title']}: {fit['why']}." if fit["why"] else f"{fit['title']}."
+    return why + (f" {fit['caution']}" if fit["caution"] else "")
 
 
 # ------------------------------------------------------------------ the choosers
@@ -285,6 +292,7 @@ def marks_plan(runner: Runner, d: Path, job: Json, step: Json) -> Choice | Stop:
         "status": r["status"],
         "level": "named",
         "why": str(got["why"]).rstrip("."),
+        "measured": [str(got["why"]).rstrip(".")],
         "caution": None,
         "asks": None,
         "missing": [],

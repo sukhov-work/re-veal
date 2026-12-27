@@ -55,11 +55,12 @@ function sqNext(v,p){const s=sqOf(v),[draft,full]=sqActs();if(!s)return null;
  // a joint without a transition is named with its reason until he answers it: the clip holds a plain cut nobody asked for
  const none=s.joints.find(j=>j.state==='none'&&!p.goneOn.includes('none:'+j.key));
  if(none)return {key:'none:'+none.key,stage:'render',asks:true,most:4,say:'A plain cut stands between '+sqBetween(none)+'.',why:none.why,act:none.job?sqOpenAct(none):null,also:[full,{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn('none:'+none.key)}]};
- const made=newestOwn(v);
- if(made&&made.kind==='draft')return {key:'full:'+made.name,stage:'render',say:'The draft is ready.',why:'Play it, change what you want on the timeline, then render the full size. '+shape,act:full,also:[draft]};
+ const made=barClip(v,p);
+ if(p.other||made.kind==='draft')return withWhy(clipRow(v,p,draft,full),p.other?'':'Change what you want on the timeline. '+shape);
  // the full join takes a transition's draft when its full size could not be made (runner/joints.py)
  const small=s.joints.find(j=>j.state==='draft');if(small)return {key:'small:'+made.name,stage:'render',bad:true,say:'The full clip holds a transition at draft size.',why:'It stands between '+sqBetween(small)+'. Its full size was not made: open it for the reason, or render the full size again.',act:full,also:[sqOpenAct(small)]};
- return {key:'done:'+(made||{}).name,stage:'render',say:'The full clip is ready.',why:'Change anything on the timeline and make another draft. '+shape,act:draft,also:[full]};}
+ return withWhy(clipRow(v,p,draft,full),shape);}
+function withWhy(row,more){return row&&more?Object.assign(row,{why:row.why+' '+more}):row;}
 function sqStands(v){const s=sqOf(v);if(!s||!v.candidates.length)return null;const cut=s.joints.filter(j=>j.state==='none').length;
  return cut?{t:count(cut,'joint')+' without a transition',c:'info',k:'joint.none'}:v.candidates.some(c=>c.kind==='full')?null:{t:'a draft of '+count(s.items.length,'item'),c:'',k:'chip.draft'};}
 
@@ -88,7 +89,7 @@ function sqJointProps(j,it,off){const c=j.clip,e=it.edit||{},cut=it.asked===0,mo
  if(e.length)h+=sqField('sqSec','it takes','control.sq_seconds',e.length,'seconds',sqWas('/joints/'+j.id,a=>a==null?'its own length':a===0?'a plain cut':a+' s'));
  return h+(cut||it.state==='none'?'':sqNotes(['note.motion']));}
 function sqWhole(v,s){const c=s.canvas,at=(wk(v).view||{base:{}}).base.plan,pick='<select id="sqLike" data-hint="control.sq_like"><option value="">'+(s.items.some(i=>i.kind==='clip')?'the first clip':'the first photo')+'</option>'+s.items.map((i,k)=>'<option value="'+esc(i.id)+'"'+(c.like===i.id?' selected':'')+'>'+(k+1)+' · '+esc(i.name)+'</option>').join('')+'</select>';
- return edHead('the whole sequence')+edOther()+'<p class="muted small">Press a bar on the timeline for what you can change about it.</p>'
+ return edHead('the whole sequence')+edRecipe(v)+edOther()+'<p class="muted small">Press a bar on the timeline for what you can change about it.</p>'
   +'<div class="sq-row"><label class="label" for="sqLike">its shape and rate are of'+hintBtn('control.sq_like')+'</label>'+pick+'<span class="muted small">'+esc(sqSize(c))+': '+esc(c.why)+'.</span>'+sqWas('/canvas/like',a=>a?(sqItem(a)||{}).name||a:'the rule')+'</div>'
   +(v.plans.length>1?'<div class="sq-row"><label class="label" for="sqVersion">its version'+hintBtn('control.sq_version')+'</label><select id="sqVersion" data-hint="control.sq_version">'+v.plans.slice().reverse().map(p=>'<option value="'+esc(p.ref)+'"'+(p.ref===at?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>':'')
   +settingsHTML(v,stageOf('render'))+sqNotes(['note.motion'].concat([...new Set(s.items.flatMap(i=>i.notes||[]))].filter(k=>k==='note.sound')));}

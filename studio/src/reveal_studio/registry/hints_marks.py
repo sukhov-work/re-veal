@@ -86,6 +86,8 @@ HINTS: dict[str, dict[str, Any]] = {
     "control.mk_view": H("Which pictures you paint on: the photos of the job, or the frame of the clip on screen."),
     "control.mk_step": H("The two neighbouring stills of the loop you paint on, the earlier one first."),
     "control.mk_solo": H("Shows this photo alone and larger, or both again."),
+    "control.mk_near": H("Finds the region again, only near your stroke."),
+    "control.mk_right": H("Keeps the region as it is. The marks can then be used."),
     "control.mk_done": H("Closes the painting tools. Your marks stay in the job."),
     # the list of marks in the right panel, and what they set
     "region.mk_list": H(
@@ -125,7 +127,9 @@ HINTS: dict[str, dict[str, Any]] = {
     "marks.page_direct_why": H("A directed clip reads your marks as its layers."),
     "marks.page_director": H("Your marks are the layers of this clip."),
     "marks.page_undecided": H("These marks do not decide a clip yet."),
-    "marks.page_undecided_how": H("Mark photo A whole, then draw its place on photo B in the same colour."),
+    "marks.page_undecided_how": H(
+        "A plan comes from marks in two cases: photo A whole with its place on photo B, or one bright round light on each photo. The director can plan any other."
+    ),
     "marks.page_in_plan": H("The plan uses it."),
     "marks.page_left_out": H("Not in the plan."),
     "marks.page_goes_in": H("A whole photo goes into a place of the other one."),
@@ -134,6 +138,10 @@ HINTS: dict[str, dict[str, Any]] = {
     "marks.page_working": H("Finding what you painted…"),
     "marks.page_took": H("{colour} holds {what}: {share} of {photo}."),
     "marks.page_large": H("Too much? Choose “near the stroke”, or cut with “not this”."),
+    "marks.page_too_much": H("That is far more than you painted."),
+    "marks.page_big": H("Is the {colour} region right?"),
+    "marks.page_big_why": H("It holds more than ten times what you painted. Answer in the line over the photos."),
+    "marks.page_dead": H("Your marks change nothing in this clip."),
     "marks.page_fix": H("Not right? Cut with “not this”, or paint more of it."),
     "marks.page_no_mark": H("No {colour} mark stands on {photo}, so there is nothing to cut. Paint the thing first."),
     "marks.page_undone": H("Your last stroke is taken back."),

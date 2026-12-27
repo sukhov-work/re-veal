@@ -5,8 +5,10 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -44,20 +46,46 @@ def sha256_file(p: str | Path) -> str:
 
 
 def read_json(p: str | Path, default: Any = None) -> Any:
-    """The parsed file, or `default` when it is missing or not JSON."""
+    """The parsed file, or `default` when it is missing or not JSON. A script may write NaN for a measure it could not
+    take (loop_seq.py's `dexp_max` of a leg between equal frames): it is read as null, so no view meets one."""
     try:
-        return json.loads(Path(p).read_text())
+        return json.loads(Path(p).read_text(), parse_constant=lambda _: None)
     except (OSError, ValueError):
         return default
 
 
+def finite(obj: Any) -> Any:
+    """The same value with null in place of every number that is not finite. Python writes NaN and Infinity into JSON,
+    and a browser's parser refuses the whole text for one of them."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: finite(v) for k, v in obj.items()}
+    return [finite(v) for v in obj] if isinstance(obj, list | tuple) else obj
+
+
+def to_json(obj: Any, indent: int | None = None) -> str:
+    """JSON that every parser reads."""
+    try:
+        return json.dumps(obj, indent=indent, allow_nan=False)
+    except ValueError:
+        return json.dumps(finite(obj), indent=indent, allow_nan=False)
+
+
 def write_json(p: str | Path, obj: Any) -> None:
-    """Writes to a .tmp twin and renames it, so a reader never sees half a record."""
+    """Writes a file beside `p` and renames it, so a reader never sees half a record. The file's name is new on every
+    write: two writers of one record, two threads or two servers, then never rename each other's file away."""
     p = Path(p)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=1))
-    os.replace(tmp, p)
+    fd, tmp = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=p.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(to_json(obj, indent=1))
+        os.chmod(tmp, 0o644)  # mkstemp makes a file only its owner reads
+        os.replace(tmp, p)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def rel(p: str | Path, root: Path) -> str:

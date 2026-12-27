@@ -28,7 +28,7 @@ from reveal_studio.jobs.marks import FILE as MARKS
 from reveal_studio.jobs.marks import FOLDER, on_photo
 from reveal_studio.jobs.store import create_director_job, create_pair_job, director_plans_of, find_job, job_dirs
 from reveal_studio.registry.concepts import concept_in
-from reveal_studio.registry.recipes import BY_ID, choose, start_of
+from reveal_studio.registry.recipes import BY_ID, choose, partners, start_of
 from reveal_studio.registry.signals import signals_for
 
 CHOICE = "choice.json"
@@ -92,6 +92,14 @@ def keep_answer(d: Path, recipe: str | None, fit: Json | None = None) -> None:
         write_json(d / CHOICE, {**held, "answer": recipe, "fit": fit, "at": now_iso()})
 
 
+def drop_answer(d: Path) -> None:
+    """Forgets the recipe he pressed, once he took its start values back: the page then names the one the clip was made
+    with (`made`)."""
+    held = read_json(d / CHOICE)
+    if isinstance(held, dict) and "answer" in held:
+        write_json(d / CHOICE, {k: v for k, v in held.items() if k not in ("answer", "fit", "at")})
+
+
 CONTAINERS: dict[str, tuple[str | None, ...]] = {
     "through_the_window": ("quad", "rect"),
     "light_onto_light": ("disc",),
@@ -143,6 +151,15 @@ def _made(settings: Settings, job: Json, flow: str) -> Json:
     if fixture:
         return create_pair_job(settings, fixture=str(fixture), seq=job["seq"], flow=flow)
     return create_pair_job(settings, a=a, b=b, seq=job["seq"], flow=flow)
+
+
+def leads(settings: Settings, d: Path, job: Json) -> bool:
+    """Whether a press on a directed recipe leads to a clip: the pair has plans, a job of an earlier press is there, or
+    two marks of one colour stand on the two photos."""
+    fixture = job.get("fixture") or (job.get("pair") if "fixture" not in job else None)
+    if fixture and director_plans_of(settings, str(fixture)):
+        return True
+    return _found(settings, job, "director") is not None or bool(partners(signals_for(d, job)))
 
 
 def open_sibling(settings: Settings, d: Path, job: Json, flow: str, recipe: str | None) -> tuple[Path, Json, Json]:

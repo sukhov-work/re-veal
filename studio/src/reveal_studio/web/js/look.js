@@ -27,7 +27,9 @@ function lookModel(){return S.lookModel||lookKnob().default;}
 function lookTime(r){return lookIsLive(r)?fmtElapsed(Math.max(0,(Date.now()-Date.parse(r.started))/1000)):fmtS(r.wall_s>=59.5?Math.round(r.wall_s):r.wall_s);}
 
 // ------------------------------------------------------------------ asking
-function lookLabel(v){return lookOff(v)?'send the request':'ask for a second look';}
+// money stands on every button that starts Claude (the ruling of 2026-12-27)
+function lookPaid(label){return label+', '+lookUsd()+' at most';}
+function lookLabel(v){return lookOff(v)?'send the request':lookPaid('ask for a second look');}
 function lookHint(v,own){return lookOff(v)?own:'control.look_ask';}
 // a flow's own request body: written, then looked at; the message of a request nothing can look at says who answers it
 async function askLook(body){const off=lookOff(S.view),jid=S.jid;if(off)return sendReview('/requests/skeptic',body,()=>'The request is written. '+off+' '+ANSWER_SAY);
@@ -44,7 +46,7 @@ $('#panel').addEventListener('change',e=>{if(e.target.id==='lookModel')S.lookMod
 function lookRequests(v){const reqs=v.requests.filter(q=>q.kind==='skeptic'),several=v.candidates.filter(c=>c.kind==='full').length>1,file=p=>'/api/jobs/'+encodeURIComponent(v.job.id)+'/file/answers/'+encodeURIComponent(p).replace(/%2F/g,'/');
  if(!reqs.length)return '<p class="muted">No request yet.'+(lookOff(v)?' Nothing runs by itself: '+ANSWER_HOW+'.':'')+'</p>';
  return reqs.slice().reverse().map(q=>{const r=lookOf(v,q),st=q.answered?chip('answered','ok'):r&&(lookIsLive(r)||!q.superseded)?stateChip(r.state):q.superseded?chip('replaced'):chip('waiting '+fmtAge(q.age_s),'run');
-  return '<div class="req"><div><span class="data">'+esc(q.name)+'</span> '+st+'</div>'+(q.brief?'<div class="muted">'+esc(q.brief)+'</div>':'')+(several?'<div class="muted small">about '+esc(q.candidates.join(', '))+'</div>':'')+(q.answered?'<div class="lookfiles">'+(r&&r.state==='done'?'<a href="'+esc(file(lookId(q)+'/report.md'))+'" target="_blank" data-hint="control.look_report">the report</a> ':'')+'<a href="'+esc(file(q.name))+'" target="_blank" data-hint="chip.answered">the answer</a></div>':lookOff(v)||lookLive(v)||q.superseded?'':'<div class="lookfiles"><button class="btn" data-look="'+esc(lookId(q))+'" data-hint="control.look_again">'+(r?'try again':'start it now')+'</button></div>')+'</div>';}).join('');}
+  return '<div class="req"><div><span class="data">'+esc(q.name)+'</span> '+st+'</div>'+(q.brief?'<div class="muted">'+esc(q.brief)+'</div>':'')+(several?'<div class="muted small">about '+esc(q.candidates.join(', '))+'</div>':'')+(q.answered?'<div class="lookfiles">'+(r&&r.state==='done'?'<a href="'+esc(file(lookId(q)+'/report.md'))+'" target="_blank" data-hint="control.look_report">the report</a> ':'')+'<a href="'+esc(file(q.name))+'" target="_blank" data-hint="chip.answered">the answer</a></div>':lookOff(v)||lookLive(v)||q.superseded?'':'<div class="lookfiles"><button class="btn" data-look="'+esc(lookId(q))+'" data-hint="control.look_again">'+lookPaid(r?'try again':'start it now')+'</button></div>')+'</div>';}).join('');}
 $('#panel').addEventListener('click',e=>{const b=e.target.closest('[data-look]');if(b)busy(b,()=>startLook(b.dataset.look,S.jid));});
 
 // ------------------------------------------------------------------ where it stands: the tile and the bar
@@ -52,17 +54,17 @@ $('#panel').addEventListener('click',e=>{const b=e.target.closest('[data-look]')
 function lookTile(v,s){if(s.name!=='skeptic')return null;const live=lookLive(v);if(live)return {t:stateWord(live.state)+(live.progress?' '+live.progress.i+'/'+live.progress.n:''),c:'run',k:'chip.running'};
  const q=lookOpen(v),r=q&&lookOf(v,q);return r&&r.state!=='done'?{t:stateWord(r.state),c:stateClass(r.state),k:'chip.'+r.state}:null;}
 function lookRunning(v){const r=lookLive(v),p=r.progress;
- return {key:'running:'+r.id,stage:'skeptic',say:(r.state==='cancelling'?'Stopping: ':'')+(lookIsPlan(r)?'Claude is planning the clip.':'Claude is looking at '+lookClips(v,r)+'.'),tail:[p&&p.n?p.i+' of '+p.n:'',lookTime(r)].filter(Boolean).join(' · '),why:r.line||'It keeps running when you leave this page.',progress:p&&p.n?p.i/p.n:null,also:[{id:'cancelStage',label:'cancel',hint:'control.cancel',must:true,run:()=>cancelRun(r.id)}]};}
+ return {key:'running:'+r.id,stage:'skeptic',quiet:edOn(),say:(r.state==='cancelling'?'Stopping: ':'')+(lookIsPlan(r)?'Claude is planning the clip.':'Claude is looking at '+lookClips(v,r)+'.'),tail:[p&&p.n?p.i+' of '+p.n:'',lookTime(r)].filter(Boolean).join(' · '),why:r.line||'It keeps running when you leave this page.',progress:p&&p.n?p.i/p.n:null,also:[{id:'cancelStage',label:'cancel',hint:'control.cancel',must:true,run:()=>cancelRun(r.id)}]};}
 // the row of a request without an answer: a run that stopped, a run to start, or the sentence for a session
-function lookRow(v,p,q,also){const r=lookOf(v,q),off=lookOff(v),names=q.candidates.join(', '),again=label=>({id:'nextAsk',label,hint:'control.look_again',run:()=>startLook(lookId(q),S.jid)});
+function lookRow(v,p,q,also){const r=lookOf(v,q),off=lookOff(v),names=q.candidates.join(', '),again=label=>({id:'nextAsk',label:lookPaid(label),hint:'control.look_again',run:()=>startLook(lookId(q),S.jid)});
  const read=p.stage==='skeptic'?[]:[{id:'openLook',label:'read what it did',hint:'region.look',run:()=>goStage('skeptic','#lookLog')}];
  if(off)return {key:'wait:'+q.name,stage:'skeptic',say:'Waiting for Claude.',tail:fmtAge(q.age_s),why:ANSWER_SAY+' The verdict on '+names+' comes back here. '+off,act:null,also};
  if(r&&r.state==='cancelled')return {key:'look:'+r.id,stage:'skeptic',say:'You stopped the second look at '+names+'.',why:'It gave no verdict.',act:again('look again'),also};
  if(r&&r.state!=='done')return {key:'look:'+r.id,stage:'skeptic',bad:true,say:r.state==='lost'?'The second look was cut short.':'The second look stopped.',why:r.state==='lost'?'The studio stopped while Claude worked.':plainReason(r.reason)||'The log holds no reason.',act:again('try again'),also:also.concat(read)};
  return {key:'look:'+q.name,stage:'skeptic',say:'The second look at '+names+' has not started.',why:'You asked for it '+fmtAge(q.age_s)+' ago. Claude can look now, on this laptop.',act:again('start it now'),also};}
-// the button that asks from any stage: one press where a run can start, else the way to the form
-function lookAct(v,label,own,run,brief){const off=lookOff(v);return {id:'nextAsk',label:off?label+'…':label,hint:lookHint(v,own),run:off?()=>goStage('skeptic',brief):run};}
-function lookWords(v,p,brief){return lookOff(v)||p.stage==='skeptic'?[]:[{id:'askWords',label:'say what to look at…',hint:'control.look_words',run:()=>goStage('skeptic',brief)}];}
+// the button that asks from any stage: one press where a run can start, else the way to the words, whose button sends the
+// request (the form of the strip view, or the director's tab: drawDirect)
+function lookAct(v,label,own,run,brief){const off=lookOff(v);return {id:'nextAsk',label:off?label+'…':lookPaid(label),hint:lookHint(v,own),run:off?()=>goStage('skeptic',brief):run};}
 
 // ------------------------------------------------------------------ the transcript
 // it stands above the request's form while Claude works and after a run that stopped, and folds once there is a verdict
@@ -92,11 +94,13 @@ function paintLook(){const el=$('#lookLog'),L=S.lookLog;if(!el)return;if(el.data
 // ------------------------------------------------------------------ the proposals: what to change, a card each
 // Read again when the job says that one may have changed (`look.stamp`): an answer came, a setting moved, a clip was made.
 function propsOf(v){return S.props.view&&S.props.jid===v.job.id?S.props.view.proposals:[];}
-function propsOpen(v){return propsOf(v).filter(p=>p.state==='open');}
+// those of the clip on screen, with the plans that speak of no clip; in a before and after every one of them
+function propsHere(v,c){c=c||lookClip(v);return propsOf(v).filter(p=>!p.clip||!c||v.job.flow==='align'||p.clip.kind===c.kind&&p.clip.name===c.name);}
+function propsOpen(v){return propsHere(v).filter(p=>p.state==='open');}
 function propsTake(jid,got){if(S.view&&S.view.job.id===jid){S.props={jid,stamp:null,view:got,busy:null};drawProps();}}
 async function propsLoad(){const v=S.view,P=S.props;if(!v||!v.look||v.look.stamp===undefined)return;const jid=v.job.id,stamp=v.look.stamp;if(P.jid===jid&&P.stamp===stamp||P.busy===jid+stamp)return;P.busy=jid+stamp;let got;
  try{got=await api('/api/jobs/'+encodeURIComponent(jid)+'/proposals');}catch(e){if(S.props.busy===jid+stamp)S.props={jid,stamp,view:null,busy:null};return;}
- if(!S.view||S.view.job.id!==jid)return;const n=propsOpen(v).length;S.props={jid,stamp,view:got,busy:null};if(edOn()&&n!==propsOpen(v).length&&!typing($('#inspector')))renderInspector();else drawProps();}
+ if(!S.view||S.view.job.id!==jid)return;const n=propsOpen(v).length;S.props={jid,stamp,view:got,busy:null};if(edOn()&&n!==propsOpen(v).length&&!typing($('#inspector')))renderInspector();renderNext();}  // the bar leads to the cards, and draws them
 const PROP_CHIP={applied:['applied','ok','chip.prop_applied'],refused:['cannot be applied','bad','chip.prop_refused'],stale:['out of date','','chip.prop_stale'],dismissed:['put away','','chip.prop_dismissed']};
 function propSource(p){const c=p.clip;return (p.source==='rule'?'measured on ':p.clip?'Claude, on ':'Claude, from your photos')+(c?c.name+(c.kind==='draft'?' (draft)':''):'');}
 function propTurn(p){const c=p.changes.find(c=>c.target==='technique');return c?c.to:null;}
@@ -110,10 +114,14 @@ function propCard(p,first){const [word,cls,key]=PROP_CHIP[p.state]||[],why=p.sta
   +(why?'<p class="'+(p.state==='refused'?'propno':'muted')+'">'+esc(plainReason(why).replace(/^./,c=>c.toUpperCase()))+'.</p>':'')+(waits?'<p class="muted small">Its changes wait for a render.</p>':'')+(p.expect&&p.state==='open'?'<p class="muted small">'+esc(p.expect)+'</p>':'')
   +'<div class="propfoot">'+(fr?'<button class="btn ghost" data-prop="frames" data-hint="control.prop_frames">'+(fr[0]===fr[1]?'frame '+fr[0]:'frames '+fr[0]+' to '+fr[1])+'</button>':'')+(p.opened&&p.opened!==S.view.job.id?'<button class="btn ghost" data-prop="opened" data-hint="control.prop_opened">open that job</button>':'')+'<span class="muted small" data-hint="'+(p.source==='rule'?'region.prop_rule':'region.prop_claude')+'">'+esc(propSource(p))+'</span></div>'
   +(p.state==='open'?'<div class="propacts">'+propActs(p,first)+'</div>':'')+'</article>';}
-// The newest answer's cards and what the rules say, but for the ones you put away; everything older folds behind one line.
-function propCards(v){const all=propsOf(v),newest=(all.find(p=>p.source==='director')||{}).request,now=all.filter(p=>p.state!=='dismissed'&&(p.source==='rule'?p.state==='open':p.request===newest)),rest=all.filter(p=>!now.includes(p)),open=now.filter(p=>p.state==='open')[0],left=((S.props.view||{}).last||{}).left_out;
+// The cards of the clip on screen: the newest answer's and what the rules say, but for the ones you put away. The open ones of
+// another clip fold under that clip's name (the critique of 2026-12-27, finding 14), and everything older behind one line.
+function propCards(v){const all=propsOf(v),here=propsHere(v),newest=(here.find(p=>p.source==='director')||{}).request,now=here.filter(p=>p.state!=='dismissed'&&(p.source==='rule'?p.state==='open':p.request===newest)),of=new Map();
+ all.filter(p=>!here.includes(p)&&p.state==='open').forEach(p=>{const k=p.clip.name+(p.clip.kind==='draft'?' (draft)':'');of.set(k,(of.get(k)||[]).concat(p));});
+ const rest=all.filter(p=>!now.includes(p)&&![...of.values()].some(xs=>xs.includes(p))),open=now.filter(p=>p.state==='open')[0],left=((S.props.view||{}).last||{}).left_out;
  now.sort((a,b)=>(a.state!=='open')-(b.state!=='open'));if(!all.length)return '';
  return (now.length?'<h3 class="proph">What to change '+hintBtn('region.proposals')+'</h3>'+now.map(p=>propCard(p,edOn()&&p===open)).join(''):'')+(left?'<p class="muted small">Claude wrote '+count(left,'more proposal')+' than the page takes.</p>':'')
+  +[...of].map(([k,xs])=>'<details class="more" data-fold="'+esc('props:'+k)+'"'+(S.fold['props:'+k]?' open':'')+'><summary data-hint="region.prop_other">'+esc(count(xs.length,'proposal')+' for '+k)+'</summary>'+xs.map(p=>propCard(p,false)).join('')+'</details>').join('')
   +(rest.length?'<details class="more" data-fold="propsOld"'+(S.fold.propsOld?' open':'')+'><summary data-hint="region.prop_earlier">'+count(rest.length,'earlier proposal')+'</summary>'+rest.map(p=>propCard(p,false)).join('')+'</details>':'');}
 function drawProps(){const v=S.view;if(!v)return;const html=propCards(v);document.querySelectorAll('[data-props]').forEach(el=>{if(el.propsHTML===html)return;const fk=focusKey(el);el.propsHTML=html;el.innerHTML=html;restoreFocus(el,fk);});drawDirect();}
 
@@ -143,12 +151,13 @@ function lookTab(v,id){const c=lookClip(v),align=v.job.flow==='align',plan=lookP
  return '<h2 class="vh">the director</h2><div class="ed-ask"><label class="label" for="'+id+'">'+(plan?'what the clip should do':'what you want of '+(align?'the completed exports':c?esc(candLabel(c)):'the clip'))+', in your words</label><textarea id="'+id+'" class="ed-words" data-hint="'+(align?'control.align_skeptic':'control.look_brief')+'" placeholder="'+esc(plan?'the crowd on the first photo becomes the people on the sofas':flowUI().skepticPlaceholder||'the hand jumps between the two photos; slow it down')+'">'+esc(keep)+'</textarea>'
   +(off?'<p class="muted small lookoff">Claude cannot start from here. '+esc(off)+'</p>':'')+'<div id="lookDirect"></div></div>'+(lookLive(v)?lookBox(v):'')+lookSaid(v)+'<div data-props></div>'+(lookLive(v)?'':lookBox(v))
   +(lookRuns(v).length||v.requests.some(q=>q.kind==='skeptic')?'<p class="muted small"><button class="btn ghost" data-ed="requests" data-hint="control.ed_requests">every request and its answer</button></p>':'');}
-// The presses under the words. "direct it" is the amber one while no proposal is open; it says what the run may cost.
-function drawDirect(){const el=$('#lookDirect'),v=S.view;if(!el||!v)return;const live=!!lookLive(v)||(chainOf(v)||{}).state==='running',not=lookNot(v),off=!!lookOff(v)||live||!!not,amber=!off&&!propsOf(v).some(p=>p.state==='open'),plan=lookPlans(v),k=lookKnob(),cap=(id,vals,now,say,hint)=>'<select id="'+id+'" data-hint="'+hint+'" aria-label="'+esc(say)+'">'+vals.map(x=>'<option value="'+x+'"'+(x===now?' selected':'')+'>'+(id==='lookUsd'?'$'+x.toFixed(2)+' a look':count(x,'look'))+'</option>').join('')+'</select>';
- const html='<div class="lookask"><button class="btn'+(amber?' primary':'')+'" data-direct="go" data-hint="'+(plan?'control.look_plan':'control.look_direct')+'"'+(off?' disabled':'')+'>direct it, '+lookUsd()+' at most</button><select id="lookModel" data-hint="control.look_model" aria-label="the model">'+k.choices.map(m=>'<option value="'+esc(m)+'"'+(m===lookModel()?' selected':'')+'>'+esc(lookName(m))+'</option>').join('')+'</select></div>'
+// The presses under the words. "direct it" is the amber one while no proposal of this clip is open; it says what the run may
+// cost. Where no program can start, the same button sends the request, so your words are not lost (the drive's F6).
+function drawDirect(){const el=$('#lookDirect'),v=S.view;if(!el||!v)return;const live=!!lookLive(v)||(chainOf(v)||{}).state==='running',not=lookNot(v),plan=lookPlans(v),sends=!!lookOff(v)&&!plan,off=!!lookOff(v)||live||!!not,amber=(sends?!live&&!not:!off)&&!propsHere(v).some(p=>p.state==='open'),k=lookKnob(),cap=(id,vals,now,say,hint)=>'<select id="'+id+'" data-hint="'+hint+'" aria-label="'+esc(say)+'">'+vals.map(x=>'<option value="'+x+'"'+(x===now?' selected':'')+'>'+(id==='lookUsd'?'$'+x.toFixed(2)+' a look':count(x,'look'))+'</option>').join('')+'</select>';
+ const html='<div class="lookask"><button class="btn'+(amber?' primary':'')+'" data-direct="go" data-hint="'+(sends?'control.look_send':plan?'control.look_plan':'control.look_direct')+'"'+((sends?live||not:off)?' disabled':'')+'>'+(sends?'send the request':'direct it, '+lookUsd()+' at most')+'</button><select id="lookModel" data-hint="control.look_model" aria-label="the model">'+k.choices.map(m=>'<option value="'+esc(m)+'"'+(m===lookModel()?' selected':'')+'>'+esc(lookName(m))+'</option>').join('')+'</select></div>'
   +(not?'<p class="muted small">'+esc(not)+'</p>':'')
   +(plan||v.job.flow==='align'?'':'<div class="lookask"><button class="btn" data-direct="improve" data-hint="control.look_improve"'+(off?' disabled':'')+'>let it improve the clip by itself: '+count(S.lookCaps.looks,'look')+', '+lookUsd()+' each at most</button></div>')
-  +'<div class="lookcaps">'+cap('lookUsd',[.5,1,2,3],S.lookCaps.usd,'the most one look may cost','control.look_usd')+(plan||v.job.flow==='align'?'':cap('lookLooks',[1,2,3,4],S.lookCaps.looks,'how many looks the rounds may take','control.look_looks')+'<button class="btn ghost" data-direct="plan" data-hint="control.look_again_plan"'+(lookOff(v)||live?' disabled':'')+'>plan it anew</button>')+'</div>';
+  +'<div class="lookcaps">'+cap('lookUsd',[.5,1,2,3],S.lookCaps.usd,'the most one look may cost','control.look_usd')+(plan||v.job.flow==='align'?'':cap('lookLooks',[1,2,3,4],S.lookCaps.looks,'how many looks the rounds may take','control.look_looks')+'<button class="btn ghost" data-direct="plan" data-hint="control.look_again_plan"'+(lookOff(v)||live?' disabled':'')+'>'+lookPaid('plan it anew')+'</button>')+'</div>';
  if(el.directHTML===html||typing(el))return;const fk=focusKey(el);el.directHTML=html;el.innerHTML=html;restoreFocus(el,fk);}
 // what the last run said of the clip on screen, or of the clip it planned, and what it cost
 function lookSaid(v){const c=lookClip(v),last=((S.props.jid===v.job.id&&S.props.view)||{}).last,mine=c&&c.verdict,ran=last&&(mine?mine.from===last.request+'.json':!c)?last:null;if(v.job.flow==='align')return lookVerdicts(v);if(!mine&&!(ran&&ran.note))return '';const r=ran&&lookRuns(v).find(r=>r.request===ran.request),cost=ran&&ran.cost;

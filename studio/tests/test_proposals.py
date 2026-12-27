@@ -344,7 +344,7 @@ def test_a_run_stops_at_its_cap(looker: Runner, pair: Job, monkeypatch: pytest.M
     assert argv[argv.index("--max-budget-usd") + 1] == "0.4"
     assert read_json(d / "answers" / f"{request}.json")["cost"] == {"cap_usd": 0.4, "usd": 1.0312, "turns": 9}
     request = ask(looker, d, j, "skeptic", {"candidates": ["draft:r1"]})["name"][:-5]
-    with pytest.raises(StudioError, match=r"0\.05 to 100 dollars"):
+    with pytest.raises(StudioError, match=r"0\.05 to 5 dollars"):
         looker.start_stage(d, j, stage_def("pair", "look"), {"request": request, "usd": 0})
 
 

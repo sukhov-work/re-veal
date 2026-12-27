@@ -20,6 +20,7 @@ import pytest
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, read_json, sha256_file, write_json
+from reveal_studio.jobs import marks as marks_module
 from reveal_studio.jobs import marks_space as sp
 from reveal_studio.jobs.marks import load, marks_for_request, save_mark
 from reveal_studio.jobs.marks_changes import changes_from_marks, fewer_corners
@@ -296,8 +297,10 @@ def test_a_click_floods_and_the_tolerance_bounds_it(settings: Settings, pair: tu
 
 def test_a_catalogued_photo_snaps_to_its_elements(settings: Settings, tmp_path: Path) -> None:
     """The table is on the pair's canvas, a centred cover crop: element 7 is the ellipse there. A "not this" stroke on
-    the same element grows a region instead, and another photo under a fixture's name reads no table. Mutation: the
-    crop's offset left out (the stroke then hits element 9), or the photo's sha256 not compared with the fixture's."""
+    the same element cuts what it painted and leaves the rest of the thing (the drive's F5: a whole person went from
+    2.6 % to 0.5 % of the photo), and another photo under a fixture's name reads no table. Mutation: the crop's offset
+    left out (the stroke then hits element 9), the photo's sha256 not compared with the fixture's, or the region grown
+    anew from the thin stroke after a cut."""
     blob = (300, 200, 40, 70)
     fx = settings.fixtures
     for side in ("S", "F"):
@@ -314,8 +317,12 @@ def test_a_catalogued_photo_snaps_to_its_elements(settings: Settings, tmp_path: 
     row = paint(settings, d, job, 0, down(blob))
     assert row["made_by"]["elements"] == [{"id": 7, "label": "red thing"}] and row["made_by"]["engine"] == "elements"
     assert iou(mask_of(d, row), ellipse(A_SIZE, blob)) > 0.98
+    whole = mask_of(d, row)
     cut = save_mark(settings, d, job, {"mark": "m1", "strokes": [stroke(270, 250, 330, 250, 12, no=True)]}, no_frames)
-    assert cut["made_by"]["engine"] == "grabcut" and not mask_of(d, cut)[240:260, 270:330].any()
+    assert cut["made_by"]["engine"] == "elements" and not mask_of(d, cut)[240:260, 270:330].any()
+    away = np.zeros_like(whole)
+    away[236:265, 256:345] = True  # the stroke with its round ends
+    assert (mask_of(d, cut) | away == whole | away).all()  # nothing else of the thing went
     other = photo(tmp_path / "in" / "tab_1_S.jpg", A_SIZE, [blob], seed=5)
     job2 = create_pair_job(settings, a=str(other), b=str(other), seq="two")
     row2 = paint(settings, settings.root / job2["root"], job2, 0, down(blob))
@@ -445,13 +452,98 @@ def test_a_photo_that_changed_takes_no_mark_and_an_old_mark_is_stale(
     assert marks_for_request(settings, d, now) == {"marks": [], "overlays": []}
 
 
-def test_a_heic_photo_is_refused_with_the_reason(settings: Settings, tmp_path: Path) -> None:
-    """Mutation: read_photo handing None on (the child then ends with a traceback and a 500)."""
+def test_a_not_this_stroke_cuts_near_itself_in_a_grown_region(settings: Settings, tmp_path: Path) -> None:
+    """The same without a table, on a thing of two colours, a blue half over a red one: grabcut learns the red of the
+    small cut as background and gives the whole red half up (22,761 px to 11,793). Mutation: the region of all strokes
+    taken as it comes."""
+    a = photo(tmp_path / "in" / "a.jpg", A_SIZE, [])
+    im = cv2.imread(str(a))
+    assert im is not None
+    cv2.rectangle(im, (260, 60), (340, 200), (150, 60, 30), -1)
+    cv2.rectangle(im, (260, 200), (340, 340), BLOB, -1)
+    cv2.imwrite(str(a), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    job = create_pair_job(settings, a=str(a), b=str(a), seq="two")
+    d = settings.root / job["root"]
+    before = mask_of(d, paint(settings, d, job, 0, stroke(300, 80, 300, 230, 6)))
+    row = save_mark(settings, d, job, {"mark": "m1", "strokes": [stroke(280, 250, 320, 250, 8, no=True)]}, no_frames)
+    after = mask_of(d, row)
+    far = np.ones_like(before)
+    far[250 - 26 : 250 + 26, 280 - 26 : 320 + 26] = False  # the stroke, and twice its radius beside it
+    assert row["made_by"]["engine"] == "grabcut" and not after[244:256, 280:320].any()
+    assert (after[far] == before[far]).all() and after.sum() > 0.8 * before.sum()
+
+
+def test_a_region_far_larger_than_its_stroke_is_named(settings: Settings, pair: tuple[Path, Json]) -> None:
+    """The critique's finding 15. Mutation: the bar left out, a click measured by its dot, or a drawn shape."""
+    d, job = pair
+    small = paint(settings, d, job, 0, stroke(300, 165, 300, 235, 3))  # 0.2 % of the photo, for a thing of 3.7 %
+    assert small["too_much"] is True and small["area_share"] > 0.03
+    assert paint(settings, d, job, 0, down(A_BLOB), "blue")["too_much"] is False
+    assert paint(settings, d, job, 1, {"pts": [[200, 330]], "r": 2, "tool": "click"})["too_much"] is False
+    box = {"pts": [[10, 10], [400, 300]], "tool": "box", "r": 0}
+    assert paint(settings, d, job, 1, box, "blue")["too_much"] is False
+
+
+def developer(size: Sequence[int], calls: list[Json]) -> Any:
+    """`run_child` with a stand-in for `develop`: this venv holds no reader of HEIC files. The other commands run."""
+    real = marks_module.run_child
+
+    def run(settings: Settings, command: str, request: Json, file: Path | None = None) -> tuple[Json, list[str]]:
+        if command != "develop":
+            return real(settings, command, request, file)
+        calls.append(request)
+        photo(settings.root / request["out"], size, [A_BLOB])
+        return {"size": list(size)}, ["python", "select_region.py", "develop", "-"]
+
+    return run
+
+
+def test_a_heic_photo_takes_marks_on_a_jpeg_of_all_its_pixels(
+    client: Client, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The critique's finding 16. The points are the photo's own pixels, the row names the photo's own bytes, and the
+    page gets its picture. Mutation: a JPEG made anew per stroke, the row's sha256 of the JPEG, or the size left
+    null."""
+    a = tmp_path / "in" / "a.heic"
+    a.parent.mkdir()
+    a.write_bytes(b"\x00\x00\x00\x18ftypheic a picture that the main venv reads")
+    job = create_pair_job(settings, a=str(a), b=str(a), seq="two")
+    d, url = settings.root / job["root"], f"/api/jobs/{job['id']}"
+    calls: list[Json] = []
+    assert client.get(f"{url}/photo/0.jpg")[0] == 404
+    monkeypatch.setattr(marks_module, "run_child", developer(A_SIZE, calls))
+    v = client.get(f"{url}/marks")[1]
+    assert [p["size"] for p in v["photos"]] == [list(A_SIZE), list(A_SIZE)]
+    assert client.get(f"{url}/photo/0.jpg")[0] == 200
+    row = paint(settings, d, job, 0, down(A_BLOB), size=list(A_SIZE))
+    assert iou(mask_of(d, row), ellipse(A_SIZE, A_BLOB)) > 0.9 and mask_of(d, row).shape[::-1] == A_SIZE
+    assert row["image"]["sha256"] == job["inputs"][0]["sha256"] and not load(settings, d, job)[0]["stale"]
+    assert len(calls) == 2 and calls[0]["photo"] == job["inputs"][0]["link"]
+
+
+def test_a_developed_size_that_the_job_does_not_know_is_refused(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The size the tools measured stands in the job for some flows (`native`). Mutation: the comparison left out: a
+    photo developed lying on its side would take every mark beside its thing."""
+    a = tmp_path / "in" / "a.dng"
+    a.parent.mkdir()
+    a.write_bytes(b"raw")
+    job = create_pair_job(settings, a=str(a), b=str(a), seq="two")
+    job["inputs"][0]["native"] = [A_SIZE[1], A_SIZE[0]]
+    monkeypatch.setattr(marks_module, "run_child", developer(A_SIZE, []))
+    with pytest.raises(StudioError, match="develops to 600×400 px here, and the job holds it as 400×600 px") as e:
+        paint(settings, settings.root / job["root"], job, 0, down(A_BLOB))
+    assert e.value.code == 409
+
+
+def test_a_heic_photo_that_cannot_be_developed_is_refused_with_the_reason(settings: Settings, tmp_path: Path) -> None:
+    """Mutation: an error of the reader let out (the child then ends with a traceback and a 500)."""
     a = tmp_path / "in" / "a.heic"
     a.parent.mkdir()
     a.write_bytes(b"\x00\x00\x00\x18ftypheic not a picture")
     job = create_pair_job(settings, a=str(a), b=str(a), seq="two")
-    with pytest.raises(StudioError, match="HEIC or RAW") as e:
+    with pytest.raises(StudioError, match=r"A\.heic could not be developed") as e:
         paint(settings, settings.root / job["root"], job, 0, down(A_BLOB))
     assert e.value.code == 409
 

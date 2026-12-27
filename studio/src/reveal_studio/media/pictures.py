@@ -43,9 +43,10 @@ def photo_picture(settings: Settings, d: Path, job: Json, i: int) -> Json | None
     the whole photo's [w, h] with its EXIF turn applied, as the tools read it, so a shape drawn on the picture is
     saved in the photo's own pixels. None for a format cv2 does not read, or an original that is gone."""
     row = job["inputs"][i]
-    if Path(str(row.get("name", ""))).suffix.lower() not in PHOTO_SUFFIXES:
-        return None
     dest = d / "cache" / "photos" / f"{i}_{str(row['sha256'])[:8]}.jpg"
+    whole = dest.with_name(f"{dest.stem}_full.jpg")  # the marks developed this HEIC or RAW photo (jobs/marks.py)
+    if Path(str(row.get("name", ""))).suffix.lower() not in PHOTO_SUFFIXES and not whole.is_file():
+        return None
     with DECODE_LOCKS.setdefault(str(dest), threading.Lock()):
         known = read_json(dest.with_suffix(".json"))
         if isinstance(known, dict) and dest.is_file():
@@ -53,7 +54,7 @@ def photo_picture(settings: Settings, d: Path, job: Json, i: int) -> Json | None
         import cv2
 
         link = row.get("link")
-        im = cv2.imread(str((link and settings.root / link) or row["path"]))
+        im = cv2.imread(str(whole if whole.is_file() else (link and settings.root / link) or row["path"]))
         if im is None:
             return None
         h, w = im.shape[:2]
@@ -96,6 +97,27 @@ def frames_dir(d: Path, c: Json) -> Path:
     return cache
 
 
+def _first_frame(d: Path, c: Json, dest: Path) -> Path:
+    """Frame 0 of a render: the decoded one when the page opened the clip before, else read from the clip alone. The
+    list of jobs asks for one picture a job, and a decode of every frame of every job would take minutes."""
+    folder = c["dir"] / "frames"
+    decoded = d / "cache" / "frames" / f"{c['kind']}_{c['name']}_{(c['md5_mp4'] or 'x')[:8]}"
+    for p in (folder / "f0000.jpg", decoded / "f0000.jpg"):
+        if p.exists():
+            return p
+    import cv2
+
+    cap = cv2.VideoCapture(str(c["dir"] / c.get("mp4", "loop.mp4")))
+    ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        raise StudioError("no frame 0", 404)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    whole = dest.with_name(f"{dest.stem}_f0.png")
+    cv2.imwrite(str(whole), frame)
+    return whole
+
+
 def thumb_path(settings: Settings, d: Path, job: Json, what: str, a: str, b: str | None = None) -> Path:
     """The cached thumbnail of a registered still (still/<i>), an original (raw/<i>) or a render's frame 0."""
     cache = d / "cache" / "thumbs"
@@ -116,11 +138,8 @@ def thumb_path(settings: Settings, d: Path, job: Json, what: str, a: str, b: str
         dest = cache / f"raw_{i}_{job['inputs'][i]['sha256'][:8]}.jpg"
     elif what == "render":
         c = candidate(settings, d, job, a, b or "")
-        fd = frames_dir(d, c)
-        src = fd / "f0000.jpg"
-        if not src.exists():
-            raise StudioError("no frame 0", 404)
         dest = cache / f"render_{c['kind']}_{c['name']}_{(c['md5_mp4'] or 'x')[:8]}.jpg"
+        src = dest if dest.exists() else _first_frame(d, c, dest)
     elif what == "canvas":
         # a director job's photo as the latest resolve cropped it (canvas_A.png or canvas_B.png): the import tile's
         # picture whatever the photo's format, since cv2 reads no HEIC (phase B, builder D, 2026-11-05)
@@ -135,4 +154,6 @@ def thumb_path(settings: Settings, d: Path, job: Json, what: str, a: str, b: str
         raise StudioError("a thumb is still/<i>, raw/<i>, render/<kind>/<name> or canvas/<A|B>", 404)
     if not dest.exists():
         jpeg_thumb(settings, src, dest, 192)
+        if src.name == f"{dest.stem}_f0.png":
+            src.unlink(missing_ok=True)
     return dest

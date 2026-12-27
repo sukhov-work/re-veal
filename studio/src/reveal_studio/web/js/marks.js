@@ -9,7 +9,7 @@
 // partner. The mode is off until you press "paint marks", and it is not kept over a reload; the marks are.
 'use strict';
 const MK={on:false,jid:null};
-const MK_NEW={doc:null,err:'',tool:'brush',colour:'red',take:'auto',width:.024,view:'photos',pair:[0,1],solo:null,hot:null,ring:null,live:null,queue:[],busy:false,say:null,undo:[],last:null,set:null,setNo:0,bar:null,tl:null,fsize:{},gone:{}};
+const MK_NEW={doc:null,err:'',tool:'brush',colour:'red',take:'auto',width:.024,view:'photos',pair:[0,1],solo:null,hot:null,ring:null,live:null,queue:[],busy:false,say:null,undo:[],last:null,set:null,setNo:0,bar:null,tl:null,fsize:{},gone:{},big:null};
 const MK_TOOLS=[['brush','brush','control.mk_brush'],['not','not this','control.mk_not'],['click','click','control.mk_click'],['box','box','control.mk_box'],['polygon','outline','control.mk_polygon'],['whole','whole photo','control.mk_whole'],['erase','eraser','control.mk_erase']];
 // what a stroke stands for: the thing under it, what grows from it, or itself (select_region.py's engines)
 const MK_TAKES=[['auto','the thing','control.mk_take_thing'],['grabcut','near the stroke','control.mk_take_near'],['exact','only the paint','control.mk_take_paint']];
@@ -24,7 +24,8 @@ function mkUrl(rest){return '/api/jobs/'+encodeURIComponent(MK.jid)+'/marks'+(re
 // ------------------------------------------------------------------ the pictures you paint on
 function mkKey(on){return on.kind==='photo'?'photo:'+on.index:[on.kind,on.name,on.frame].join(':');}
 function mkName(on){const f=S.view.job.flow;return on.kind!=='photo'?'frame '+on.frame:f==='align'?['Before','After'][on.index]:f==='loop'?'still '+on.index:'photo '+(on.role||'AB'[on.index]);}
-function mkClip(){return S.render&&S.cand&&S.view.candidates.some(c=>c.kind===S.cand.kind&&c.name===S.cand.name)?S.render:null;}
+// a frame of a preview takes no mark: the preview leaves when a newer one comes, and the mark with it
+function mkClip(){return S.render&&S.cand&&!pvLook(S.cand)&&S.view.candidates.some(c=>c.kind===S.cand.kind&&c.name===S.cand.name)?S.render:null;}
 // the photos on screen, or the one frame: {key, on, url, size, crop}. A photo the studio cannot read has no size, and one that
 // has left its folder (an older run's) has no picture: both take no mark, and the place of the picture says why
 function mkPhotos(){return ((MK.doc||{}).photos||[]).map(p=>({key:mkKey(p.on),on:p.on,url:p.size&&!MK.gone[p.on.index]?'/api/jobs/'+encodeURIComponent(MK.jid)+'/photo/'+p.on.index+'.jpg':null,size:p.size,crop:p.crop}));}
@@ -40,7 +41,7 @@ function mkSteps(){const n=mkPhotos().length;return n>2?Array.from({length:n},(x
 
 // ------------------------------------------------------------------ into the mode and out of it
 async function mkOpen(view){const v=S.view;if(!v)return;if(!edOn())setViewMode('editor');stopPlay();if(drawing())drawCancel();if(MK.jid!==v.job.id)Object.assign(MK,structuredClone(MK_NEW),{jid:v.job.id});
- MK.on=true;TL.sel=null;S.edTab='properties';if(view)MK.view=view;MK.say=null;MK.bar=null;setMsg('');mkSync();mkDraw();renderInspector();await mkLoad();if(!mkOn())return;
+ MK.on=true;TL.sel=null;S.edTab='properties';if(view)MK.view=view;MK.say=null;MK.big=null;MK.bar=null;setMsg('');mkSync();mkDraw();renderInspector();await mkLoad();if(!mkOn())return;
  if(!mkPhotos().some(p=>p.url)&&mkClip())MK.view='frame';mkFirstColour();mkDraw();renderInspector();mkRead();const s=document.querySelector('#mkWrap [data-mk-tool="'+MK.tool+'"]');if(s)focusQuiet(s);}
 // the tools open on a colour whose thing still waits for its other photo, else on the first one that is free
 function mkFirstColour(){if(MK.last||!mkMarks().length)return;const pal=MK.doc.palette.map(c=>c.id),used=c=>mkMarks().some(m=>m.on.kind==='photo'&&m.colour===c),was=MK.colour;
@@ -65,7 +66,7 @@ function mkBar(){const b=$('#mkBar');if(!b||!mkOn())return;const fk=focusKey(b),
 // the slider runs evenly over the sizes a hand tells apart: from thin to wide by a factor of forty
 function mkSlide(){const [a,b]=MK_WIDTH;return 100*Math.log(MK.width/a)/Math.log(b/a);}
 function mkSetWidth(w){MK.width=Math.min(MK_WIDTH[1],Math.max(MK_WIDTH[0],w));const n=$('#mkSizeNo'),s=$('#mkSize');if(n)n.textContent=mkPct(MK.width);if(s)s.value=Math.round(mkSlide());mkShapes();}
-function mkSay(){const el=$('#mkSay');if(!el)return;const s=MK.err?{bad:true,text:MK.err}:MK.queue.length?{text:mkT('working')}:MK.say;el.className='mk-say'+(s&&s.bad?' bad':'');el.innerHTML=s?(s.bad?chip('no region','bad','chip.mark_refused')+' ':'')+(s.colour?'<span class="mk-dot" style="--c:'+mkHex(s.colour)+'"></span>':'')+esc(s.text)+(s.more?' <span class="muted">'+esc(s.more)+'</span>':''):'';mkLayout();}  // a reason of two lines takes them from the pictures
+function mkSay(){const el=$('#mkSay');if(!el)return;const s=MK.err?{bad:true,text:MK.err}:MK.queue.length?{text:mkT('working')}:MK.say;el.className='mk-say'+(s&&s.bad?' bad':'');el.innerHTML=s?(s.bad?chip('no region','bad','chip.mark_refused')+' ':'')+(s.colour?'<span class="mk-dot" style="--c:'+mkHex(s.colour)+'"></span>':'')+esc(s.text)+(s.more?' <span class="muted">'+esc(s.more)+'</span>':'')+(MK.big&&s===MK.say?' <button class="btn" data-mk="near" data-hint="control.mk_near">near the stroke</button> <button class="btn ghost" data-mk="right" data-hint="control.mk_right">it is right</button>':''):'';mkLayout();}  // a reason of two lines takes them from the pictures
 function mkFigures(){const box=$('#mkPics');if(!box)return;const ps=mkPics(),all=mkPhotos();
  if(!MK.doc){box.innerHTML='';box.dataset.sig='';return;}
  if(!ps.length){box.innerHTML='<p class="muted">'+esc(mkT(mkClip()?'no_photos':'empty'))+'</p>';box.dataset.sig='';return;}
@@ -92,8 +93,11 @@ function mkShapes(){if(!mkOn())return;document.querySelectorAll('#mkPics .mk-sta
   // the mask itself, holes included, where the browser can paint through a grey picture; else the outline's own fill (marks.css)
   const fills=ms.map(m=>'<div class="mk-fill'+(m.id===MK.hot?' hot':'')+'" style="--c:'+mkHex(m.colour)+';--m:url('+esc(mkUrl('/'+m.id+'/mask.png?r='+m.rev+'&at='+encodeURIComponent(m.at)))+')"></div>').join(''),fb=st.querySelector('.mk-fills');if(fb.mkHtml!==fills){fb.mkHtml=fills;fb.innerHTML=fills;}
   // the number and your word stand over the region, not on it; a region that reaches the photo's top holds them itself
-  const tags=ms.map(m=>{const over=m.bbox[1]>.07*h;return '<span class="mk-tag'+(over?' over':'')+'" style="--c:'+mkHex(m.colour)+';left:'+Math.min(92,Math.max(8,100*m.points.centroid[0]/w)).toFixed(2)+'%;top:'+(100*(over?m.bbox[1]:m.points.centroid[1])/h).toFixed(2)+'%">'+mkNo(m.colour)+(m.label?' '+esc(m.label):'')+'</span>';}).join(''),tb=st.querySelector('.mk-tags');if(tb.mkHtml!==tags){tb.mkHtml=tags;tb.innerHTML=tags;}
+  let tags=ms.map(m=>{const over=m.bbox[1]>.07*h;return '<span class="mk-tag'+(over?' over':'')+'" style="--c:'+mkHex(m.colour)+';left:'+Math.min(92,Math.max(8,100*m.points.centroid[0]/w)).toFixed(2)+'%;top:'+(100*(over?m.bbox[1]:m.points.centroid[1])/h).toFixed(2)+'%">'+mkNo(m.colour)+(m.label?' '+esc(m.label):'')+'</span>';}).join(''),tb=st.querySelector('.mk-tags');tags+=mkOutWord(p,w,h);if(tb.mkHtml!==tags){tb.mkHtml=tags;tb.innerHTML=tags;}
   st.dataset.tool=MK.tool;});if(drawing('mark'))drawOver();}
+// the dark strips of a photo are the part the clip cuts off: the widest one says so
+function mkOutWord(p,w,h){if(!p.crop||!p.crop.length)return '';const xs=p.crop.map(q=>q[0]),ys=p.crop.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),[share,x,y]=[[x0/w,x0/2,h/2],[1-x1/w,(x1+w)/2,h/2],[y0/h,w/2,y0/2],[1-y1/h,w/2,(y1+h)/2]].sort((a,b)=>b[0]-a[0])[0];
+ return share>.02?'<span class="mk-outword'+(x<x0||x>x1?' side':'')+'" style="left:'+(100*x/w).toFixed(1)+'%;top:'+(100*y/h).toFixed(1)+'%">outside the clip\'s frame</span>':'';}
 function mkStroke(q,sent){const t=q.stroke,c=' style="--c:'+mkHex(q.colour)+'"',cls='mk-paint'+(t.not?' not':'')+(sent?' sent':'');if(q.tool==='whole')return '';
  if(q.tool==='box')return '<path class="'+cls+' shape"'+c+' d="'+linePath(boxPts(t.pts[0],t.pts[1]),true)+'"/>';if(q.tool==='polygon')return '<path class="'+cls+' shape"'+c+' d="'+linePath(t.pts,true)+'"/>';
  return '<path class="'+cls+'"'+c+' stroke-width="'+2*t.r+'" d="'+(t.pts.length>1?linePath(t.pts,false):dotPath(t.pts))+'"/>';}
@@ -142,21 +146,21 @@ async function mkPost(q){const m=mkAt(q.key,q.colour),free=['brush','click'].inc
  if(q.redo)body={mark:q.redo,strokes:[],engine:q.take};
  else body=Object.assign(m?{mark:m.id}:{on:q.on,colour:q.colour},{size:q.size,tool:q.tool},q.tool==='whole'?{}:{strokes:[q.stroke]},free?{engine:q.take}:{},!m&&mkMeaning(q)?{meaning:mkMeaning(q)}:{});
  const before=m?structuredClone(m):null;
- try{const got=await api('/api/jobs/'+encodeURIComponent(q.jid)+'/marks',body);if(MK.jid!==q.jid)return;MK.doc.marks=got.marks;MK.undo.push({key:q.key,colour:q.colour,kind:q.redo?'take':m?'add':'new',before});MK.last=got.mark.id;MK.say=mkTook(got.mark,q);if(q.on&&q.on.kind!=='photo')tlLoad(true);}
+ try{const got=await api('/api/jobs/'+encodeURIComponent(q.jid)+'/marks',body);if(MK.jid!==q.jid)return;MK.doc.marks=got.marks;MK.undo.push({key:q.key,colour:q.colour,kind:q.redo?'take':m?'add':'new',before});MK.last=got.mark.id;MK.big=got.too_much||got.mark.too_much?{id:got.mark.id,colour:got.mark.colour}:null;MK.say=mkTook(got.mark,q);if(q.on&&q.on.kind!=='photo')tlLoad(true);}
  catch(e){if(MK.jid!==q.jid)return;mkRefuse(plainReason(e.message));if((e.extra||{}).mark)await mkLoad();}}
 // the answer in words: what was taken, how much of the photo that is, and the next step when it is not what you meant
 function mkTook(m,q){const by=m.made_by,names=[...new Set((by.elements||[]).map(x=>x.label).filter(Boolean))],what=by.engine==='elements'?(names.length?'the '+names.join(' and the '):'the thing under the stroke'):by.engine==='exact'?(q.tool==='whole'?'the whole photo':['box','polygon'].includes(q.tool)?'what you drew':'the paint alone'):by.engine==='flood'?'the pixels like the one you pressed':'what is near the stroke';
- const more=q.tool==='whole'||by.engine==='exact'?'':by.engine==='elements'&&m.area_share>MK_LARGE?mkT('large'):mkT('fix');
+ const more=MK.big?mkT('too_much'):q.tool==='whole'||by.engine==='exact'?'':by.engine==='elements'&&m.area_share>MK_LARGE?mkT('large'):mkT('fix');
  return {colour:m.colour,text:mkT('took',{colour:mkCap(m.colour),what,share:mkPct(m.area_share),photo:mkName(m.on)}),more};}
 // the mark you worked on last; after a reload, the newest one of the chosen colour on screen
 function mkLast(){const ms=mkMarks();return ms.find(x=>x.id===MK.last)||ms.filter(x=>x.colour===MK.colour&&mkPic(mkKey(x.on))).sort((a,b)=>a.at<b.at?1:-1)[0]||null;}
 // "it takes": the choice stands for the next stroke, and the mark you made last is made again by it at once
 function mkTake(take){MK.take=take;const m=mkLast();mkBar();if(m&&m.made_by.asked!==take&&m.strokes.some(s=>['brush','click'].includes(s.tool))&&mkPic(mkKey(m.on))){MK.queue.push({jid:MK.jid,key:mkKey(m.on),on:m.on,colour:m.colour,tool:'brush',redo:m.id,take});mkSay();mkPump();}}
-async function mkErase(ms){await mkTurn(async()=>{for(const m of ms){try{const got=await api(mkUrl('/'+m.id+'/remove'),{});MK.doc.marks=got.marks;MK.undo.push({key:mkKey(m.on),colour:m.colour,kind:'erase',before:structuredClone(m)});MK.say={text:mkT('erased',{colour:m.colour,photo:mkName(m.on)})};if(m.on.kind!=='photo')tlLoad(true);}catch(e){mkRefuse(plainReason(e.message));}}});
+async function mkErase(ms){if(MK.big&&ms.some(m=>m.id===MK.big.id))MK.big=null;await mkTurn(async()=>{for(const m of ms){try{const got=await api(mkUrl('/'+m.id+'/remove'),{});MK.doc.marks=got.marks;MK.undo.push({key:mkKey(m.on),colour:m.colour,kind:'erase',before:structuredClone(m)});MK.say={text:mkT('erased',{colour:m.colour,photo:mkName(m.on)})};if(m.on.kind!=='photo')tlLoad(true);}catch(e){mkRefuse(plainReason(e.message));}}});
  MK.hot=null;mkSay();mkFigures();mkBar();renderInspector();mkRead();}
 // One step back: a stroke leaves its mark (which keeps its id), a new mark goes, an erased one is painted again from its
 // strokes, a change of what the stroke takes is made again as it was.
-async function mkUndo(){let frame=false;await mkTurn(async()=>{const u=MK.undo.pop();if(!u)return;const m=mkAt(u.key,u.colour);let say={text:mkT('undone')};frame=!u.key.startsWith('photo');
+async function mkUndo(){MK.big=null;let frame=false;await mkTurn(async()=>{const u=MK.undo.pop();if(!u)return;const m=mkAt(u.key,u.colour);let say={text:mkT('undone')};frame=!u.key.startsWith('photo');
  try{let got=null;if(u.kind==='new')got=m&&await api(mkUrl('/'+m.id+'/remove'),{});
   else if(u.kind==='add')got=m&&await api(mkUrl(),{mark:m.id,drop_last:true,engine:u.before.made_by.asked});
   else if(u.kind==='take')got=m&&await api(mkUrl(),{mark:m.id,strokes:[],engine:u.before.made_by.asked});
@@ -191,10 +195,8 @@ function mkMeanings(m){const f=S.view.job.flow,all=(MK.doc||{}).meanings||[],o=x
 function mkSets(){const s=MK.set;if(!s)return '<section class="mk-set"><h3>What they set'+hintBtn('region.mk_set')+'</h3><p class="muted small">'+esc(mkT('reading'))+'</p></section>';const why=new Set(s.changes.map(c=>c.why)),rows=s.changes.map(c=>{const w=mkWords(c);return '<li><span class="ed-what">'+esc(w.what)+'</span> <span class="data"><span class="muted">'+esc(w.from)+' →</span> '+esc(w.to)+'</span><p class="muted small">'+esc(c.why||'')+'</p></li>';});
  if(s.annotations)rows.push('<li><span class="ed-what">what is drawn on the photos</span> <span class="data"><span class="muted">'+count(((S.view.align||{}).annotations||[]).length,'shape')+' →</span> '+count(s.annotations.length,'shape')+'</span></li>');
  const notes=[...new Set(s.notes.filter(n=>!why.has(n.text)).map(n=>n.text))];return '<section class="mk-set"><h3>What they set'+hintBtn('region.mk_set')+'</h3>'+(rows.length?'<ul>'+rows.join('')+'</ul>':'')+notes.map(t=>'<p class="muted small">'+esc(t)+'</p>').join('')+'</section>';}
-function mkPairs(x){return typeof x==='string'?(x.trim()?x.split(/:\s(?=[^:]*$)/).pop().split(';').filter(t=>t.trim()).length:0):Array.isArray(x)?x.reduce((n,e)=>n+((e&&(e.pairs||(Array.isArray(e)?e:[])).length)||0),0):0;}
 function mkWords(c){const key=c.key||String(c.path||'').split('/').pop(),w=workWords(c);
  const n=(x,...one)=>x?count(x,...one):'none';
- if(key==='anchors'||key==='leg_anchors')return {what:w.what,from:n(mkPairs(c.from),'matched point'),to:n(mkPairs(c.to),'matched point')};
  if(key==='lock_window')return {what:w.what,from:n(boxesOf(c.from).length,'box','boxes'),to:n(boxesOf(c.to).length,'box','boxes')};
  if(key==='through')return {what:w.what,from:c.from?workVal(c.from):'not set',to:Array.isArray(c.to)&&!c.to.length?'straight across':workVal(c.to)};return w;}
 function mkWire(ins){ins.querySelectorAll('[data-mk-label]').forEach(i=>{i.onchange=()=>mkEdit(mkOf(i.dataset.mkLabel),{label:i.value.trim()});});ins.querySelectorAll('[data-mk-meaning]').forEach(i=>{i.onchange=()=>mkEdit(mkOf(i.dataset.mkMeaning),{meaning:i.value});});
@@ -213,7 +215,9 @@ function mkApart(v){return v.job.flow==='pair'&&(((v.relation||{}).report||{}).c
 // the colour painted last, when it stands on one photo of two and says that it becomes something
 function mkOpenEnd(){const m=mkLast();if(!m||m.on.kind!=='photo'||m.meaning!=='becomes'||MK.view!=='photos')return null;const all=mkPhotos(),two=all.length>2?MK.pair.map(i=>all[i]):all;if(two.length!==2||!two.some(p=>p.key===mkKey(m.on)))return null;const other=two.find(p=>p.key!==mkKey(m.on));return other&&!mkAt(other.key,m.colour)?{m,other}:null;}
 function mkBarRow(){const v=S.view,f=v.job.flow,n=mkSetCount(),any=mkMarks().some(m=>m.on.kind==='photo'),frame=MK.view==='frame',open=mkOpenEnd(),apart=mkApart(v),dir=f==='director';
- const done={id:'mkLeave',label:'done',hint:'control.mk_done',must:true,run:mkLeave},use=n?{id:'mkUse',label:'use the marks',hint:'control.mk_use',run:mkUse}:null,direct={id:'mkDirect',label:dir&&v.plans.length?'make the clip again from these marks':'make a directed clip'+(dir||apart?' from these marks':''),hint:'control.mk_direct',run:mkDirect};
+ const done={id:'mkLeave',label:'done',hint:'control.mk_done',must:true,run:mkLeave},dead=n&&!MK.set.annotations?mkDead(MK.set.changes):'',use=n?{id:'mkUse',label:'use the marks',hint:'control.mk_use',off:dead,run:mkUse}:null,direct={id:'mkDirect',label:dir&&v.plans.length?'make the clip again from these marks':'make a directed clip'+(dir||apart?' from these marks':''),hint:'control.mk_direct',run:mkDirect};
+// a region far larger than its stroke is answered first: nothing is set from it until you say that it is right
+ if(MK.big&&any&&!MK.queue.length)return {mk:true,key:'mk:big:'+MK.big.id,say:mkT('big',{colour:MK.big.colour}),why:mkT('big_why'),act:Object.assign({},dir||apart?direct:use||direct,{off:mkT('big_why')}),also:[done]};
  const act=!any?null:dir||apart?direct:use,also=(any&&f==='pair'?[apart?use:direct]:[]).concat([done]).filter(Boolean),row=(key,say,why)=>({mk:true,key:'mk:'+key+n,say,why,act,also});
  // marks that decide no plan by rule can still be the director's: the same way on as after a first cut that stopped (next.js)
  if(MK.bar){const way=MK.bar.undecided?WAYS.director(v):null;return Object.assign(row('own',MK.bar.say,MK.bar.why),{bad:true},way?{also:[Object.assign({},way,{run:()=>{mkLeave();return way.run();}})].concat(also.filter(a=>a.id!=='mkDirect'))}:{});}
@@ -222,7 +226,10 @@ function mkBarRow(){const v=S.view,f=v.job.flow,n=mkSetCount(),any=mkMarks().som
  if(open)return row('other:'+open.m.colour,mkT('other',{colour:mkCap(open.m.colour),here:mkName(open.m.on),there:mkName(open.other.on)}),mkT('other_why'));
  if(dir)return row('dir',mkT('director'),'');if(apart)return row('apart',mkT(((v.relation||{}).report||{}).class==='B'?'direct':'goes_in'),mkT('direct_why'));
  if(!MK.set)return row('read',mkT('reading'),'');const note=(MK.set.notes.find(x=>!x.used)||{}).text||'';
+ if(dead)return row('dead',mkT('dead'),dead);
  return n?row('use',mkT('use',{n:count(n,'setting')}),(MK.set.changes[0]||{}).why||''):MK.set.notes.some(x=>x.used)?row('held',mkT('held'),note):row('none',mkT('nothing'),note);}
+// why none of these changes can act on the clip as it is set now, by the server's own answer (editor.js edActs); '' when one can
+function mkDead(cs){const why=cs.map(pvWhy);return why.length&&why.every(Boolean)?why[0]:'';}
 // a drawing, or another question of the page, keeps the bar until it is answered
 function mkAsk(){if(!mkOn()||S.ask&&!S.ask.mk||S.flight)return;S.ask=mkBarRow();renderNext();}
 async function mkUse(){const v=S.view,jid=v.job.id;await workSync(v);const s=await api(mkUrl('/changes'));
@@ -241,7 +248,7 @@ async function mkRender(jid,r,kept){MK.on=false;S.ask=null;mkSync();await loadJo
  const st=dSt();Object.assign(st,{set:{},cid:null});await dLoadPlan(st,r.ref);if(S.jid!==jid)return;await dRun(true);setMsg([r.why].concat(kept||[],r.notes||[],(r.left||[]).map(x=>'Not in the plan: '+x.name+', '+x.why+'.')).join(' '),'ok');}
 
 // ------------------------------------------------------------------ the presses and the keys
-const MK_ACT={undo:()=>mkUndo(),solo:b=>{MK.solo=MK.solo===+b.dataset.i?null:+b.dataset.i;$('#mkPics').dataset.sig='';mkDraw();},pick:b=>{const m=mkOf(b.dataset.g)[0];if(m)mkColour(m.colour);},drop:b=>mkErase(mkOf(b.dataset.g))};
+const MK_ACT={near:()=>mkTake('grabcut'),right:()=>{MK.big=null;MK.say=null;mkSay();mkAsk();},undo:()=>mkUndo(),solo:b=>{MK.solo=MK.solo===+b.dataset.i?null:+b.dataset.i;$('#mkPics').dataset.sig='';mkDraw();},pick:b=>{const m=mkOf(b.dataset.g)[0];if(m)mkColour(m.colour);},drop:b=>mkErase(mkOf(b.dataset.g))};
 function mkTool(t){if(drawing('mark'))drawCancel();MK.tool=t;mkBar();mkShapes();}
 function mkColour(c){if(drawing('mark'))drawCancel();MK.colour=c;MK.last=null;MK.bar=null;mkBar();mkShapes();mkAsk();}
 function mkView(set){if(drawing('mark'))drawCancel();Object.assign(MK,set,{solo:null,ring:null,hot:null,bar:null});mkDraw();}
@@ -277,5 +284,5 @@ function mkStop(e){e.preventDefault();e.stopImmediatePropagation();}
 async function mkDrop(id){try{await api(jobUrl()+'/marks/'+id+'/remove',{});TL.sel=null;if(MK.jid===S.jid&&MK.doc)await mkLoad();}catch(e){setMsg(plainReason(e.message),'bad');}await tlLoad(true);renderInspector();if(mkOn())mkDraw();}
 // a painted frame in the properties of the editor, outside the mode (editor.js edMark)
 function mkPainted(it){return edHead('a painted mark','at frame '+it.a+', '+tlTime(it.a))+'<p class="small">'+esc(it.label||'no word yet')+'</p><div class="ed-acts"><button class="btn" data-mk-frame="open" data-hint="control.marks_open">open it</button><button class="btn ghost" data-mk-frame="'+esc(it.mark)+'" data-hint="control.mk_remove">remove</button></div>';}
-$('#inspector').addEventListener('click',e=>{const b=e.target.closest('[data-mk-frame]');if(!b)return;const it=tlSel();if(b.dataset.mkFrame!=='open'){mkDrop(b.dataset.mkFrame);return;}if(it)tlGo(tlFrameAt(it.a+.5));mkOpen('frame');});
+$('#inspector').addEventListener('click',e=>{const b=e.target.closest('[data-mk-frame]');if(!b)return;const it=tlSel();if(b.dataset.mkFrame!=='open'){mkDrop(b.dataset.mkFrame);return;}if(it)tlGo(tlFrameOf(it));mkOpen('frame');});
 $('#keys').insertAdjacentHTML('beforeend','<h3>Painting marks</h3><table>'+[['B','the brush; with Option held it cuts'],['N','“not this”: cuts from the chosen colour\'s region'],['V','selects with a click'],['E','the eraser: takes a mark off'],['1 – 8','the colours'],['[  ]','a thinner or a wider brush'],['⌘Z','takes the last stroke back'],['Enter','on a photo, starts an outline or a box, or marks the whole photo'],['Esc','closes the tools; the marks stay']].map(([k,d])=>'<tr><td class="data">'+esc(k)+'</td><td>'+esc(d)+'</td></tr>').join('')+'</table>');

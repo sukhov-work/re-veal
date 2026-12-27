@@ -359,8 +359,9 @@ def _once_more(runner: Runner, d: Path, job: Json, j: Json, st: Json) -> None:
     if not draft:
         given["max_long"] = max(_view(runner, d, job)["canvas"]["size"])
     knobs = coerce(stage, {k: v for k, v in given.items() if k in {x["key"] for x in stage["knobs"]}})
-    knobs["name"] = free_run_name(runner, cd, made, stage, knobs)
-    ran = start(runner, cd, made, stage, Choice(knobs, ""), {"changes": []})
+    with runner.starting(cd):
+        knobs["name"] = free_run_name(runner, cd, made, stage, knobs)
+        ran = start(runner, cd, made, stage, Choice(knobs, ""), {"changes": []})
     st["job"], st["run"], st["chain"] = clip["job"], ran["id"], None
     st["asked"] = {"key": j["key"], "seconds": j["asked"]} if longer else None
     st["keep"] = longer and bool(clip["kept"])

@@ -40,23 +40,15 @@ HINTS: dict[str, dict[str, Any]] = {
     **_knob_rows(),
     # the new-job form
     "control.align_new_job": H(
-        "Opens the form for a new align job: a fixture pair by name, or the paths of a before and an after photo. Each photo is linked with its sha256; nothing is copied."
+        "Lines up a before and an after photo of one place. Choose both in the file dialog, or a pair of the catalogue. The photos are read where they are and never changed."
     ),
     "control.align_pair": H(
         "A pair from fixtures/: <name>_S.<ext> is the before photo and <name>_F.<ext> the after photo. The pair's name becomes the job's name.",
         source="jobs/store.py fixture_photos",
     ),
-    "control.align_before": H(
-        "The earlier photo, by path, absolute or relative to the repo root. The after photo is warped onto it. Reveal reads JPEG, PNG, WebP, TIFF, BMP, HEIC, DNG and ARW.",
-        source="reveal.py ACCEPT_EXTS",
-    ),
-    "control.align_after": H(
-        "The later photo, by path, absolute or relative to the repo root. It is warped onto the before photo; the file itself is never changed."
-    ),
     "control.align_job_name": H(
         "The pair's name: letters, digits, dash and underscore. Empty takes the fixture's name, or the two file names joined. The exports go under <name>/."
     ),
-    "control.align_create": H("Makes the job: links the two photos, hashes them, and opens the job on its first step."),
     # the alignment
     "control.align_run": H(
         "Lines up the two photos with the settings on the right. match_4 took about 4.5 s on 2026-12-26 and a hard pair about 20 s. A rerun replaces the result of its own mode only.",

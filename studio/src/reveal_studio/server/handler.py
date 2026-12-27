@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, cast
 from reveal_studio import __version__
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
-from reveal_studio.fs import Json, inside, log
+from reveal_studio.fs import Json, inside, log, to_json
 from reveal_studio.jobs.store import job_root
 from reveal_studio.server import routes
 
@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code: int, body: Any, ctype: str = JSON_CTYPE, extra: dict[str, str] | None = None) -> None:
         if isinstance(body, (dict, list)):
-            data = json.dumps(body).encode()
+            data = to_json(body).encode()
         elif isinstance(body, str):
             data = body.encode()
         else:

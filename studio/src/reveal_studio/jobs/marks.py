@@ -9,7 +9,8 @@
   marks/overlay_*.jpg    a photo with its marks drawn, for the director's request
 
   a row: {"id", "on", "colour", "label", "meaning", "partner", "mask", "bbox", "outline", "parts", "area_share",
-          "points", "image": {"sha256", "w", "h"}, "made_by": {"engine", "asked", "elements", "seconds", "argv"},
+          "points", "too_much", "image": {"sha256", "w", "h"},
+          "made_by": {"engine", "asked", "elements", "seconds", "argv"},
           "strokes": [{"tool", "pts", "r", "not"}], "rev", "at"}
 
 Every coordinate is a pixel of the whole photo after EXIF (of the frame itself, for a mark on a frame). A colour names
@@ -49,6 +50,8 @@ LABEL_MAX = 200
 STROKES_MAX = 200
 POINTS_MAX = 20000
 OVERLAY_LONG = 1600
+DEVELOPS = (".heic", ".heif", ".hif", ".dng", ".arw")
+"""The photos that cv2 does not read and the tools do."""
 BODY = frozenset(
     {"on", "size", "colour", "label", "meaning", "tool", "strokes", "mark", "drop_last", "engine", "tolerance"},
 )
@@ -105,6 +108,7 @@ def known_sizes(settings: Settings, d: Path, job: Json) -> list[list[int] | None
     for i, row in enumerate(job.get("inputs") or []):
         sha = str(row.get("sha256"))
         page = read_json(d / "cache" / "photos" / f"{i}_{sha[:8]}.json")
+        page = page or read_json(d / "cache" / "photos" / f"{i}_{sha[:8]}_full.json")
         size = row.get("native") or (page.get("size") if isinstance(page, dict) else None) or of_sha.get(sha)
         out.append([int(size[0]), int(size[1])] if isinstance(size, list) and len(size) == 2 else None)
     return out
@@ -250,7 +254,33 @@ def _picture(settings: Settings, d: Path, job: Json, on: Json, frame_of: FrameOf
     sha = sha256_file(p)
     if sha != row.get("sha256"):
         raise StudioError(f"{row.get('name')} changed since this job was made: start a new job to mark it", 409)
-    return p, {"sha256": sha}
+    made = developed(settings, d, job, on["index"])
+    return (made["file"] if made else p), {"sha256": sha}
+
+
+def developed(settings: Settings, d: Path, job: Json, i: int) -> Json | None:
+    """A HEIC or RAW photo as a JPEG of all its pixels, made once under cache/photos/: {file, size}; None for a photo
+    cv2 reads itself. The tools' own readers develop it (select_region.py `develop`), so a pixel of the JPEG is the same
+    pixel of the photo and a mark needs no other coordinates. A size that differs from the one the job recorded for the
+    photo is refused, since every mark would then lie beside its thing."""
+    row = job["inputs"][i]
+    if Path(str(row.get("name", ""))).suffix.lower() not in DEVELOPS:
+        return None
+    dest = d / "cache" / "photos" / f"{i}_{str(row['sha256'])[:8]}_full.jpg"
+    known = read_json(dest.with_suffix(".json"))
+    if not (isinstance(known, dict) and dest.is_file()):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with locked(dest.parent):  # two tabs that open the marks at once develop it once
+            known = read_json(dest.with_suffix(".json"))
+            if not (isinstance(known, dict) and dest.is_file()):
+                photo = str(row.get("link") or row["path"])
+                known = run_child(settings, "develop", {"photo": photo, "out": rel(dest, settings.root)})[0]
+                write_json(dest.with_suffix(".json"), known)
+    native = row.get("native")
+    if isinstance(native, list) and [int(v) for v in native] != known["size"]:
+        have, want = (f"{w}×{h}" for w, h in (known["size"], native))
+        raise StudioError(f"{row.get('name')} develops to {have} px here, and the job holds it as {want} px", 409)
+    return {"file": dest, "size": known["size"]}
 
 
 def _frame_file(d: Path, on: Json) -> Path:
@@ -385,6 +415,7 @@ def save_mark(settings: Settings, d: Path, job: Json, body: Json, frame_of: Fram
             "mask": f"{FOLDER}/{stem}.png",
             **{k: answer[k] for k in ("bbox", "outline", "parts", "area_share", "points")},
             "image": {**image, "w": w, "h": h},
+            "too_much": _too_much(strokes, answer),
             "made_by": {
                 "engine": answer["engine"],
                 "asked": asked,
@@ -404,6 +435,19 @@ def save_mark(settings: Settings, d: Path, job: Json, body: Json, frame_of: Fram
     took = row["made_by"]["seconds"]
     log(f"{d.name}: mark {mid} ({colour}, {meaning}) by {answer['engine']} in {took} s, {row['area_share']:.2%}")
     return row
+
+
+TOO_MUCH = 10
+"""A region of more than this many times its stroke is held for his word (the critique of 2026-12-27, finding 15: a
+stroke on a galaxy's core took 96 % of the photo)."""
+
+
+def _too_much(strokes: list[Json], answer: Json) -> bool:
+    """Whether the region is far larger than what he painted. Only a brush says how large the thing is: a click has no
+    size, and a drawn shape is taken as drawn."""
+    brushed = any(s["tool"] == "brush" and not s["not"] for s in strokes)
+    painted = float(answer.get("stroke_share") or 0)
+    return bool(brushed and painted and answer["area_share"] > TOO_MUCH * painted)
 
 
 def _old(rows: list[Json], mid: Any) -> Json | None:
@@ -520,7 +564,8 @@ def _overlay(settings: Settings, d: Path, job: Json, marks: list[Json], numbers:
     out = d / FOLDER / f"overlay_{where}_{seed}.jpg"
     if on_photo(marks[0]):
         row = job["inputs"][on["index"]]
-        photo = row.get("link") or row["path"]
+        made = developed(settings, d, job, on["index"])
+        photo = rel(made["file"], settings.root) if made else row.get("link") or row["path"]
     else:
         photo = rel(_frame_file(d, on), settings.root)
     request = {"photo": photo, "out": rel(out, settings.root), "long": OVERLAY_LONG, "marks": drawn}
