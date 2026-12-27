@@ -119,7 +119,7 @@ function workDirPut(st,q,x){st[WORK_DIR[q]]=x;if(q==='plan')st.pv=null;}
 function workDirKnobs(v){const st=dSt(),now=workDirNow(st),was=(workPending(v).find(c=>c.target==='knob'&&c.stage==='render'&&c.key==='concept')||{}).from,first=(((st.pv||{}).concepts||[])[0]||{}).id;return Object.keys(now).filter(q=>now[q]!=null&&now[q]===now[q]&&(st.pv||q!=='plan'&&q!=='concept')).map(key=>({target:'knob',stage:'render',key,from:workEff(v,'render',key)??null,to:key==='concept'&&was===''&&now[key]===first?'':now[key]})).filter(c=>c.from!=null&&!wkSame(c.from,c.to)&&!(c.key==='concept'&&c.from===''&&c.to===first));}
 
 // ------------------------------------------------------------------ the changes in words
-function workVal(x){if(x==null)return 'none';if(typeof x==='boolean')return x?'yes':'no';if(Array.isArray(x)&&x.some(isObj))return count(x.length,'part');if(isObj(x))return count(Object.keys(x).length,'setting');const t=typeof x==='string'?x:JSON.stringify(x);return t.length>28?t.slice(0,27)+'…':t;}
+function workVal(x){if(x==null)return 'none';if(typeof x==='boolean')return x?'yes':'no';if(Array.isArray(x)&&x.some(isObj))return count(x.length,'part');if(isObj(x))return count(Object.keys(x).length,'setting');const t=typeof x==='string'?saidChoice(x):JSON.stringify(x);return t.length>28?t.slice(0,27)+'…':t;}
 const WORK_KEYS={n:'length',hold:'length',curve:'pace'};  // a loop's plan counts both in frames
 // a setting's name in the list of changes: the registry's (core.js calledOf), else the script's key
 function workSetHint(key){const c=dConcept(dSt()),r=c&&c.globals.concat(c.sky,c.transforms.flatMap(t=>t.rows)).find(r=>r.set_key===key);return r?r.hint:'';}

@@ -44,7 +44,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
     ),
     "plan.gag": H("One line that says the idea of the clip.", stage="page", source="SCHEMA.md"),
     "plan.timeline": H(
-        "The steps in order. The loop is the concatenation, and the last transition lands on the first step's still, which is not repeated: the loop's frame 0 is that still's hold.",
+        "The parts of the loop in their order. The last one ends on the first still, which is not shown twice, so the loop starts over without a jump. Choose a part to see its settings.",
         stage="render",
         source="SCHEMA.md",
     ),
@@ -134,7 +134,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         source="SCHEMA.md",
     ),
     "plan.effects": H(
-        "Effects run on the finished frame list; frame 0 is always untouched, so the seam is a still. Kinds: breath, parallax, glow.",
+        "The effects of the loop: a breath, a parallax or a glow. Each one runs over all the finished frames and leaves the first one as it is, so the loop still starts over on a still.",
         stage="render",
         source="SCHEMA.md",
     ),
@@ -190,10 +190,6 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         default=1.0,
         stage="render",
         source="SCHEMA.md",
-    ),
-    "plan.provenance": H(
-        "Who wrote the plan, what it came from (path and sha256), when, which keys changed, and your words as you typed them. The studio writes it; the renderer ignores it (the plan's sha256 in measure.json includes it).",
-        stage="plan",
     ),
     # the measures (measure.json; the bars from loops.md §6)
     "measure.steps": H(
@@ -429,11 +425,6 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         stage="registration",
         source="SCHEMA.md 2026-11-05",
     ),
-    "prep.edge": H(
-        "The match's peak lies on the border of the ±30 px search, so the content sits at or beyond it and the offset is a bound. The lock applies such a value as if it were measured: move or grow the window.",
-        stage="registration",
-        source="SCHEMA.md 2026-11-05",
-    ),
     "prep.largest_offset": H(
         "Per fit, the window that moved most and the length of its offset (px). Under the lock on the angel pair, final held the three ring windows within 2.14 px while the exit sign moved 27 px.",
         stage="registration",
@@ -469,7 +460,7 @@ LOOP_HINTS: dict[str, dict[str, Any]] = {
         stage="probe",
     ),
     "chip.edge": H(
-        "This offset's peak lies on the border of the search, so the number is a bound: the content sits at least this far.",
+        "This offset's peak lies on the border of the ±30 px search, so the number is a bound: the content sits at least this far. The lock takes it as if it were measured: move the window, or make it larger.",
         stage="registration",
     ),
     "chip.within": H("The measure is inside its bar."),

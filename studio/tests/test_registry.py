@@ -95,7 +95,7 @@ LOOP_ORDER_2026_11_05 = [
 # round), the two still-count chips of phase B's slice (chip.above_6, chip.above_10) and the four keys of its repaint
 # leg (plan.timeline.repaint.through, front, overlap, zone_erode); on 2026-12-26 the three rife keys of 2026-12-24
 # (plan.timeline.rife_scale, rife_scales, leg_anchors; backlog T133).
-LOOP_HINT_COUNT = 298  # 299 until the fix round of 2026-12-26 dropped two rows without a reader (backlog T154)
+LOOP_HINT_COUNT = 296  # 299 before the fix round of 2026-12-26, 298 before 2026-12-27's night: rows no one names (T154)
 
 
 def test_the_loop_flow_has_its_stages_in_order() -> None:
@@ -368,8 +368,23 @@ def test_the_rulings_table_has_its_shape_and_every_knob_names_something() -> Non
 
 
 def test_every_plan_key_has_a_hint() -> None:
+    """The studio writes `provenance` itself and the page has no field for it, so what it holds is said by the button
+    that saves a plan (backlog T154)."""
     for key in PLAN_KEYS:
-        assert f"plan.{key}" in HINTS, key
+        assert key == "provenance" or f"plan.{key}" in HINTS, key
+    assert "provenance" in HINTS["control.save_plan"]["what"] and "your words" in HINTS["control.save_plan"]["what"]
+
+
+def test_every_row_of_the_loops_table_has_a_place_on_the_page() -> None:
+    """Backlog T154: four rows described things that stood nowhere, so nobody could read them. A row is named by the
+    page's source, by the plan schema (its fields and its effects) or, for a state, by the text of its chip. Mutations:
+    a row put back without a control; the loop's timeline named by the rows every flow shares."""
+    page = (WEB / "index.html").read_text() + "\n".join(p.read_text() for p in (WEB / "js").glob("*.js"))
+    schema = {e["hint"] for e in PLAN_SCHEMA}
+    schema |= {hint.rstrip(".") for name, (_, hint, _) in GROUPS.items() if name.startswith("effect.")}  # peForm's head
+    rows = [k for k in LOOP_HINTS if not k.startswith("chip.") and k not in schema]
+    assert [k for k in rows if not any(q + k + q in page for q in "'\"")] == []
+    assert "chip('edge','bad')" in page and "make it larger" in LOOP_HINTS["chip.edge"]["what"]
 
 
 def test_stage_def_finds_a_stage_and_refuses_an_unknown_one() -> None:
@@ -468,10 +483,14 @@ def _digest(obj: Any) -> str:
 # render waits for none since that day (tests/test_loop_snapshot.py holds the same sentence as 54324428ce4e16c3 before).
 # The hints (digest 2f020005f0fd2439 before; the count held): fourteen rows, three of them for the same reason, one that
 # said what `warp` does wrongly, the others in plain words (critique finding 7).
+# The night of 2026-12-27 moved the same two. The stages (digest 83a0443a68dd99e7 before): `plan` and `skeptic` say
+# "your" and "you", and the look names no model (backlog T155; tests/test_loop_snapshot.py holds both). The hints (296
+# to 294; digest 5801be4abfa155cf before; T154): plan.provenance and prep.edge are gone, since control.save_plan and
+# chip.edge say them; plan.timeline and plan.effects are plain sentences on a loop's timeline.
 LOOP_REGISTRY_2026_11_05 = {
-    "stages": "83a0443a68dd99e7",
-    "hints": "5801be4abfa155cf",
-    "hint_count": 296,
+    "stages": "90a0a3a5f0e92731",
+    "hints": "ec89e4ca81edc847",
+    "hint_count": 294,
     "schema": "b4adee769f811003",
     "schema_rows": 159,
     "rulings": "95cab006ed1a36a1",

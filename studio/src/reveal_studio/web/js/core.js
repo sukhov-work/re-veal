@@ -30,7 +30,8 @@ const S={reg:null,jobs:[],jid:null,view:null,stage:null,cand:null,render:null,fr
 //               while there is no clip
 //  the numbers  measures: render => its measures; numbers: stage => the Numbers part of any stage; record: render => its
 //               provenance; skepticPlaceholder: the example in the second look's brief field
-//  the graph    graph: {hosts: the stages whose node can show a picture, cost: {stage: what a rerun costs}}
+//  the graph    graph: {hosts: the stages whose node can show a picture, cost: {stage: what a rerun costs}, again: {stage: the
+//               flow's own press for it}, waits: stage => {say, act} | null, a value of yours that a rerun would leave out}
 const FLOW_UI={};
 function flowEntry(f){return FLOW_UI[f]||(FLOW_UI[f]={panels:{}});}
 function flowUI(){return (S.view&&FLOW_UI[S.view.job.flow])||{panels:{}};}
@@ -93,6 +94,8 @@ function hintSource(key,h){return '<div class="meta key">'+[esc(key),h&&h.stage?
 // registry's `called`. Empty while the server knows none; the label is then the bare key.
 function calledOf(key){const t=(S.reg||{}).called||{},f=S.view&&t[S.view.job.flow];return key&&f&&f[key]||'';}
 // the label of a setting: its name, with the script's key behind it while Option is held
+// a value of a list in words, where it is the script's own name (registry/called.py CHOICES), else the value itself
+function saidChoice(x){return calledOf('choice.'+x)||x;}
 function saidKey(key,bare){const t=calledOf(key);return '<span class="'+(t?'said':'')+'" data-key="'+esc(bare)+'">'+esc(t||bare)+'</span>';}
 document.addEventListener('keydown',e=>{if(e.key==='Alt')document.body.classList.add('showkeys');},true);
 ['keyup','blur'].forEach(t=>window.addEventListener(t,()=>document.body.classList.remove('showkeys')));

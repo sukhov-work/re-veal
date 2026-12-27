@@ -7,9 +7,10 @@ A POST body must be `application/json` (a cross-site form cannot send that) and 
 from __future__ import annotations
 
 import json
+import os
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, BinaryIO, cast
 
 from reveal_studio import __version__
 from reveal_studio.config import Settings
@@ -127,8 +128,15 @@ class Handler(BaseHTTPRequestHandler):
         p = Path(p)
         if not p.is_file():
             return self._err(404, "no such file")
+        try:  # opened before its size is read: a file replaced meanwhile never answers with another's size
+            with open(p, "rb") as f:
+                return self._send_file(f, p, cacheable, static)
+        except FileNotFoundError:  # cleared since the line above
+            return self._err(404, "no such file")
+
+    def _send_file(self, f: BinaryIO, p: Path, cacheable: bool, static: bool) -> None:
         ctype = (STATIC_MIME if static else MIME).get(p.suffix.lower(), "application/octet-stream")
-        size = p.stat().st_size
+        size = os.fstat(f.fileno()).st_size
         rng = self.headers.get("Range")
         start, end = 0, size - 1
         code = 200
@@ -156,15 +164,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command == "HEAD":
             return None
-        with open(p, "rb") as f:
-            f.seek(start)
-            left = length
-            while left > 0:
-                chunk = f.read(min(1 << 20, left))
-                if not chunk:
-                    break
-                self.wfile.write(chunk)
-                left -= len(chunk)
+        f.seek(start)
+        left = length
+        while left > 0:
+            chunk = f.read(min(1 << 20, left))
+            if not chunk:
+                break
+            self.wfile.write(chunk)
+            left -= len(chunk)
         return None
 
     def _safe_file(self, d: Path, job: Json, relpath: str) -> Path:

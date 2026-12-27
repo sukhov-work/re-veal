@@ -161,7 +161,8 @@ studio/tests/  unit (the ten fakes of tests/fakes/: loop_seq.py, reveal.py, tran
   and what a setting acts on stand on the server, because no test runs the page's JavaScript.
 - **A preview is not a take.** A run with `preview: true` or `part` in its record takes no pending change, no setting starts
   from it, and the review page never lists it. Since the fix round of that evening (`jobs/takes.py`) it leaves the
-  row of takes when a newer one comes, and the five newest of a job stay on disk. "keep this one" makes it a take.
+  row of takes when a newer one comes, and the five newest of a job stay on disk. "keep this one" makes it a take:
+  since that night its record is no preview's any more, so every reader counts it as a draft he asked for.
 - **No typed path on the page.** A photo, a clip or a folder is picked through the system's dialog (`server/pick.py`,
   `web/js/pick.js`). A typed field shows only where the server finds no dialog program.
 - **A paid run starts on his press only**, under the caps on the button. Commits a337c86 and f6071fc break this in one

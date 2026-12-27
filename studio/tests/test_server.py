@@ -299,7 +299,7 @@ def test_the_page_gate_over_http(client: Client, stills: Path) -> None:
     code, body, _ = client.post(f"/api/jobs/{jid}/page", {"title": "round one"})
     assert code == 409 and body["refused"] == ["c1"] and body["error"].startswith("the page is refused: c1 (unjudged")
     code, body, _ = client.post(f"/api/jobs/{jid}/page", {"title": "round one", "override": True})
-    assert code == 202 and body["override"].startswith("Override: built on his word with c1")
+    assert code == 202 and body["override"].startswith("Override: built on your word with c1")
     assert poll(client, jid, body["record"])["state"] == "done"
     deadline = time.time() + 10
     while not client.get(f"/api/jobs/{jid}")[1]["rounds"] and time.time() < deadline:

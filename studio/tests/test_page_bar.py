@@ -42,13 +42,45 @@ def test_the_bar_speaks_of_the_clip_on_screen() -> None:
     """Finding 2: "render full" rendered another clip than the one on the picture. Mutations: the clip on screen left
     out of the page's facts, the server's `base_differs` unread, or the flow's own row back in place of clipRow."""
     facts = body_of("next", "pageFacts")
-    assert "clip:edOn()&&S.jid===v.job.id?S.cand:null" in facts and "other:otherBase(v)" in facts
+    assert "clip:onPicture()&&S.jid===v.job.id?S.cand:null" in facts and "other:otherBase(v)" in facts
     assert "s.base_differs" in body_of("next", "otherBase") and "r.name===S.cand.name" in body_of("next", "otherBase")
     row = body_of("next", "clipRow")
-    assert "'go on from this clip'" in row and "await tlBase()" in row and "'render '+x+' full'" in row
+    go = body_of("next", "goFromAct")
+    assert "'go on from this clip'" in go and "await tlBase()" in go and "goFromAct()" in row
+    assert "'render '+x+' full'" in row
     assert row.index("if(p.other)") < row.index("say:'The draft is ready.'")
     for script, name in (("next", "loopNext"), ("pair", "pairNext"), ("director", "dNext"), ("sequence", "sqNext")):
         assert "clipRow(v,p," in body_of(script, name), name
+
+
+def test_the_bar_speaks_of_the_clip_on_the_picture_in_a_before_and_after_too() -> None:
+    """The second drive's A1: "download the clip" gave the newest clip while an older one stood on the picture. Every
+    flow, in the editor and in the strip view. Mutations: the row left out of alNextRow, the file taken from the clip
+    the settings match, the strip view's clip left out of the page's facts or its bar not drawn again, or going on from
+    a loose match's clip with the strict one in the settings."""
+    row = body_of("align", "alNextRow")
+    assert "alOtherRow(v,p,made);if(other)return other;" in row
+    assert row.index("alOtherRow(v,p,made)") < row.index("key:'al:made:'")
+    assert "alMade(v,p.exp,null,(p.clip||{}).name)" in row
+    other = body_of("align", "alOtherRow")
+    assert "find(e=>e.name===p.clip.name)" in other and "get=alSaveClip(v,at,file)" in other
+    assert "goes?goFromAct():get" in other and "waits?see:" in other
+    assert "['render','measure'].includes(S.stage)" in body_of("next", "onPicture")
+    assert "c.apart&&!workWaits(v,'render')" in body_of("next", "otherBase")
+    assert "if(edOn())tlLoad();else renderNext();" in body_of("viewer", "loadRender")  # another clip, another bar
+    val = body_of("align", "alVal")
+    assert "(v.work||{}).on&&workEff(v,'render','mode')" in val
+
+
+def test_the_bar_names_the_clip_the_settings_belong_to() -> None:
+    """The second drive's A2 and A5: the bar guessed the newest take, named a clip whose settings stood nowhere, and
+    offered "render full" beside a draft that was rendered full. Mutations: the guess back in place of the server's
+    `from`, a preview on the picture called by another clip's name, or the full render matched by the draft's name."""
+    assert "const at=(v.work||{}).from||" in body_of("next", "baseClip")
+    row = body_of("next", "clipRow")
+    assert "const at=seenClip(v,p)||c" in row and "'You look at a preview.'" in row and "fileAct(at)" in row
+    assert "const whole=c.full&&!p.notWhole&&" in row and "x.name===c.full" in row
+    assert "{notWhole:!!small}" in body_of("sequence", "sqNext")  # a join that holds a transition at draft size
 
 
 def test_a_finished_clip_offers_its_file() -> None:
@@ -220,3 +252,63 @@ def test_the_settings_of_a_pair_are_said_in_plain_words() -> None:
         old = re.search(r"--\w|\bCLI\b|\.py\b|\.json\b|clamp|<\w+>|class B", k["what"])
         assert k["what"][0].isupper() and not old, k
     assert "couch" not in "".join(JS.values())  # an example that fits any loop (finding 26)
+
+
+# ---------------------------------------------------------------- the leftovers of phase C (2026-12-27, night)
+
+
+def test_a_rerun_from_the_graph_asks_about_a_fine_tune_that_waits() -> None:
+    """Backlog T177: the graph saved a clip without the value typed on the review, and its question did not say so.
+    Mutations: the waiting value left out of the question or of what a redraw depends on, a "yes" that runs although
+    the question no longer holds, the press that brings the value in, or the graph's own knobs back in place of the
+    flow's press (it then saved the match of the last clip, and a completed export under a name that was taken)."""
+    ask = body_of("graph", "gConfirmHTML")
+    assert "const w=gWaits(s.name)" in ask and "S.gSaid=w?w.say:''" in ask and 'data-act="first"' in ask
+    assert "'rerun without it'" in ask and "S.gConfirm&&gWaits(S.gConfirm)" in body_of("graph", "renderGraph")
+    wire = body_of("graph", "wireGraph")
+    assert "yes&&((gWaits(name)||{}).say||'')!==S.gSaid" in wire and "busy(act,()=>w.act.run())" in wire
+    assert "again?again():knobs?postRun(name,knobs):startRun(name)" in body_of("graph", "graphRerun")
+    waits = body_of("align", "alGraphWaits")
+    assert "alTuneChanges(v,m)" in waits and "alStart(m,'render')" in waits
+    assert "alVal(stageOf('render'),'mode')" in waits  # the match the clip is made of, not the one on screen
+    assert "again:AL_RUN,waits:alGraphWaits" in JS["align"]
+    assert "render:()=>startRun('render',alKnobsOf(stageOf('render'))),finish:()=>alRunFinish()" in JS["align"]
+
+
+def test_no_other_press_saves_a_clip_without_the_fine_tune_that_waits() -> None:
+    """Found on the way to T177. Mutations: "try again" after an export that stopped, which saved the old values; or
+    "undo" that clears the tab alone, so that the next reload brings the value back."""
+    bad = body_of("align", "alBadRow")
+    assert "act:p.changes?alLines(v,p.m):Object.assign(alActs(st)[0],{label:'try again'})" in bad
+    undo = body_of("align", "alTuneUndo")
+    assert "t[k]=was[k]??null" in undo and "return workSync(v);" in undo
+    assert "id:'tuneUndo'" in JS["align"] and "run:()=>alTuneUndo(v,m)" in JS["align"]
+
+
+def test_a_long_sentence_of_the_bar_is_read_without_a_hover_and_moves_nothing() -> None:
+    """Backlog T178: one line each, cut, and the whole on hover alone. Mutations: the height not held while the text
+    runs on (the picture moves), the clip's name or the rest gone without a button in its place, the rest inside the
+    bar and not in a layer over the page, or no new measure when the room changes."""
+    fit, css = body_of("next", "fitNext"), (WEB / "css" / "shell.css").read_text()
+    assert "el.style.height=Math.max(35,el.getBoundingClientRect().height)+'px'" in fit
+    assert fit.index("el.style.height=Math") < fit.index("classList.add('flow')") < fit.index("more.hidden=false;")
+    assert "el.classList.add('tight');put(true);if(cut())put(false);" in fit  # no name leaves without its "…"
+    assert "fitNext();const live=" in body_of("next", "renderNext")
+    assert "new ResizeObserver(" in JS["next"] and "S.nextOpen&&e.key==='Escape'" in JS["next"]
+    assert re.search(r'<button class="btn ghost nextmore" id="nextMore" data-hint="control.next_more"', HTML)
+    assert HTML.index('id="nextMore"') < HTML.index('id="nextSay"')  # a float: the text runs round it
+    assert re.search(r"\.nextall\{position:absolute;[^}]*top:100%", css)
+    assert ".nextsay.flow{overflow:hidden" in css
+
+
+def test_the_page_speaks_to_its_reader() -> None:
+    """Backlog T155. Mutations: "his words" back in a stage's sentence, the override line that names somebody else, or
+    a model's name in the sentence of the second look (the look moved to the next model, and the sentence did not)."""
+    he = re.compile(r"\b(he|him|his)\b", re.I)
+    stages = [s for f in ALL_FLOWS.values() for s in f["stages"]]
+    said = [s["what"] for s in stages] + [k["what"] for s in stages for k in s["knobs"]]
+    said += [h["what"] for h in HINTS.values()]
+    assert [t for t in said if he.search(t) and "his matte" not in t] == []  # the matte is a man's on the photo
+    assert not [t for t in said if re.search(r"\b(Opus|Sonnet|Haiku|Fable) \d", t)]
+    page = (HERE.parent / "src" / "reveal_studio" / "views" / "page.py").read_text()
+    assert "built on your word with" in page

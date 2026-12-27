@@ -86,8 +86,8 @@ let TL_H={ruler:20,clips:48,beat:24,effect:19,marks:21,step:58};
 function tlHeights(){const k=innerHeight>=1300?1.75:innerHeight>=1000?1.3:1,x=n=>Math.round(n*k);return {ruler:20,clips:x(48),beat:x(24),effect:k>1?22:19,marks:21,step:x(58)};}
 function tlRows(){const m=TL.model,rows=[{id:'ruler',name:'frames',hint:'region.timeline',h:TL_H.ruler,html:tlRuler()}];if(!m)return rows;const lay=tlLayout();
  m.tracks.forEach(t=>{const its=(t.items||[]).map(i=>Object.assign({track:t.id},i,lay[i.id]||{}));
-  if(t.id==='clips'){const L=Math.max(1,t.lanes||1),h=L>1||m.flow==='director'?TL_H.beat:TL_H.clips;rows.push({id:'clips',name:t.title,hint:'region.tl_clips',h:L*h+4,html:its.map(i=>tlBarOf(i,2+(i.lane||0)*h,h-2)).join('')+'<span id="tlCps"></span>'});}
-  else if(t.id==='effects'){if(its.length)rows.push({id:'effects',name:t.title,hint:'region.tl_effects',h:its.length*TL_H.effect+3,html:its.map((i,k)=>tlBarOf(i,2+k*TL_H.effect,TL_H.effect-2)).join('')});}
+  if(t.id==='clips'){const L=Math.max(1,t.lanes||1),h=L>1||m.flow==='director'?TL_H.beat:TL_H.clips;rows.push({id:'clips',name:t.title,hint:m.flow==='loop'?'plan.timeline':'region.tl_clips',h:L*h+4,html:its.map(i=>tlBarOf(i,2+(i.lane||0)*h,h-2)).join('')+'<span id="tlCps"></span>'});}
+  else if(t.id==='effects'){if(its.length)rows.push({id:'effects',name:t.title,hint:m.flow==='loop'?'plan.effects':'region.tl_effects',h:its.length*TL_H.effect+3,html:its.map((i,k)=>tlBarOf(i,2+k*TL_H.effect,TL_H.effect-2)).join('')});}
   else if(t.id==='marks')rows.push({id:'marks',name:TL_NAMES[t.title]||t.title,hint:'region.tl_marks',h:TL_H.marks,html:its.map(tlMarkOf).join('')});
   else if(t.series)rows.push({id:'measure',name:TL_NAMES[t.title]||t.title,hint:'region.tl_measure',h:TL_H.step,dim:tlStale(),html:t.series.length?tlSeries(t):'<span class="tl-unit">measured on the first clip</span>'});});return rows;}
 function tlRuler(){const n=tlN(),wide=(($('#edTime')||{}).clientWidth||800)*TL.zoom/n,every=[1,2,5,10,20,25,50,100,200,500].find(k=>k*wide>=38)||1000;let s='';for(let i=0;i<n;i+=every)s+='<span class="tl-tick data" style="left:'+tlPc(i)+'">'+i+'</span>';

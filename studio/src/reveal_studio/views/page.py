@@ -88,7 +88,8 @@ def build_page(runner: Runner, d: Path, job: Json, body: Json) -> Json:
 
 def _override(knobs: Json, bad: list[Json]) -> None:
     """The override's text, printed in the footer when the page stage has one and kept in the record's knobs."""
-    text = "Override: built on his word with " + ", ".join(f"{c['name']} ({_why(c)})" for c in bad) + f" ({now_iso()})."
+    clips = ", ".join(f"{c['name']} ({_why(c)})" for c in bad)
+    text = f"Override: built on your word with {clips} ({now_iso()})."
     if "footer" in knobs:
         knobs["footer"] = (knobs["footer"] + " " + text).strip()
     knobs["override"] = text

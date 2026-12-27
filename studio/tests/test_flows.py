@@ -8,6 +8,9 @@ tests/test_director_flow.py for the other two.
 
 from __future__ import annotations
 
+import tomllib
+from pathlib import Path
+
 from reveal_studio.registry.common import COMMON_STAGES, LOOK_STAGE, VERDICT_STAGE
 from reveal_studio.registry.flows import ALL_FLOWS, FLOWS, STAGE_NAMES, identity_of
 
@@ -28,6 +31,21 @@ def test_every_flow_entry_has_the_shared_shape() -> None:
         if f.get("candidates") is not None:
             assert set(f["candidates"]) >= SPEC_KEYS, name
     assert "candidates" not in ALL_FLOWS["loop"]  # the loop keeps its own reader of measure.json
+
+
+def test_the_packages_description_names_every_flow() -> None:
+    """It lagged behind a new flow twice (backlog T158 and T219). Mutation: the sequence out of the line again, or a
+    sixth flow without a word here."""
+    said = {
+        "loop": "the loop",
+        "pair": "the pair transition",
+        "director": "the director plan",
+        "align": "a before and an after lined up",
+        "sequence": "a sequence of photos and clips",
+    }
+    toml = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
+    assert set(said) == set(ALL_FLOWS)
+    assert [f for f, words in said.items() if words not in toml["project"]["description"]] == []
 
 
 def test_the_enabled_flows_are_the_ones_whose_flag_is_set() -> None:

@@ -39,7 +39,7 @@ async function selectCand(kind,name){S.cand={kind,name};S.frame=0;stopPlay();doc
 // the measure runs (T107: every second of a running render fetched the one on screen).
 function renderKey(c){const v=S.view,row=v.candidates.find(x=>x.kind===c.kind&&x.name===c.name)||{},m=stageOf('measure');return JSON.stringify([v.job.id,c.kind,c.name,row.md5_mp4,row.unjudged,row.verdict,m?m.history.filter(h=>h.state==='done').length:0,(v.owner_frames||[]).filter(o=>o&&o.name===c.name&&o.kind===c.kind)]);}
 async function loadRender(){if(!S.cand)return;const c=S.cand,jid=S.view.job.id,key=renderKey(c);if(S.render&&S.renderKey===key){renderViewer();syncInspector();return;}let r;try{r=await api('/api/jobs/'+encodeURIComponent(jid)+'/render/'+c.kind+'/'+encodeURIComponent(c.name));}catch(e){if(S.cand===c&&S.jid===jid)setMsg(/Error|Errno/.test(e.message)?'The clip could not be read. Open it again.':plainReason(e.message),'bad');return;}
- if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;S.renderKey=key;const fresh=edOn()&&clipFresh(r);renderViewer();syncInspector();if(edOn())tlLoad();if(fresh&&!S.quiet)playNew();}
+ if(S.cand!==c||S.jid!==jid||!S.view||S.view.job.id!==jid)return;S.render=r;S.renderKey=key;const fresh=edOn()&&clipFresh(r);renderViewer();syncInspector();if(edOn())tlLoad();else renderNext();if(fresh&&!S.quiet)playNew();}
 // The clips of a job that this tab has shown: the ones that stood there when you opened it, and each new one once it played
 function clipId(c){return c.kind+':'+c.name+':'+(c.md5_mp4||'');}
 function clipSeen(v){const all=S.seen||(S.seen={}),j=v.job.id;return all[j]||(all[j]=new Set(v.candidates.map(clipId)));}

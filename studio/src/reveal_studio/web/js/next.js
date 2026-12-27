@@ -20,9 +20,13 @@ function count(n,one,many){return n+' '+(n===1?one:(many||one+'s'));}
 // "go on" answers a row for good: its key is kept per job, so the bar does not say the same thing on the next visit
 function goneOn(jid){try{return (JSON.parse(localStorage.getItem('studio_goon')||'{}'))[jid]||[];}catch(e){return [];}}
 function goOn(key){try{const m=JSON.parse(localStorage.getItem('studio_goon')||'{}');const live=new Set(S.jobs.map(j=>j.id));Object.keys(m).forEach(k=>{if(!live.has(k)&&k!==S.jid)delete m[k];});(m[S.jid]=m[S.jid]||[]).push(key);localStorage.setItem('studio_goon',JSON.stringify(m));}catch(e){}}
-function pageFacts(v){v=v||S.view;return {stage:S.stage,goneOn:goneOn(v.job.id),unsaved:typeof peUnsaved==='function'?peUnsaved(v.job.id):0,plan:v.job.flow==='loop'?loopPlanRef(v):null,clip:edOn()&&S.jid===v.job.id?S.cand:null,other:otherBase(v)};}
-// whether the settings beside the clip on screen are another clip's; the server says so with the timeline (views/timeline.py)
-function otherBase(v){const s=(TL.model||{}).source||{},r=s.render;return edOn()&&TL.jid===v.job.id&&!!s.base_differs&&!!r&&!!S.cand&&r.kind===S.cand.kind&&r.name===S.cand.name?{goes:!!s.go_on}:null;}
+function pageFacts(v){v=v||S.view;return {stage:S.stage,goneOn:goneOn(v.job.id),unsaved:typeof peUnsaved==='function'?peUnsaved(v.job.id):0,plan:v.job.flow==='loop'?loopPlanRef(v):null,clip:onPicture()&&S.jid===v.job.id?S.cand:null,other:otherBase(v)};}
+// whether the picture is a clip's: always in the editor, and on the strip's own steps that show one
+function onPicture(){return edOn()||['render','measure'].includes(S.stage);}
+// whether the settings beside the clip on screen are another clip's; the server says so with the timeline (views/timeline.py),
+// and in the strip view, which has none, with the clip itself (views/takes.py `apart`)
+function otherBase(v){if(!edOn()){const c=onPicture()&&S.cand&&v.candidates.find(x=>x.kind===S.cand.kind&&x.name===S.cand.name);return c&&c.apart&&!workWaits(v,'render')?{goes:true}:null;}
+ const s=(TL.model||{}).source||{},r=s.render;return edOn()&&TL.jid===v.job.id&&!!s.base_differs&&!!r&&!!S.cand&&r.kind===S.cand.kind&&r.name===S.cand.name?{goes:!!s.go_on}:null;}
 // a flow's own row, behind the changes no clip holds yet and a chain the server runs (changes.js)
 function nextRow(v){const f=(FLOW_UI[v.job.flow]||{}).next,p=pageFacts(v),row=workRow(v,f?f(v,p):null),c=chainOf(v);if(row&&/^running/.test(row.key))return cutRow(v,chainRow(v,row),p);
  return brokenRow(v,p)||pausedRow(v,c)||cutRow(v,c&&(chainOver(v,c)||row&&/^other:/.test(row.key))?row:chainRow(v,row),p);}
@@ -59,22 +63,25 @@ function failedRow(v,p,plain){let s=null,r=null;v.stages.forEach(x=>{const h=x.k
 function settingsAct(stage,label){return {id:'openSettings',label:label||'settings',hint:'control.next_settings',run:()=>openFold(stage,'settings')};}
 // ---- a clip that is made: what the bar offers for the one on screen (the critique of 2026-12-27, findings 2 and 3)
 // It names no round and no grade: the review page and the grades keep their own buttons in the strip view (his words of that
-// day: "tediouslty rank each round"). In the strip view it speaks of the newest clip, whose settings are the ones beside it.
-function barClip(v,p){const own=ownClips(v),c=(p||{}).clip;return c&&own.find(x=>x.kind===c.kind&&x.name===c.name)||newestOwn(v);}
-// the clip the settings belong to: the one you went on from (jobs/work.py `on`), else the newest one you asked for
-function baseClip(v){const on=(v.work||{}).on;return on&&v.candidates.find(c=>c.kind+':'+c.name===on)||newestOwn(v);}
+// day: "tediouslty rank each round"). It speaks of the take on the picture, in the editor and in the strip view, else of the newest.
+function barClip(v,p){const c=seenClip(v,p);return c&&ownClips(v).includes(c)?c:newestOwn(v);}
+// the clip on the picture, a preview too
+function seenClip(v,p){const c=(p||{}).clip;return c&&v.candidates.find(x=>x.kind===c.kind&&x.name===c.name)||null;}
+// the clip the settings belong to: the server says from which one the next render starts (jobs/work.py `from`)
+function baseClip(v){const at=(v.work||{}).from||(v.work||{}).on;return at&&v.candidates.find(c=>c.kind+':'+c.name===at)||newestOwn(v);}
+function goFromAct(){return {id:'goFrom',label:'go on from this clip',hint:'control.tl_base',run:async()=>{await tlBase();await openJob(S.jid,true);}};}
 // a name or a draft size that you typed belongs to one press, so the runs stand beside the row then
 function typedRun(v){const K=S.knobs[v.job.id+'/render']||{};return v.job.flow==='director'?!!dSt().tag:!!(K.name||K.draft);}
 function clipRow(v,p,draft,full){const c=barClip(v,p);if(!c)return {key:'draft',stage:'render',say:'Look at a quick draft.',why:'A draft is small and quick to make.',act:draft,also:[full]};const looks=!!(FLOW_UI[v.job.flow]||{}).review,said=c.unjudged?null:c.verdict,no=(said||{}).verdict==='NOT READY',ask=looks?directAct(v,c,no?'ask what to change':'ask the director'):null,keep=c.kept?null:keepAct(c),base=baseClip(v);
  const row=(key,o)=>Object.assign({key:key+':'+c.kind+c.name,stage:'render',tail:c.name,quiet:edOn()&&!typedRun(v),most:edOn()?4:5},o);
  // the settings on the right are another clip's, so the amber button brings this one's: "render full" would make that other clip
- if(p.other){const x=base&&base!==c?base.name:'';return row('other',{tail:'',say:'You look at '+c.name+'.',why:x?'The settings on the right belong to '+x+'.':'The settings on the right are not the ones it was made with.',act:p.other.goes?{id:'goFrom',label:'go on from this clip',hint:'control.tl_base',run:async()=>{await tlBase();await openJob(S.jid,true);}}:null,also:[Object.assign({},full,x?{label:'render '+x+' full'}:{}),c.kind==='full'?fileAct(c):null].filter(Boolean)});}
+ if(p.other){const at=seenClip(v,p)||c,x=base&&base!==at?base.name:'';return row('other',{key:'other:'+at.kind+at.name,tail:'',quiet:!typedRun(v),say:pvLook(at)?'You look at a preview.':'You look at '+at.name+'.',why:x?'The settings on the right belong to '+x+'.':'The settings on the right are not the ones it was made with.',act:p.other.goes?goFromAct():null,also:[Object.assign({},full,x?{label:'render '+x+' full'}:{}),at.kind==='full'?fileAct(at):null].filter(Boolean)});}
  const q=lookOpen(v);if(q&&q.candidates.some(n=>n===c.name||n==='draft:'+c.name))return Object.assign(lookRow(v,p,q,[c.kind==='full'?fileAct(c):full]),{quiet:edOn()});
  const still=c.no_still?hintWhat('clip.no_still'):'';
  // what to change is written already: the cards of this clip, one press away and paid for
  const cards=edOn()&&propsHere(v,c).some(p=>p.state==='open')?cardsAct('see what to change'):null;
  if(no)return row('faults',{bad:true,say:'Claude found faults in this clip.',why:said.note||'Its answer lists them.',act:cards||ask,also:[c.kind==='full'?fileAct(c):full,keep].filter(Boolean)});
- const whole=c.kind==='draft'&&v.candidates.find(x=>x.kind==='full'&&x.name===c.name&&x.mtime>c.mtime&&x.what&&!x.what.length);
+ const whole=c.full&&!p.notWhole&&v.candidates.find(x=>x.kind==='full'&&x.name===c.full);
  if(whole)return row('ready',{say:'This draft is rendered full already.',why:'The file is '+whole.name+' at full size.',act:fileAct(whole),also:[whole.kept?null:keepAct(whole),ask].filter(Boolean)});
  if(c.kind==='draft')return row('ready',{say:'The draft is ready.',why:still||'Play it. When it is right, render the full size.',act:full,also:[keep,ask].filter(Boolean)});
  return row('file',{say:c.kept?'You kept this clip.':'The clip is ready.',why:still||(said?'Claude says '+said.verdict+'. '+(said.note||''):c.kept?'It is this job\'s best one, at full size.':'Keep it as your best one'+(ask?', or ask what to change.':'.')),act:fileAct(c),also:[keep,ask].filter(Boolean)});}
@@ -246,6 +253,21 @@ function barRow(){const v=S.view,own=ownActs(stageOf(S.stage));const r=(S.ask&&m
 // The bar redraws its text and its buttons apart, so a running count never rebuilds a button under the pointer; nothing is
 // redrawn while a press runs, so "working…" and the focus stay. A screen reader hears the row's sentence when the row
 // changes and a render's progress by quarters, never each second.
+// The whole of a long sentence without a hover (backlog T178). Where the sentence or its reason is wider than its line, the two
+// run on over the bar's two lines. Where those are too short, the clip's name gives its place to a "…"; where that is not enough
+// either, "… more" stands at the end. Both open the whole of it under the bar, over the page. The height stays what it was, so none of it moves the picture. A stop and
+// a fault say their whole text already, and the steps of a chain take the reason's line.
+function fitNext(){const el=document.querySelector('.nextsay'),more=$('#nextMore'),box=$('#next'),wide=q=>{const e=$(q);return e.scrollWidth>e.clientWidth;},cut=()=>el.scrollHeight>el.clientHeight+4,held=document.activeElement===more;
+ // the button in the place of the clip's name, or at the end of the second line
+ const put=dots=>{more.textContent=dots?'…':'… more';more.classList.toggle('dots',dots);if(dots)$('#nextSay').after(more);else if(more.parentNode!==el)el.prepend(more);};put(false);
+ el.classList.remove('flow','tight');el.style.height='';more.hidden=true;
+ if(!box.classList.contains('asks')&&$('#nextSteps').hidden&&(wide('#nextSay')||wide('#nextWhy'))){el.style.height=Math.max(35,el.getBoundingClientRect().height)+'px';el.classList.add('flow');if(cut()){more.hidden=false;if(!box.classList.contains('run')){el.classList.add('tight');put(true);if(cut())put(false);}}}
+ if(held)focusQuiet(more.hidden?$('#nextSay'):more);if(more.hidden)S.nextOpen=false;more.setAttribute('aria-expanded',String(!!S.nextOpen));const all=$('#nextAll');all.hidden=!S.nextOpen;if(S.nextOpen)all.innerHTML='<p>'+$('#nextSay').innerHTML+'</p><p>'+esc($('#nextWhy').textContent)+'</p>';}
+$('#nextMore').onclick=()=>{S.nextOpen=!S.nextOpen;fitNext();};
+document.addEventListener('pointerdown',e=>{if(S.nextOpen&&!e.target.closest('#nextAll,#nextMore')){S.nextOpen=false;fitNext();}},true);
+document.addEventListener('keydown',e=>{if(S.nextOpen&&e.key==='Escape'){e.preventDefault();e.stopPropagation();S.nextOpen=false;fitNext();}},true);
+// the room for it moves with the window, the columns and the buttons beside it
+let nextWide=0;new ResizeObserver(()=>{const w=document.querySelector('.nextsay').clientWidth;if(w!==nextWide){nextWide=w;fitNext();}}).observe(document.querySelector('.nextsay'));
 function renderNext(){const box=$('#next');if(!box||!S.view||S.flight)return;const {r,btns}=barRow();drawProps();  // the cards are those of the clip on screen, as the bar is
  // what a press just did stays until the job moves on; an error stays until the next press
  if(r.key!==S.nextKey){S.nextKey=r.key;if(S.msg&&S.msg.text&&S.msg.cls!=='bad'&&Date.now()-S.msg.at>4000)setMsg('');}
@@ -254,7 +276,7 @@ function renderNext(){const box=$('#next');if(!box||!S.view||S.flight)return;con
  readChoice(S.view);drawRecipe(S.view,r);box.classList.toggle('asks',!!(r.asks||r.wide));
  const tsig=[r.key,r.say,r.tail,r.why,r.progress,r.chain?JSON.stringify(r.chain.steps):''].join('|'),bsig=JSON.stringify(btns.map(b=>[b.id,b.label,b.off,b.amber,b.href,b.detail]));
  if(tsig!==S.nextText){S.nextText=tsig;$('#nextSay').innerHTML='<b>'+esc(r.say)+'</b>'+(r.tail?' <span class="data">'+esc(r.tail)+'</span>':'');$('#nextSay').title=r.say;const w=$('#nextWhy');w.textContent=r.why||'';w.title=r.why||'';box.classList.toggle('bad',!!r.bad);box.classList.toggle('run',r.key.startsWith('running'));const bar=$('#nextBar');bar.hidden=r.progress==null;if(r.progress!=null)bar.value=r.progress;
-  drawSteps(r);const live=r.key+(r.progress!=null?Math.floor(r.progress*4):'');if(live!==S.nextLive){S.nextLive=live;$('#nextLive').textContent=r.say+(r.progress!=null&&r.progress>=0.25?' '+Math.floor(r.progress*4)*25+' %':'');}}
+  drawSteps(r);if(r.key!==S.nextFor){S.nextFor=r.key;S.nextOpen=false;}fitNext();const live=r.key+(r.progress!=null?Math.floor(r.progress*4):'');if(live!==S.nextLive){S.nextLive=live;$('#nextLive').textContent=r.say+(r.progress!=null&&r.progress>=0.25?' '+Math.floor(r.progress*4)*25+' %':'');}}
  S.nextActs=btns;if(bsig===S.nextBtns)return;S.nextBtns=bsig;const acts=$('#nextActs'),fk=focusKey(acts);
  acts.innerHTML=btns.map((b,i)=>b.href?'<a class="btn" id="'+esc(b.id)+'" href="'+esc(b.href)+'" target="_blank" data-hint="'+esc(b.hint)+'">'+esc(b.label)+'</a>':'<button class="btn'+(b.amber?' primary':'')+'" id="'+esc(b.id)+'" data-next="'+i+'" data-hint="'+esc(b.hint)+'"'+(b.detail?' data-detail="'+esc(b.detail)+'"':'')+(b.off?' disabled title="'+esc(b.off)+'"':'')+'>'+esc(b.label)+'</button>').join('');
  if(fk&&!restoreFocus(acts,fk))focusQuiet($('#nextSay'));}

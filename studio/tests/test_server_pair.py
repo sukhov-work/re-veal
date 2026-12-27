@@ -169,7 +169,7 @@ def test_the_page_through_the_shared_route_behind_the_gate(client: Client, fixtu
     code, body, _ = client.post(f"/api/jobs/{jid}/page", {})
     assert code == 409 and body["refused"] == ["f1"]
     code, body, _ = client.post(f"/api/jobs/{jid}/page", {"override": True, "footer": "a test"})
-    assert code == 202 and body["state"] == "done" and body["override"].startswith("Override: built on his word")
+    assert code == 202 and body["state"] == "done" and body["override"].startswith("Override: built on your word")
     code, rec, _ = client.get(f"/api/jobs/{jid}/stages/{body['record']}")
     assert code == 200 and rec["builtin"] is True and rec["command"] == "" and rec["log_tail"]
     code, html, h = client.get(f"/api/jobs/{jid}/file/index.html")

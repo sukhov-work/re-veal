@@ -125,7 +125,7 @@ def test_the_page_over_http_with_variants(client: Client, stills: Path) -> None:
     code, err, _ = client.post(f"/api/jobs/{jid}/page", {"variants": ["zz"], "override": True})
     assert (code, err["unknown"]) == (400, "zz") and err["error"].startswith("variants: zz is not a full render")
     code, ok, _ = client.post(f"/api/jobs/{jid}/page", {"variants": ["c1"], "override": True})
-    assert code == 202 and ok["override"].startswith("Override: built on his word with c1")
+    assert code == 202 and ok["override"].startswith("Override: built on your word with c1")
 
 
 def test_the_registry_serves_the_plan_schema_and_the_rulings(client: Client) -> None:

@@ -147,7 +147,7 @@ function dSetTables(st,c){let h='<h3 style="margin-top:16px">The renderer\'s --s
 // a boolean value is a true or false select, so its row holds one checkbox, the send box (critique B, minor 15)
 function dSetInput(id,r,v){const a=' id="'+id+'" class="dSetVal" data-set="'+esc(r.set_key)+'" data-type="'+esc(r.type)+'" data-hint="'+esc(r.hint)+'" aria-label="'+esc('value of '+r.set_key)+'"';
  if(r.type==='bool')return '<select'+a+'><option value="true"'+(v?' selected':'')+'>true</option><option value="false"'+(v?'':' selected')+'>false</option></select>';
- if(r.choices&&(r.type==='str'))return '<select'+a+'>'+r.choices.concat(r.choices.includes(v)||v==null?[]:[v]).map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+ if(r.choices&&(r.type==='str'))return '<select'+a+'>'+r.choices.concat(r.choices.includes(v)||v==null?[]:[v]).map(o=>'<option value="'+esc(o)+'"'+(o===v?' selected':'')+' title="'+esc(o)+'">'+esc(saidChoice(o))+'</option>').join('')+'</select>';
  if(r.type==='int'||r.type==='float')return '<input'+a+' inputmode="decimal" value="'+esc(v==null?'':v)+'">';
  if(r.type==='str')return '<input'+a+' value="'+esc(v==null?'':v)+'">';
  return '<input'+a+' value="'+esc(v==null?'':JSON.stringify(v))+'">';}

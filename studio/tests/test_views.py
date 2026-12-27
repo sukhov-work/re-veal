@@ -471,7 +471,7 @@ def test_the_page_override_is_printed_and_kept_in_the_round(
     d, j = rendered
     rec = build_page(runner, d, j, {"override": True, "footer": "his footer", "notes": {"c1": "look at the ring"}})
     text = rec["knobs"]["override"]
-    assert text.startswith("Override: built on his word with c1 (unjudged: no skeptic verdict for this candidate) (")
+    assert text.startswith("Override: built on your word with c1 (unjudged: no skeptic verdict for this candidate) (")
     assert rec["knobs"]["footer"] == "his footer " + text
     assert wait_record(d, rec["id"])["state"] == "done"
     r1 = wait_for(lambda: read_json(d / "rounds" / "1" / "round.json"))
@@ -729,4 +729,5 @@ def test_every_setting_has_a_plain_name() -> None:
         assert keys <= set(names), keys - set(names)
         assert all(names.values())
     assert called_view("pair")["render.anchors"] == "the matched points"
+    assert called_view("director")["choice.radial_reveal"] == "the far parts first"
     assert called_view("loop")["timeline[*].n"] == "the length in frames"

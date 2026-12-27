@@ -13,10 +13,14 @@ const G_MIN=176,G_MAX=240,G_COL=56,G_ROW=36,G_PAD=16,G_PORTS=6;
 // the confirmation's words
 function gHosts(){return (flowUI().graph||{}).hosts||[];}
 function gCost(name){return ((flowUI().graph||{}).cost||{})[name];}
+// a value you set that this rerun would leave out, since another step has to run with it first: {say, act}, or null
+function gWaits(name){const f=(flowUI().graph||{}).waits;return f?f(name):null;}
 // The node width that shows whole columns at rest: every column when they fit, else as many as fit, widened so the
 // next column starts past the scroller's edge and no node is cut there (the detector's edge-flush-cards at 1280).
 function graphWidth(avail,cols){if(!avail)return G_MIN;const fit=k=>(avail-2*G_PAD-(k-1)*G_COL)/k;let n=cols;while(n>1&&fit(n)<G_MIN)n--;return Math.floor(n<cols?fit(n):Math.min(G_MAX,fit(n)));}
-function gConfirmHTML(s){return '<div class="gconfirm"><span>Rerun '+esc(s.title)+' with the inspector\'s knobs? '+esc(gCost(s.name)||'The stages after it go stale')+'.</span><span class="gyn"><button class="btn" data-act="yes" data-hint="control.rerun">yes, rerun</button><button class="btn ghost" data-act="no" data-hint="control.rerun">no</button></span></div>';}
+// The question names what the run leaves out, with a press that brings it in (backlog T177). What it said is kept: a "yes" to
+// a question that no longer holds asks again.
+function gConfirmHTML(s){const w=gWaits(s.name),a=w&&w.act;S.gSaid=w?w.say:'';return '<div class="gconfirm"><span>'+(w?esc(w.say)+' Rerun '+esc(s.title)+' all the same? ':'Rerun '+esc(s.title)+' with the inspector\'s settings? ')+esc(gCost(s.name)||'The stages after it go stale')+'.</span><span class="gyn">'+(a?'<button class="btn" data-act="first" data-hint="'+esc(a.hint)+'"'+(a.off?' disabled title="'+esc(a.off)+'"':'')+'>'+esc(a.label)+'</button>':'')+'<button class="btn'+(a?' ghost':'')+'" data-act="yes" data-hint="control.rerun">'+(w?'rerun without it':'yes, rerun')+'</button><button class="btn ghost" data-act="no" data-hint="control.rerun">no</button></span></div>';}
 function graphStages(){const v=S.view;const added=S.graphAdded[v.job.id]||[];return v.stages.filter(s=>!s.optional||s.latest||s.state!=='none'||added.includes(s.name));}
 // the layout rule: the required stages in one row in the flow's order; an optional stage in its parent's column, in the
 // first free row under it
@@ -29,7 +33,7 @@ function portList(ports,linked){const a=ports.filter(p=>linked.has(p.name)),b=po
 function firstImage(name){return graphPorts(name).out.find(p=>p.url)||null;}
 function addable(sel){const v=S.view;const shown=graphStages().map(s=>s.name);return v.stages.filter(s=>s.optional&&s.parent===sel&&!shown.includes(s.name));}
 function renderGraph(){const v=S.view;const host=$('#graph');if(!v||!host||S.viewMode!=='graph')return;const stages=graphStages();const pos=graphLayout(stages);const cols=Math.max(1,...Object.values(pos).map(p=>p.col+1));const gw=graphWidth(host.clientWidth,cols);
- const sig=JSON.stringify([stages.map(s=>[s.name,s.state,s.stale,s.thumb,s.latest,s.progress]),v.graph,S.stage,S.gConfirm,gw]);if(sig===S.graphSig)return;S.graphSig=sig;
+ const sig=JSON.stringify([stages.map(s=>[s.name,s.state,s.stale,s.thumb,s.latest,s.progress]),v.graph,S.stage,S.gConfirm,S.gConfirm&&gWaits(S.gConfirm),gw]);if(sig===S.graphSig)return;S.graphSig=sig;
  const fk=focusKey(host);const keepX=host.scrollLeft,keepY=host.scrollTop;
  const edges=graphEdges();const inL={},outL={};edges.forEach(e=>{(outL[e.from]=outL[e.from]||new Set()).add(e.file);(inL[e.to]=inL[e.to]||new Set()).add(e.file);});
  const add=addable(S.stage);const sel=stageOf(S.stage);
@@ -72,9 +76,10 @@ function drawEdges(edges){const svg=$('#gedges'),cv=$('#gcanvas');
  if(low+G_PAD>cv.offsetHeight)cv.style.height=(low+G_PAD)+'px';svg.setAttribute('width',cv.offsetWidth);svg.setAttribute('height',cv.offsetHeight);}
 function wireGraph(){const nodes=[...document.querySelectorAll('#gcanvas .gnode')];
  // "rerun from here" asks first: the node shows what the rerun costs, with "no" focused; "yes" runs it
- const answer=(name,yes)=>{S.gConfirm=null;if(yes){graphRerun(name);return;}S.gFocus={name,act:'rerun'};S.graphSig=null;renderGraph();};
+ const answer=(name,yes)=>{if(yes&&((gWaits(name)||{}).say||'')!==S.gSaid){S.graphSig=null;renderGraph();return;}S.gConfirm=null;if(yes){graphRerun(name);return;}S.gFocus={name,act:'rerun'};S.graphSig=null;renderGraph();};
  nodes.forEach(n=>{n.onclick=e=>{if(e.target.closest('.hint'))return;const act=e.target.closest('[data-act]');const name=n.dataset.stage;const a=act?act.dataset.act:null;
    if(a==='rerun'){selectStage(name);S.gConfirm=name;S.gFocus={name,act:'no'};S.graphSig=null;renderGraph();return;}
+   if(a==='first'){const w=gWaits(name);S.gConfirm=null;if(w&&w.act)busy(act,()=>w.act.run()).catch(x=>setMsg(plainReason(x.message),'bad'));return;}
    if(a==='yes'||a==='no'){answer(name,a==='yes');return;}
    if(a==='show'){const img=firstImage(name);selectStage(name);if(img)showInViewer(img.url,name+': '+img.name);return;}if(name!==S.stage)selectStage(name);};
   n.onkeydown=e=>{if(e.key==='Escape'&&S.gConfirm===n.dataset.stage){e.preventDefault();e.stopPropagation();answer(n.dataset.stage,false);return;}if(e.target!==n)return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))e.stopPropagation();const r=+n.dataset.row,c=+n.dataset.col;let t=null;
@@ -83,8 +88,9 @@ function wireGraph(){const nodes=[...document.querySelectorAll('#gcanvas .gnode'
    if(t){e.preventDefault();e.stopPropagation();t.focus();}
    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(n.dataset.stage!==S.stage)selectStage(n.dataset.stage);}};});
  const ad=$('#gAdd');if(ad)ad.onchange=()=>{const name=ad.value;if(!name)return;const id=S.view.job.id;(S.graphAdded[id]=S.graphAdded[id]||[]).push(name);selectStage(name);};}
-// the knobs: the flow's own when it names them (the director's resolve and render send the plan panel's: critique B, P1
-// (a)), else the inspector's fields over the last run's; the run and its checks are the next bar's (startRun)
-async function graphRerun(name){const own=flowUI().runKnobs,knobs=own?own(name):null;selectStage(name);S.flight='graph';try{await (knobs?postRun(name,knobs):startRun(name));}finally{S.flight=null;renderNext();}}
+// the knobs: the flow's own press for the step when it has one (`again`), else the knobs it names (the director's resolve and
+// render send the plan panel's: critique B, P1 (a)), else the inspector's fields over the last run's; the run and its checks
+// are the next bar's (startRun)
+async function graphRerun(name){const again=((flowUI().graph||{}).again||{})[name],own=flowUI().runKnobs,knobs=!again&&own?own(name):null;selectStage(name);S.flight='graph';try{await (again?again():knobs?postRun(name,knobs):startRun(name));}finally{S.flight=null;renderNext();}}
 window.addEventListener('resize',()=>{if(S.viewMode==='graph'&&$('#gcanvas'))renderGraph();});
 flowEntry('loop').graph={hosts:['registration','readers','probe','render'],cost:{registration:'The prep moves aside and the stages after it go stale',readers:'The readers folder is replaced',probe:'The probe folder is replaced',render:'A new render under the name the inspector holds',measure:'A new measure folder under the render'}};

@@ -327,7 +327,7 @@ def test_the_a1_loop_flow_on_the_angel_stills(settings: Settings, tmp_path: Path
         code, body, _ = client.post(f"/api/jobs/{jid}/page", {"override": True, "footer": footer})
         assert code == 202, body
         override = body["override"]
-        assert override.startswith("Override: built on his word with a2 (unjudged")
+        assert override.startswith("Override: built on your word with a2 (unjudged")
         rec, _ = poll(client, jid, body["record"])
         assert rec["state"] == "done", rec.get("reason")
         rounds = wait_for(lambda: client.get(f"/api/jobs/{jid}")[1]["rounds"], timeout=10)

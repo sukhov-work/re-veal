@@ -25,10 +25,11 @@ from reveal_studio.jobs.proposals import FILE, apply_proposal, dismiss_proposal,
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import create_job, create_pair_job, find_job
 from reveal_studio.jobs.targets import _reads
-from reveal_studio.registry.called import LONGEST, NAMED, unnamed
+from reveal_studio.registry.called import CHOICES, LONGEST, NAMED, unnamed
 from reveal_studio.registry.director import SET_KEYS
-from reveal_studio.registry.flows import stage_def
+from reveal_studio.registry.flows import ALL_FLOWS, stage_def
 from reveal_studio.registry.hints import HINTS
+from reveal_studio.registry.schema import PLAN_SCHEMA
 from reveal_studio.runner import chain
 from reveal_studio.runner.argv import coerce
 from reveal_studio.runner.improve import ask, show_proposal, stages_of
@@ -201,6 +202,19 @@ def test_the_request_says_where_the_clip_and_the_settings_part(looker: Runner, p
     assert next(t for t in q["targets"] if t.get("key") == "seconds")["now"] == 0.9
     assert q["differs"] == {"r1": ["seconds: 0.4 in the clip, 0.9 now"]}
     assert q["waiting"] == [{"target": "knob", "stage": "render", "key": "seconds", "to": 0.9}]
+
+
+def test_a_value_with_a_scripts_name_is_said_in_words() -> None:
+    """The second drive of 2026-12-27, its A6: the end of a directed clip offered `luma_reveal`. Mutations: a row out of
+    CHOICES, the page's list or its row of changes back on the bare value, or a card's."""
+    lists = [r["choices"] for r in SET_KEYS if r["choices"]] + [e["choices"] for e in PLAN_SCHEMA if e["choices"]]
+    lists += [k["choices"] for f in ALL_FLOWS.values() for s in f["stages"] for k in s["knobs"] if k.get("choices")]
+    bare = {str(v) for row in lists for v in row if "_" in str(v)}
+    assert bare == set(CHOICES) and not [w for w in CHOICES.values() if "_" in w]
+    assert value_words("b_luma_reveal") == "the bright parts of B first" and value_words("morph") == "morph"
+    web = Path(__file__).resolve().parents[1] / "src" / "reveal_studio" / "web" / "js"
+    assert "esc(saidChoice(o))+'</option>'" in (web / "director.js").read_text()
+    assert "typeof x==='string'?saidChoice(x):" in (web / "changes.js").read_text()
 
 
 def test_a_setting_is_called_by_words(settings: Settings) -> None:

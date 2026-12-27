@@ -117,6 +117,24 @@ tr:hover .hint,.knob:hover .hint,h2:hover .hint,h3:hover .hint{color:var(--muted
 #nextSay b{font-weight:600}
 #nextSay .data{color:var(--muted);margin-left:6px}
 #nextWhy{font-size:.75rem;line-height:1.35}
+/* A reason that is wider than its line (backlog T178): the sentence and the reason run on over the same two lines, so the bar
+   keeps its height and the picture its place (next.js fitNext sets the height). Where the two lines are too short
+   the clip's name gives its place to a "…", and where that is not enough "… more" stands at the end of the second line, held
+   there by the empty float over it. Both open the whole in a layer over the page. */
+.nextsay.flow{overflow:hidden;font-size:.875rem;line-height:1.096875rem}
+.nextsay.flow::before{content:'';float:right;width:0;height:1.096875rem}
+.nextsay.flow .nextline,.nextsay.flow #nextSay,.nextsay.flow #nextWhy{display:inline;white-space:normal;overflow:visible}
+.nextsay.flow :is(.nextline,#nextSay,#nextWhy,b,.data){line-height:0}
+.nextsay.flow .hint{margin:0 5px;vertical-align:-2px}
+.nextsay.tight #nextSay .data{display:none}
+.nextmore{float:right;clear:both;height:1.0625rem;margin-left:6px;line-height:1.0625rem;border:0;text-decoration:underline;text-underline-offset:3px}
+.btn.nextmore{padding:0 2px;color:var(--text)}
+.nextmore.dots{float:none;height:auto;margin-left:4px;line-height:0}
+.nextmore[hidden]{display:none}
+.nextall{position:absolute;left:-1px;right:-1px;top:100%;padding:8px 12px 10px;background:var(--panel);border:1px solid var(--line-strong);border-radius:3px;font-size:.875rem;line-height:1.5}
+.nextall[hidden]{display:none}
+.nextall p{margin:0;max-width:75ch}
+.nextall b{font-weight:600}
 .nextacts{display:flex;gap:8px;flex:none}
 .nextacts a.btn{text-decoration:none}
 #nextBar{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:2px;appearance:none;border:0;background:var(--line)}

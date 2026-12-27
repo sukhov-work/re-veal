@@ -525,7 +525,7 @@ def test_the_page_is_refused_behind_the_gate_then_written_on_an_override(
     assert (d / "stages" / rec["id"] / "done").is_file() and (d / "stages" / rec["id"] / "log.txt").is_file()
     rnd = read_json(d / "rounds/1/round.json")
     assert (rnd["record"], rnd["candidates"], rnd["page_md5"]) == (rec["id"], ["f1", "f2"], md5_file(page))
-    assert rnd["override"] == rec["knobs"]["override"] and rnd["override"].startswith("Override: built on his word")
+    assert rnd["override"] == rec["knobs"]["override"] and rnd["override"].startswith("Override: built on your word")
     assert (d / "page.md5").read_text().strip() == md5_file(page) == rec["outputs"][0]["md5"]
     html = page.read_text()
     assert "P test" in html and rnd["override"] in html and "the mid frame" in html

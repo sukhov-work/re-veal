@@ -20,7 +20,8 @@ without its result gives them back (`run_ended`), and a stage's settings start f
 value that broke a draft is a change he can still take back. Two runs are looks and take
 nothing: a run of some steps alone (`cut_plan`), since the whole clip does not hold the changes yet, and a preview the
 page started after a changed setting (`preview: true` in its record, server/routes_preview.py), so the changes can
-still be taken back one by one. No stage's settings start from such a run, but for a preview he went on from.
+still be taken back one by one. No stage's settings start from such a run, but for a preview he went on from. A preview
+he keeps is a take from then on, as if he had asked for that draft (`made_take`).
 """
 
 from __future__ import annotations
@@ -67,7 +68,7 @@ from reveal_studio.jobs.changes import (
 from reveal_studio.jobs.plans import VALIDATORS, resolve_plan, save_plan
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import director_plans_of, prep_dir
-from reveal_studio.jobs.takes import looks
+from reveal_studio.jobs.takes import clip_of, looks
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.registry.hints_start import say
 from reveal_studio.registry.recipes import BY_ID, start_of
@@ -357,17 +358,18 @@ def work_view(settings: Settings, d: Path, job: Json) -> Json:
 
 def work_brief(settings: Settings, d: Path, job: Json) -> Json:
     """The job view's `work`: how many changes wait, and the base. `looks` names the clips that are only looks, the
-    previews and the parts he did not keep (jobs/takes.py), as `draft:<name>`, and `on` the clip he went on from
-    (`base_on`); each is absent without one."""
+    previews and the parts he did not keep (jobs/takes.py), as `draft:<name>`, `on` the clip he went on from
+    (`base_on`), and `from` the clip the render's settings start from, which is that one or the newest take; each is
+    absent without one."""
     w = Working(settings, d, job)
     out: Json = {"pending": len(w.pending), "base": {**w.base, "plan": w.plan_ref(w.pending)}}
     aside = looks(settings, d)
     if aside:
         out["looks"] = [f"{kind}:{name}" for kind, name in aside]
     on = next((r for r in w.runs if r["id"] == w.base["records"].get("render")), None)
-    if on:
-        kind = "draft" if (on.get("knobs") or {}).get("draft") else "full"
-        out["on"] = f"{kind}:{Path(on['out_final']).name}"
+    for key, rec in (("on", on), ("from", w.record_of("render"))):
+        if rec and rec.get("out_final"):
+            out[key] = ":".join(clip_of(rec))
     return out
 
 
@@ -764,6 +766,31 @@ def run_started(d: Path, job: Json, rec: Json) -> None:
         if plan:
             work["base"]["plan"] = plan
         write_whole(d / FILE, work)
+
+
+def made_take(settings: Settings, d: Path, job: Json, rec: Json) -> None:
+    """A preview he keeps becomes the draft he would have asked for: its record is no preview's any more, so every
+    reader counts it as a take (the bar, a request for a second look, the rules, a sequence). As the newest take it is
+    what the render's settings start from, and the changes it holds wait no longer; the others go on waiting."""
+    folder, stage = d / "stages" / rec["id"], rec["stage"]
+    with locked(folder):
+        fresh: Json = read_json(folder / "stage.json") or {}
+        if not fresh.pop("preview", None):
+            return
+        write_json(folder / "stage.json", fresh | {"kept_preview": True})
+    with locked(d):
+        w = Working(settings, d, job)
+        w.base["records"].pop(stage, None)
+        if fresh.get("part") or (w.record_of(stage) or {}).get("id") != rec["id"] or not (d / FILE).exists():
+            return
+        held, rest = w.knobs([])[stage], []
+        for p in w.pending:
+            mine = p["target"] == "knob" and p["stage"] == stage
+            if not mine:
+                rest.append(p)
+            elif not same(held[p["key"]], p["to"]):
+                rest.append({**p, "from": held[p["key"]]})
+        write_whole(d / FILE, {"base": w.base, "pending": rest})
 
 
 # ------------------------------------------------------------------ plans made from the state

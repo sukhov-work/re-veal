@@ -111,7 +111,8 @@ def test_a_job_without_the_file_reads_as_it_did(settings: Settings, runner: Runn
     (d / wk.FILE).unlink()  # as a job made before 2026-12-27
     names = sorted(p.name for p in d.iterdir())
     v = job_view(runner, d, j)
-    assert v["work"] == {"pending": 0, "base": {"plan": "frozen:tiny_a1", "records": {}}} and v["chain"] is None
+    base = {"plan": "frozen:tiny_a1", "records": {}}
+    assert v["work"] == {"pending": 0, "base": base, "from": "full:c1"} and v["chain"] is None
     w = wk.work_view(settings, d, j)
     assert (w["pending"], w["warnings"], w["base"]) == ([], [], v["work"]["base"])
     assert w["effective"]["plan"] == FROZEN_PLAN and w["effective"]["set"] == {}

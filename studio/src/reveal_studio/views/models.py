@@ -10,7 +10,7 @@ from reveal_studio.jobs.candidates import requests_of
 from reveal_studio.jobs.plans import frozen_plans
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import is_hidden, job_dirs
-from reveal_studio.registry.called import called, called_entry, called_knob
+from reveal_studio.registry.called import CHOICES, called, called_entry, called_knob
 from reveal_studio.registry.common import OFF_STRIP
 from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.flows import STAGE_NAMES, flow_def
@@ -95,13 +95,14 @@ def looked_at(rec: Json) -> str:
 
 def called_view(flow: str) -> dict[str, str]:
     """The plain name of every setting of a flow, by the key that ranges and affects use: `<stage>.<knob>`, a loop
-    plan's schema path, a `--set` row's hint."""
+    plan's schema path, a `--set` row's hint. `choice.<value>` holds the words for a value that is a script's name."""
     stages = [*flow_def(flow)["stages"], *OFF_STRIP.values()]
     out = {f"{s['name']}.{k['key']}": called_knob(flow, s["name"], k["key"]) for s in stages for k in s["knobs"]}
     if flow == "loop":
         out |= {e["path"]: called_entry(e) for e in PLAN_SCHEMA}
     if flow == "director":
         out |= {r["hint"]: called(r["hint"]) for r in SET_KEYS}
+        out |= {f"choice.{value}": words for value, words in CHOICES.items()}
     return out
 
 

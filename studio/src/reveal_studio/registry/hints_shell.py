@@ -67,6 +67,9 @@ HINTS: dict[str, dict[str, Any]] = {
     "control.next_field": H("Opens the plan in the editor on the field that is empty."),
     "control.next_anyway": H("Renders with this plan as it is, and does not ask again for it in this visit."),
     "control.next_not_now": H("Closes the question; nothing runs."),
+    "control.next_more": H(
+        "Shows the whole of the sentence, over the page. A press beside it closes it, and so does Escape."
+    ),
     "control.render_draft": H(
         "Renders the clip small, at the long edge the draft setting holds, with the settings beside it. The clips you have stay as they are.",
         default=480,

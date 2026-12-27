@@ -56,9 +56,11 @@ function sqNext(v,p){const s=sqOf(v),[draft,full]=sqActs();if(!s)return null;
  const none=s.joints.find(j=>j.state==='none'&&!p.goneOn.includes('none:'+j.key));
  if(none)return {key:'none:'+none.key,stage:'render',asks:true,most:4,say:'A plain cut stands between '+sqBetween(none)+'.',why:none.why,act:none.job?sqOpenAct(none):null,also:[full,{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn('none:'+none.key)}]};
  const made=barClip(v,p);
- if(p.other||made.kind==='draft')return withWhy(clipRow(v,p,draft,full),p.other?'':'Change what you want on the timeline. '+shape);
+ // a full join that holds a transition at draft size is no full render of this draft yet
+ const small=s.joints.find(j=>j.state==='draft');
+ if(p.other||made.kind==='draft')return withWhy(clipRow(v,Object.assign({},p,{notWhole:!!small}),draft,full),p.other?'':'Change what you want on the timeline. '+shape);
  // the full join takes a transition's draft when its full size could not be made (runner/joints.py)
- const small=s.joints.find(j=>j.state==='draft');if(small)return {key:'small:'+made.name,stage:'render',bad:true,say:'The full clip holds a transition at draft size.',why:'It stands between '+sqBetween(small)+'. Its full size was not made: open it for the reason, or render the full size again.',act:full,also:[sqOpenAct(small)]};
+ if(small)return {key:'small:'+made.name,stage:'render',bad:true,say:'The full clip holds a transition at draft size.',why:'It stands between '+sqBetween(small)+'. Its full size was not made: open it for the reason, or render the full size again.',act:full,also:[sqOpenAct(small)]};
  return withWhy(clipRow(v,p,draft,full),shape);}
 function withWhy(row,more){return row&&more?Object.assign(row,{why:row.why+' '+more}):row;}
 function sqStands(v){const s=sqOf(v);if(!s||!v.candidates.length)return null;const cut=s.joints.filter(j=>j.state==='none').length;

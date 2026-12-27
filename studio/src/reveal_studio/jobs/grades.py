@@ -14,7 +14,7 @@ from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, log, now_iso, read_json, rel, stamp, write_json
 from reveal_studio.jobs.candidates import candidate, candidates, rounds
 from reveal_studio.jobs.targets import request_parts, request_text
-from reveal_studio.jobs.work import plan_file, record_of_clip
+from reveal_studio.jobs.work import made_take, plan_file, record_of_clip
 from reveal_studio.registry.schema import NAME_RE
 
 REQUEST_KINDS = ("skeptic", "plan", "reading", "director", "keyframe")
@@ -255,7 +255,8 @@ def keep_clip(settings: Settings, d: Path, job: Json, body: Json) -> Json:
     """POST /api/jobs/<id>/keep {kind, name}: "keep this one". A picks file that names the clip the best and acceptable.
     When a round lists the clip, the file is the grade of the newest such round (save_grade): the round's own words
     stay, and so do the clips it graded before. A draft, or a render no page holds yet, belongs to no round: its picks
-    file stands alone. The three boxes hold null, since one press says nothing about them."""
+    file stands alone. The three boxes hold null, since one press says nothing about them. A preview he keeps is a take
+    from then on (jobs/work.py `made_take`)."""
     c = candidate(settings, d, job, str(body.get("kind") or "full"), str(body.get("name") or ""))
     name = c["name"]
     rs = [r for r in rounds(d) if c["kind"] == "full" and name in (r.get("candidates") or [])]
@@ -278,6 +279,8 @@ def keep_clip(settings: Settings, d: Path, job: Json, body: Json) -> Json:
         saved = save_grade(d, {"round": rs[-1]["n"], "picks": picks, "text": old.get("text") or ""})["grade"]["picks"]
     else:
         saved = str(save_picks(d, picks).relative_to(d))
+    if rec and rec.get("preview"):  # a take from then on, like any draft
+        made_take(settings, d, job, rec)
     log(f"{d.name}: kept the {c['kind']} render {name} ({saved})")
     return {"kind": c["kind"], "name": name, "picks": saved, "round": rs[-1]["n"] if rs else None}
 

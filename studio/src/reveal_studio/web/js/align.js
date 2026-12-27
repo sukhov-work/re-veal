@@ -274,7 +274,7 @@ function alSkeptic(){const v=S.view,cs=v.align.completed;if(!cs.length)return '<
 // The waiting change stands before them: without it the field, the bar and the next clip went back to the last run's value
 // (the critique of 2026-12-27, finding 1).
 function alWaits(v,stage,key){return workPending(v).find(c=>c.target==='knob'&&c.stage===stage&&c.key===key)||null;}
-function alVal(s,key){const v=S.view,K=knobState(v,s),k=s.knobs.find(x=>x.key===key);if(K[key]!==undefined)return K[key];const w=alWaits(v,s.name,key);if(w)return w.to;if(s.name==='render'&&key==='mode')return alHeld(v,alMode(v))?alMode(v):(AL_MODES.find(m=>alHeld(v,m))||alMode(v));if(s.name==='measure'&&key==='name')return (alDone(v)||{}).name||'';if(s.name==='finish'&&key==='win45')return k.default;return knobBase(s,k);}
+function alVal(s,key){const v=S.view,K=knobState(v,s),k=s.knobs.find(x=>x.key===key);if(K[key]!==undefined)return K[key];const w=alWaits(v,s.name,key);if(w)return w.to;if(s.name==='render'&&key==='mode'){const on=(v.work||{}).on&&workEff(v,'render','mode');if(on&&alHeld(v,on))return on;}if(s.name==='render'&&key==='mode')return alHeld(v,alMode(v))?alMode(v):(AL_MODES.find(m=>alHeld(v,m))||alMode(v));if(s.name==='measure'&&key==='name')return (alDone(v)||{}).name||'';if(s.name==='finish'&&key==='win45')return k.default;return knobBase(s,k);}
 function alKnobsOf(s){const o={};s.knobs.forEach(k=>{o[k.key]=alVal(s,k.key);});return o;}
 // A value you typed or chose is kept and drawn once the pointer is up, and a press that left the field waits for it: the panel
 // was drawn anew under that press, which was lost (e_b5c_sequence_verify.md; sequence.js sqPost).
@@ -331,6 +331,8 @@ function alClips(v,c){const k=v.job.id+'/'+c.name+'/'+c.md5_mp4;if(!AL_CLIPS.has
 function alLines(v,m){const n=alTuneChanges(v,m),held=alHeld(v,m);return {id:'runStage',hint:m==='surface'?'control.align_surface':m==='loose'?'control.align_loose':'control.align_run',off:m==='surface'&&!alSubject(v)?'draw the subject\'s outline first':'',
  label:held?({reshot:'line them up again',loose:'run the loose match again',surface:'run the surface fit again'})[m]+(n?' with '+count(n,'change'):''):({reshot:'line them up',loose:'try the loose match',surface:'try the surface fit'})[m],run:()=>alStart(m,n&&held&&['review','render'].includes(S.stage)?S.stage:'align')};}
 function alTry(v,m,label){return Object.assign(alLines(v,m),{id:({loose:'tryLoose',surface:'trySurface',reshot:'tryStrict'})[m],run:()=>{alTuneClear(v,m);return alStart(m);}},label?{label}:{});}
+// "undo" of the bar: each value goes back to the run on screen, here and in the job's folder, or a reload would bring it back
+function alTuneUndo(v,m){const t=alTuneOf(v,m),was=alTuneSaved(v,m);Object.keys(t).forEach(k=>{t[k]=was[k]??null;});alDraw();return workSync(v);}
 function alTuneClear(v,m){alSt(v).tune[m]={};AL_TUNE.forEach(([k])=>{alSt(v).tune[m][k]=null;});}
 // the surface fit from anywhere: with an outline it runs, without one it opens the drawing first
 function alSurface(v){return alSubject(v)?alTry(v,'surface'):{id:'trySurface',label:'try the surface fit…',hint:'control.align_draw_subject',off:alBefore(v)?'':AL_NO_PIC,run:()=>{alPickMode('surface');alDrawSubject();}};}
@@ -343,10 +345,12 @@ function alPhotosAct(v,m,o){const r=v.align.modes[m],on=(o||{}).frame||'before',
  return {id:'savePhotos',label:'save the photos'+(on==='after'&&!(got&&got.every(Boolean))?' on Before\'s frame':''),hint:'control.align_save_photos',run:()=>alSaveAll(files)};}
 function alSaveClip(v,e,f,label){return {id:'downloadClip',label:label||'download the clip',hint:'control.align_save_clip',run:()=>alSaveAll([[f.url,v.job.seq+'_'+e.name+'.mp4']])};}
 function alFree(base,taken){return taken.includes(base)?freeName(base,taken):base;}
+// the press of each step, for the bar and for a rerun from the graph: the settings the inspector shows and the next free name
+const AL_RUN={render:()=>startRun('render',alKnobsOf(stageOf('render'))),finish:()=>alRunFinish(),measure:()=>alPost('measure',alKnobsOf(stageOf('measure')))};
 function alActs(s){const v=S.view;if(s.name==='align'){const m=alMode(v),r=v.align.modes[m];return r&&!r.metrics&&r.chip==='refused'&&!alTuneChanges(v,m)&&m!=='surface'||m==='surface'&&!alHeld(v,m)?[]:[alLines(v,m)];}
- if(s.name==='render'){const made=alMade(v,alKnobsOf(stageOf('render')));return [{id:'runStage',label:made?'save another':'save the clip',hint:'control.align_export_run',off:!alHeld(v,alVal(s,'mode'))?'line up the photos first':made&&!alVal(s,'name')?'this clip is saved already: change a setting for another one':'',run:()=>startRun('render',alKnobsOf(stageOf('render')))}];}
- if(s.name==='finish')return [{id:'runStage',label:v.align.completed.length?'make another':'fill in the frame',hint:'control.align_finish_run',off:alHeld(v,'surface')?'':'it needs a surface fit first',run:alRunFinish}];
- if(s.name==='measure')return [{id:'runStage',label:s.latest?'measure again':'measure the joints',hint:'control.align_measure_run',off:v.align.completed.length?'':'it reads a completed export',run:()=>alPost('measure',alKnobsOf(stageOf('measure')))}];
+ if(s.name==='render'){const made=alMade(v,alKnobsOf(stageOf('render')));return [{id:'runStage',label:made?'save another':'save the clip',hint:'control.align_export_run',off:!alHeld(v,alVal(s,'mode'))?'line up the photos first':made&&!alVal(s,'name')?'this clip is saved already: change a setting for another one':'',run:AL_RUN.render}];}
+ if(s.name==='finish')return [{id:'runStage',label:v.align.completed.length?'make another':'fill in the frame',hint:'control.align_finish_run',off:alHeld(v,'surface')?'':'it needs a surface fit first',run:AL_RUN.finish}];
+ if(s.name==='measure')return [{id:'runStage',label:s.latest?'measure again':'measure the joints',hint:'control.align_measure_run',off:v.align.completed.length?'':'it reads a completed export',run:AL_RUN.measure}];
  if(s.name==='import_fixture')return v.job.fixture||v.align.fixture?[]:[{id:'runStage',label:'copy into fixtures',hint:'control.align_fixture_run',run:alRunFixture}];
  return [];}
 function alPost(name,knobs){const v=S.view;return postRun(name,knobs,()=>{delete knobState(v,stageOf(name)).name;});}
@@ -355,6 +359,10 @@ function alRunFixture(){const v=S.view,s=stageOf('import_fixture'),name=(($('#al
  // the name's own refusal stands under the field, whole; the bar would cut it
  return postRun('import_fixture',{name},null,e=>alBad(f(),plainReason(e.message)));}
 function alRunKnobs(name){return name==='align'?alKnobs(S.view,alMode(S.view)):null;}
+// Both exports read the last finished fit of their match, so a fine-tune value that no run holds yet is not in them. The graph
+// asks about it (backlog T177), as the bar does. A completed export takes no value set by hand, so it has no press to bring it in.
+function alGraphWaits(name){if(name!=='render'&&name!=='finish')return null;const v=S.view,m=name==='finish'?'surface':alVal(stageOf('render'),'mode'),n=alTuneChanges(v,m);if(!n)return null;
+ return {say:count(n,'fine-tune change waits','fine-tune changes wait')+' for a run, and '+(name==='finish'?'a completed export takes none':'a clip repeats the last run')+'.',act:name==='finish'?null:Object.assign(alLines(v,m),{run:()=>alStart(m,'render')})};}
 
 // ------------------------------------------------------------------ the next bar's rows
 // The row is a function of the job view and of the facts below, which are the page's own: the match in use, the values not
@@ -366,9 +374,10 @@ function alNext(v,p){alSettle(v);return alNextRow(v,Object.assign({},p,alFactsOf
 function alGo(stage,label,hint){return {id:'goThere',label,hint,run:()=>goStage(stage)};}
 function alCompareAct(v,key,label){return {id:'nextCompare',label:label||'compare them',hint:'control.align_compare',run:()=>{if(key)goOn(key);S.vw.review=alSeed('review');if(S.stage==='review')renderViewer();else selectStage('review');}};}
 // the clip that already holds what the export's settings ask for (or the ones of them that `keys` names), made from the fit on
-// screen; on After's frame no light is matched, so the light of the run does not count there
-function alMade(v,o,keys){if(!o)return null;const r=v.align.modes[o.mode],same=e=>e.params&&r&&r.params&&['dx','dy','rot','scale','kh','kv'].concat(e.frame==='after'?[]:['exposure']).every(k=>e.params[k]===r.params[k]);
- return v.align.exports.filter(e=>(keys||['mode','style','aspect','seconds','frame']).every(k=>String(e[k])===String(o[k]))&&same(e)).sort((a,b)=>a.mtime<b.mtime?1:-1)[0]||null;}
+// screen; on After's frame no light is matched, so the light of the run does not count there. Of two such clips `first` names
+// the one on the picture, else the newest counts.
+function alMade(v,o,keys,first){if(!o)return null;const r=v.align.modes[o.mode],same=e=>e.params&&r&&r.params&&['dx','dy','rot','scale','kh','kv'].concat(e.frame==='after'?[]:['exposure']).every(k=>e.params[k]===r.params[k]);
+ const got=v.align.exports.filter(e=>(keys||['mode','style','aspect','seconds','frame']).every(k=>String(e[k])===String(o[k]))&&same(e)).sort((a,b)=>a.mtime<b.mtime?1:-1);return got.find(e=>e.name===first)||got[0]||null;}
 function alClipWords(o){return AL_STYLES[o.style]+', '+(o.aspect==='original'?'the photo\'s own shape':o.aspect)+', '+(+o.seconds)+' s, on '+(o.frame==='after'?'After':'Before')+'\'s frame.';}
 // "Do they match?" has a no: the ways on that this fit leaves open, amber on the first (the critique of 2026-12-26, finding 4)
 function alNoMatch(v){const m=alMode(v),A=v.align,ways=[];
@@ -393,7 +402,7 @@ function alNextRow(v,p){const A=v.align,m=p.m,run=A.modes[m],held=alHeld(v,m),su
  const x=run.metrics,at=m+(/m=(\w+)/.exec(run.stills.after||'')||[])[1],here=p.stage==='align'||p.stage==='review',photos=()=>alPhotosAct(v,m,p.exp);
  if(m==='surface'&&run.outline_moved&&here&&!p.goneOn.includes('moved:'+at))return {key:'moved:'+at,stage:'align',say:'The outline has changed since this fit.',why:'The fit and its clips keep the outline they ran with.',act:alLines(v,m),also:[{id:'goOn',label:'keep this fit',hint:'control.next_go_on',must:true,run:()=>goOn('moved:'+at)}]};
  // on the export too: the clip would be made with the values of the run before it (the critique's defect 5)
- if(p.changes&&(here||p.stage==='render'))return {key:'tune:'+m+p.stage,stage:p.stage,say:count(p.changes,'change waits','changes wait')+' for a run.',why:p.stage==='render'?'A clip repeats the last run; your change is not in it yet.':'The picture shows a move, a turn and the size at once; lean and light show after the run.',act:alLines(v,m),also:[{id:'tuneUndo',label:'undo',hint:'control.align_tune_undo',must:true,run:()=>{alSt(v).tune[m]={};alDraw();}}]};
+ if(p.changes&&(here||p.stage==='render'))return {key:'tune:'+m+p.stage,stage:p.stage,say:count(p.changes,'change waits','changes wait')+' for a run.',why:p.stage==='render'?'A clip repeats the last run; your change is not in it yet.':'The picture shows a move, a turn and the size at once; lean and light show after the run.',act:alLines(v,m),also:[{id:'tuneUndo',label:'undo',hint:'control.align_tune_undo',must:true,run:()=>alTuneUndo(v,m)}]};
  const seen=k=>p.goneOn.includes(k);
  if(x.passed===false&&!seen('bar:'+at)){const loose=m==='reshot'&&!A.modes.loose?alTry(v,'loose'):null,surf=m!=='surface'?alSurface(v):{id:'drawSubject',label:'draw it again',hint:'control.align_draw_subject',run:alDrawSubject},look=alCompareAct(v,'bar:'+at);
   return {key:'bar:'+at,stage:'align',bad:true,say:'The '+W.fit+' is below its bar.',why:m==='surface'?'Too few of the windows kept out of the fit agree with it.':'It may still look right; a wider match may hold better.',act:loose||look,also:[surf].concat(loose?[look]:[])};}
@@ -405,7 +414,8 @@ function alNextRow(v,p){const A=v.align,m=p.m,run=A.modes[m],held=alHeld(v,m),su
   const hold={id:'edgesHold',label:'the edges hold',hint:'control.align_edges_hold',must:true,run:()=>goOn(ek)},on=p.stage==='review';
   return {key:ek,stage:'align',bad:true,most:4,say:sum.inside?'Only '+sum.inside+' of '+sum.points+' points sit on the subject.':'No point of the fit sits on the subject.',why:on&&!p.moved?'Drag the line over its edges: a jump there is a shift the fit did not see.':alEdgeWords(v),
    act:on?(p.moved?hold:away):look,also:(on?[p.moved?away:hold]:[]).concat([Object.assign(alSurface(v),{must:true})])};}
- const made=alMade(v,p.exp),any=A.exports.length>0;
+ const made=alMade(v,p.exp,null,(p.clip||{}).name),any=A.exports.length>0;
+ const other=p.stage==='render'&&alOtherRow(v,p,made);if(other)return other;
  if(p.stage==='render'){const clip=made&&made.files.find(f=>f.kind==='clip');
   return clip?{key:'al:made:'+made.name,stage:'render',say:'The clip is ready.',tail:made.name,why:'Change a setting to save another one beside it.',act:alSaveClip(v,made,clip),also:[alActs(stageIn(v,'render'))[0],photos()]}
    :{key:'al:save',stage:'render',say:any?'Save this one too.':'Save the clip.',why:p.exp?alClipWords(p.exp):'',act:alActs(stageIn(v,'render'))[0],also:[photos()]};}
@@ -417,6 +427,13 @@ function alNextRow(v,p){const A=v.align,m=p.m,run=A.modes[m],held=alHeld(v,m),su
  // a fit whose points sit in one part of the picture speaks for that part (STUDIO.md section 14; views/align.py SPREAD_FLOOR)
  if(sum&&sum.narrow)return {key:'al:narrow:'+at,stage:'align',say:'It passed its bar on points in one part of the picture.',why:'They span '+alPct(sum.spread)+' % of it: drag the line over the edges elsewhere.',act:alCompareAct(v,null,'check the rest'),also:alSubject(v)||!alBefore(v)?[]:[{id:'drawSubject',label:'draw the outline',hint:'control.align_draw_subject',run:alDrawSubject}]};
  return {key:'al:ok:'+at,stage:'align',say:'They line up.',tail:x.confidence+' of 100',why:'Drag the line between the two photos and look at the edges that should not move.',act:alCompareAct(v),also:[]};}
+// A clip on the picture that the settings beside it do not describe: the bar speaks of that clip and gives its file (ruling 4 of
+// the fix round; the second drive's A1, where "download the clip" gave the newest one). While a change of the export waits the
+// settings come first: they are saved, or a clip holds them already and is one press away.
+function alOtherRow(v,p,made){const at=p.clip&&v.align.exports.find(e=>e.name===p.clip.name),file=at&&at.files.find(f=>f.kind==='clip'),waits=workWaits(v,'render');if(!file||at===made||!made&&(waits||!p.other))return null;
+ const get=alSaveClip(v,at,file),goes=!waits&&p.other&&p.other.goes,see={id:'seeMade',label:'look at it',hint:'control.align_clip',run:()=>{stopPlay();S.cand={kind:'full',name:made.name};S.frame=0;S.render=null;S.sig=null;return openJob(S.jid,true);}};
+ return {key:'al:other:'+at.name+(waits?'+':''),stage:'render',quiet:true,say:'You look at '+at.name+'.',why:waits?'A clip with the settings on the right is saved already: '+made.name+'.':goes?'The settings on the right '+(made?'belong to '+made.name+'.':'are not the ones it was made with.'):'It was made from another fit of the two photos.',
+  act:waits?see:goes?goFromAct():get,also:[waits||goes?get:null,!waits&&!goes?alActs(stageIn(v,'render'))[0]:null].filter(Boolean)};}
 const AL_CUT_SAY='This view cuts a box you marked to keep: another view, or a 4:5 window of your own, may hold it.';
 const AL_SHORT=32;  // the strip that reads joints which slope (registry/align.py, the knob `strip`)
 // the rows of a stage that stands beside the main way: the copy into fixtures, the completed export, its measure, the second look
@@ -448,7 +465,8 @@ function alBadRow(v,p){const s=stageIn(v,'align'),e=stageIn(v,'render'),la=lastR
  const A=v.align,mode=(st.latest_knobs||{}).mode||'reshot',word=st.last_attempt?String(st.last_attempt).split(':')[0]:st.state,any=AL_MODES.filter(m=>alHeld(v,m)),log={id:'openLog',label:'read the log',hint:'control.next_log',run:()=>openFold(st.name,'record')};
  const keep=any.length?{id:'goOn',label:'keep the '+AL_WORDS[any.includes(alMode(v))?alMode(v):any[0]].fit,hint:'control.next_go_on',must:true,run:()=>{goOn(key);if(!alHeld(v,alMode(v)))alSt(v).mode=any[0];alDraw();}}:null;
  const base={key,stage:st.name,bad:true};
- if(newer)return Object.assign(base,{say:last.state==='lost'?'The clip was cut short.':'The clip was not saved.',why:last.state==='lost'?'The server stopped while it ran.':plainReason(last.reason)||'The log holds no reason.',act:Object.assign(alActs(st)[0],{label:'try again'}),also:[{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn(key)},log]});
+ if(newer)return Object.assign(base,{say:last.state==='lost'?'The clip was cut short.':'The clip was not saved.',why:(last.state==='lost'?'The server stopped while it ran.':plainReason(last.reason)||'The log holds no reason.')+(p.changes?' '+count(p.changes,'change waits','changes wait')+' for a run first.':''),
+  act:p.changes?alLines(v,p.m):Object.assign(alActs(st)[0],{label:'try again'}),also:[{id:'goOn',label:'go on',hint:'control.next_go_on',must:true,run:()=>goOn(key)},log]});
  if(last.state==='lost')return Object.assign(base,{say:'The alignment was cut short.',why:'The server stopped while it ran, and it left no result.',act:Object.assign(alLines(v,mode),{label:'run it again'}),also:[keep,log].filter(Boolean)});
  if(word!=='refused')return Object.assign(base,{say:'The alignment stopped.',why:plainReason(last.reason)||'The log holds no reason.',act:settingsAct('align','open the settings'),also:[Object.assign(alLines(v,mode),{label:'try again'}),keep||log]});
  if(mode==='surface')return Object.assign(base,{say:'The surface inside your outline gave no fit.',why:plainReason(last.reason),act:{id:'drawSubject',label:'draw it again',hint:'control.align_draw_subject',run:alDrawSubject},also:[keep||(A.modes.loose?null:alTry(v,'loose')),log].filter(Boolean)});
@@ -528,4 +546,4 @@ Object.assign(flowEntry('align'),{
  // the wall stages wait for what they read, so a plain pair keeps the three groups of the core (ruling 50)
  shows:(v,n)=>n==='skeptic'?v.align.judge:n==='finish'?alHeld(v,'surface')||v.align.completed.length>0:n==='measure'?v.align.completed.length>0:true,
  next:alNext,acts:alActs,baseName:k=>(AL_WORDS[k.mode].s+'_'+k.style+'_'+k.aspect).replace(/:/g,'x'),
- graph:{hosts:['align','render'],cost:{align:'The result of the match you picked is replaced',render:'A new clip under the next free name',finish:'A new completed export under the next free name',measure:'A new measure of the export the inspector names',import_fixture:'The two photos are copied into fixtures/'}}});
+ graph:{hosts:['align','render'],again:AL_RUN,waits:alGraphWaits,cost:{align:'The result of the match you picked is replaced',render:'A new clip under the next free name',finish:'A new completed export under the next free name',measure:'A new measure of the export the inspector names',import_fixture:'The two photos are copied into fixtures/'}}});

@@ -12,9 +12,10 @@ from typing import Any
 import pytest
 
 from reveal_studio.config import ENV_DRIVE, Settings, resolve_settings
+from reveal_studio.errors import StudioError
 from reveal_studio.fs import Json, read_json, write_json
 from reveal_studio.jobs import work as wk
-from reveal_studio.jobs.grades import keep_clip, save_picks
+from reveal_studio.jobs.grades import keep_clip, save_picks, write_request
 from reveal_studio.jobs.plans import save_plan
 from reveal_studio.jobs.records import records
 from reveal_studio.jobs.store import create_job, create_pair_job, find_job, is_hidden, job_dirs, put_away
@@ -121,6 +122,65 @@ def test_one_preview_is_listed_and_a_kept_one_is_a_take(settings: Settings, runn
     assert v["looks"] == [f"draft:{names[1]}", f"draft:{names[2]}"] and v["pending"] == 1  # what waits stays waiting
     row = job_row(settings, d, runner)
     assert row is not None and row["kept"] == {"kind": "draft", "name": names[0]} and f"/{names[0]}?v=" in row["thumb"]
+
+
+def test_a_kept_preview_is_what_the_next_render_starts_from(settings: Settings, runner: Runner, pair: Job) -> None:
+    """The second drive's A2 and A3: the bar named a kept preview, "render full" made the clip before it, and a second
+    look at it was refused. Mutations: the record left a preview, the changes it holds left waiting, a change it does
+    not hold thrown away with them, or a preview he did not keep taken for the start."""
+    d, j = pair
+    turn(settings, pair, "seconds", 1.0, 2.6)
+    first = Path(drafted(runner, pair)["out_final"]).name
+    key = turn(settings, pair, "seconds", 2.6, 1.4)
+    look = Path(looked(runner, pair, key)["out_final"]).name
+    turn(settings, pair, "preset", "morph", "luma")  # set after the preview, so it is in no clip yet
+    assert wk.work_brief(settings, d, j)["from"] == f"draft:{first}"
+    with pytest.raises(StudioError, match="no draft of that name"):
+        write_request(settings, d, j, "skeptic", {"candidates": [f"draft:{look}"]})
+    keep_clip(settings, d, j, {"kind": "draft", "name": look})
+    v = wk.work_view(settings, d, j)
+    assert [(p["key"], p["from"], p["to"]) for p in v["pending"]] == [("preset", "morph", "luma")]
+    assert v["effective"]["knobs"]["render"]["seconds"] == 1.4
+    brief = wk.work_brief(settings, d, j)
+    assert brief["from"] == f"draft:{look}" and "looks" not in brief
+    assert signals_for(d, j)["clip"]["name"] == look
+    asked = write_request(settings, d, j, "skeptic", {"candidates": [f"draft:{look}"]})["name"]
+    rows = read_json(d / "requests" / asked)["candidates"]
+    assert [(c["kind"], c["name"]) for c in rows] == [("draft", look)]
+    rec = run_now(runner, d, j, stage_def("pair", "render"), {"draft": 0})
+    assert wait_record(d, rec["id"])["knobs"]["seconds"] == 1.4
+
+
+def test_a_kept_preview_that_is_not_the_newest_take_moves_nothing(
+    settings: Settings, runner: Runner, pair: Job
+) -> None:
+    """He asked for a draft since, and then went on from the first clip. Mutation: the settings taken from the newest
+    take although he named another one."""
+    d, j = pair
+    first = Path(records(d)[0]["out_final"]).name
+    key = turn(settings, pair, "seconds", 1.0, 1.4)
+    look = Path(looked(runner, pair, key)["out_final"]).name
+    turn(settings, pair, "seconds", 1.4, 3.0)
+    drafted(runner, pair)
+    wk.base_on(settings, d, j, {"kind": "draft", "name": first})
+    turn(settings, pair, "seconds", 1.0, 3.5)
+    keep_clip(settings, d, j, {"kind": "draft", "name": look})
+    assert [(p["from"], p["to"]) for p in wk.work_view(settings, d, j)["pending"]] == [(1.0, 3.5)]
+    assert wk.work_brief(settings, d, j)["from"] == f"draft:{first}"
+
+
+def test_a_draft_names_the_full_render_of_its_settings(settings: Settings, runner: Runner, pair: Job) -> None:
+    """The second drive's A5: the bar offered "render full" beside a draft that was rendered full. Mutations: the two
+    matched by name, or by what the full one changed; and `apart` without the older clip or with the present one."""
+    d, j = pair
+    turn(settings, pair, "seconds", 1.0, 2.0)
+    drafted(runner, pair)
+    old, new = (Path(r["out_final"]).name for r in records(d))
+    rec = run_now(runner, d, j, stage_def("pair", "render"), {"draft": 0, "name": "whole"})
+    assert wait_record(d, rec["id"])["state"] == "done"
+    rows = {c["name"]: c for c in listed(runner, pair)}
+    assert (rows[new]["full"], rows[old]["full"], rows["whole"]["full"]) == ("whole", None, None)
+    assert (rows[new]["apart"], rows[old]["apart"], rows["whole"]["apart"]) == (False, True, False)
 
 
 def test_the_five_newest_previews_stay_on_disk(settings: Settings, runner: Runner, pair: Job) -> None:

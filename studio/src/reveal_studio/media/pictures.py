@@ -1,12 +1,18 @@
 """Thumbnails and JPEG frames for the page, cached under the job's cache/ folder (derived; safe to delete).
 
 cv2 is imported inside the functions, so `reveal-studio check` and the unit tests that never decode run without it.
+
+The page asks for one picture several times at once: the row of takes, the tile and the list of jobs each show it. So a
+picture is made by one request at a time, and it is written beside its place and renamed: nobody reads half a file.
 """
 
 from __future__ import annotations
 
+import os
 import threading
+import uuid
 from pathlib import Path
+from typing import Any
 
 from reveal_studio.config import Settings
 from reveal_studio.errors import StudioError
@@ -19,23 +25,46 @@ PHOTO_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff")
 PHOTO_LONG = 1400
 """The long edge of a photo's picture: reveal.py's own previews' (CFG preview_long)."""
 DECODE_LOCKS: dict[str, threading.Lock] = {}
-"""One lock per decode cache folder, so two requests for one render's frames decode it once."""
+"""One lock per cached picture and per decode cache folder, so two requests for one of them make it once."""
 
 
-def jpeg_thumb(settings: Settings, src: Path, dest: Path, long: int = 160) -> Path:
-    """A JPEG of `src` with its long edge at most `long` px (downscale only, INTER_AREA), quality 85."""
+def _alone(place: Path) -> threading.Lock:
+    return DECODE_LOCKS.setdefault(str(place), threading.Lock())
+
+
+def _write_jpeg(dest: Path, im: Any, quality: int) -> Path:
+    """Written under a name of its own and renamed, so whoever reads `dest`, another server too, finds it whole."""
     import cv2
 
-    im = cv2.imread(str(src))
-    if im is None:
-        raise StudioError(f"cannot read {rel(src, settings.root)}", 500)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(f".{dest.stem}.{uuid.uuid4().hex}.jpg")
+    try:
+        cv2.imwrite(str(part), im, [cv2.IMWRITE_JPEG_QUALITY, quality])
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
+    return dest
+
+
+def _small(im: Any, dest: Path, long: int) -> Path:
+    """The picture with its long edge at most `long` px (downscale only, INTER_AREA), as a JPEG of quality 85."""
+    import cv2
+
     h, w = im.shape[:2]
     s = long / max(h, w)
     if s < 1:
         im = cv2.resize(im, (max(1, round(w * s)), max(1, round(h * s))), interpolation=cv2.INTER_AREA)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(dest), im, [cv2.IMWRITE_JPEG_QUALITY, 85])
-    return dest
+    return _write_jpeg(dest, im, 85)
+
+
+def jpeg_thumb(settings: Settings, src: Path, dest: Path, long: int = 160) -> Path:
+    """A small JPEG of a picture file; 404 with the reason for one that cv2 cannot read, such as a HEIC photo."""
+    import cv2
+
+    im = cv2.imread(str(src))
+    if im is None:
+        raise StudioError(f"no picture can be read from {rel(src, settings.root)}", 404)
+    return _small(im, dest, long)
 
 
 def photo_picture(settings: Settings, d: Path, job: Json, i: int) -> Json | None:
@@ -47,7 +76,7 @@ def photo_picture(settings: Settings, d: Path, job: Json, i: int) -> Json | None
     whole = dest.with_name(f"{dest.stem}_full.jpg")  # the marks developed this HEIC or RAW photo (jobs/marks.py)
     if Path(str(row.get("name", ""))).suffix.lower() not in PHOTO_SUFFIXES and not whole.is_file():
         return None
-    with DECODE_LOCKS.setdefault(str(dest), threading.Lock()):
+    with _alone(dest):
         known = read_json(dest.with_suffix(".json"))
         if isinstance(known, dict) and dest.is_file():
             return {**known, "file": dest}
@@ -60,8 +89,7 @@ def photo_picture(settings: Settings, d: Path, job: Json, i: int) -> Json | None
         h, w = im.shape[:2]
         s = min(1.0, PHOTO_LONG / max(h, w))
         small = (max(1, round(w * s)), max(1, round(h * s)))
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(dest), cv2.resize(im, small, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 90])
+        _write_jpeg(dest, cv2.resize(im, small, interpolation=cv2.INTER_AREA), 90)
         known = {"w": small[0], "h": small[1], "size": [w, h]}
         write_json(dest.with_suffix(".json"), known)
     return {**known, "file": dest}
@@ -77,8 +105,7 @@ def frames_dir(d: Path, c: Json) -> Path:
     cache = d / "cache" / "frames" / f"{c['kind']}_{c['name']}_{(c['md5_mp4'] or 'x')[:8]}"
     if (cache / "done").exists():
         return cache
-    lock = DECODE_LOCKS.setdefault(str(cache), threading.Lock())
-    with lock:
+    with _alone(cache):
         if (cache / "done").exists():
             return cache
         import cv2
@@ -97,30 +124,30 @@ def frames_dir(d: Path, c: Json) -> Path:
     return cache
 
 
-def _first_frame(d: Path, c: Json, dest: Path) -> Path:
+def _first_frame(d: Path, c: Json) -> Any:
     """Frame 0 of a render: the decoded one when the page opened the clip before, else read from the clip alone. The
-    list of jobs asks for one picture a job, and a decode of every frame of every job would take minutes."""
-    folder = c["dir"] / "frames"
-    decoded = d / "cache" / "frames" / f"{c['kind']}_{c['name']}_{(c['md5_mp4'] or 'x')[:8]}"
-    for p in (folder / "f0000.jpg", decoded / "f0000.jpg"):
-        if p.exists():
-            return p
+    list of jobs asks for one picture a job, and a decode of every frame of every job would take minutes. A decode that
+    is under way is not read: its first frame may be half written."""
     import cv2
 
+    decoded = d / "cache" / "frames" / f"{c['kind']}_{c['name']}_{(c['md5_mp4'] or 'x')[:8]}"
+    for folder, whole in ((c["dir"] / "frames", True), (decoded, (decoded / "done").exists())):
+        im = cv2.imread(str(folder / "f0000.jpg")) if whole and (folder / "f0000.jpg").exists() else None
+        if im is not None:
+            return im
     cap = cv2.VideoCapture(str(c["dir"] / c.get("mp4", "loop.mp4")))
     ok, frame = cap.read()
     cap.release()
     if not ok:
-        raise StudioError("no frame 0", 404)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    whole = dest.with_name(f"{dest.stem}_f0.png")
-    cv2.imwrite(str(whole), frame)
-    return whole
+        raise StudioError(f"the clip {c['name']} holds no frame that can be read", 404)
+    return frame
 
 
 def thumb_path(settings: Settings, d: Path, job: Json, what: str, a: str, b: str | None = None) -> Path:
-    """The cached thumbnail of a registered still (still/<i>), an original (raw/<i>) or a render's frame 0."""
+    """The cached thumbnail of a registered still (still/<i>), an original (raw/<i>) or a render's frame 0. What cannot
+    be shown answers 404 with its reason."""
     cache = d / "cache" / "thumbs"
+    src: Path | None = None
     if what == "still":
         i = int(a)
         src = prep_dir(settings, job) / f"k{i}.png"
@@ -139,7 +166,6 @@ def thumb_path(settings: Settings, d: Path, job: Json, what: str, a: str, b: str
     elif what == "render":
         c = candidate(settings, d, job, a, b or "")
         dest = cache / f"render_{c['kind']}_{c['name']}_{(c['md5_mp4'] or 'x')[:8]}.jpg"
-        src = dest if dest.exists() else _first_frame(d, c, dest)
     elif what == "canvas":
         # a director job's photo as the latest resolve cropped it (canvas_A.png or canvas_B.png): the import tile's
         # picture whatever the photo's format, since cv2 reads no HEIC (phase B, builder D, 2026-11-05)
@@ -152,8 +178,10 @@ def thumb_path(settings: Settings, d: Path, job: Json, what: str, a: str, b: str
         dest = cache / f"canvas_{a}_{src.parent.name}_{src.stat().st_mtime_ns}.jpg"
     else:
         raise StudioError("a thumb is still/<i>, raw/<i>, render/<kind>/<name> or canvas/<A|B>", 404)
-    if not dest.exists():
-        jpeg_thumb(settings, src, dest, 192)
-        if src.name == f"{dest.stem}_f0.png":
-            src.unlink(missing_ok=True)
+    with _alone(dest):
+        if not dest.exists():
+            if src is None:
+                _small(_first_frame(d, c), dest, 192)
+            else:
+                jpeg_thumb(settings, src, dest, 192)
     return dest

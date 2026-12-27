@@ -19,7 +19,7 @@ from reveal_studio.fs import Json, read_json
 from reveal_studio.jobs.changes import Coerce, tokens
 from reveal_studio.jobs.proposals import proposals_of
 from reveal_studio.jobs.work import effective
-from reveal_studio.registry.called import called_knob, called_plan, called_set, place_of
+from reveal_studio.registry.called import CHOICES, called_knob, called_plan, called_set, place_of
 from reveal_studio.registry.director import SET_KEYS
 from reveal_studio.registry.flows import flow_def
 from reveal_studio.registry.recipes import BY_ID
@@ -50,7 +50,7 @@ def value_words(v: Any) -> str:
         }
         text = ", ".join(f"{k} {value_words(x)}" for k, x in flat.items())
     else:
-        text = f"{v:g}" if isinstance(v, float) else str(v)
+        text = f"{v:g}" if isinstance(v, float) else CHOICES.get(str(v), str(v))
     return text if len(text) <= LONGEST else text[: LONGEST - 1] + "…"
 
 

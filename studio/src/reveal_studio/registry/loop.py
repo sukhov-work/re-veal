@@ -144,7 +144,7 @@ LOOP_STAGES: list[dict[str, Any]] = [
         "kind": "builtin",
         "optional": False,
         "terminal": None,
-        "what": "The JSON that drives a render (plans/loops/SCHEMA.md): holds on the stills, in-betweens per leg with a method and an ease, effects on the finished frames. A plan saved here carries a provenance block (what it came from, which keys changed, his words); the frozen plans under scripts/research/plans/loops/ are never written.",
+        "what": "The JSON that drives a render (plans/loops/SCHEMA.md): holds on the stills, in-betweens per leg with a method and an ease, effects on the finished frames. A plan saved here carries a provenance block (what it came from, which keys changed, your words); the frozen plans under scripts/research/plans/loops/ are never written.",
         "knobs": [],
     },
     {
@@ -222,7 +222,7 @@ LOOP_STAGES: list[dict[str, Any]] = [
         "kind": "request",
         "optional": False,
         "terminal": None,
-        "what": "A request file for the Claude Code session: an Opus 5.5 subagent crops every candidate at full size (faces and hands at mid-leg, box edges, halos, stalls and jumps in the step series) and answers with a verdict per candidate on the md5 it judged. The page refuses an unjudged candidate unless he overrides.",
+        "what": "A request file for the Claude Code session: a subagent crops every candidate at full size (faces and hands at mid-leg, box edges, halos, stalls and jumps in the step series) and answers with a verdict per candidate on the md5 it judged. The page refuses an unjudged candidate unless you override.",
         "knobs": [],
     },
     {

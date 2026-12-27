@@ -469,7 +469,7 @@ def test_the_bar_never_speaks_of_a_preview_or_a_part() -> None:
     for name in ("draftWaits", "seamDraft"):
         assert "newestOwn(v)" in body_of("next", name) and "newestClip(" not in body_of("next", name)
     assert "own.filter(" in body_of("next", "seamDraft") and "dr===seamDraft(v)" in body_of("next", "loopNext")
-    assert "const own=ownClips(v)," in body_of("next", "barClip")  # the clip on screen, and never a look at one setting
+    assert "ownClips(v).includes(c)?c:newestOwn(v)" in body_of("next", "barClip")  # the clip on screen, never a look
     assert "newestClip(v)" in body_of("next", "followRun")  # a part you asked for still opens when it is done
     keep = body_of("editor", "edKeep")  # one press keeps a preview too, and it is a take from then on (2026-12-27)
     assert "disabled" not in keep and "c.kept?" in keep and "((S.view.work||{}).looks||[])" in JS["live"]

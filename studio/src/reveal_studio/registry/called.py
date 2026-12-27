@@ -283,6 +283,19 @@ NAMED: dict[str, str] = {
     "set.tr.mix_ramp": "how softly the thing turns into its target",
 }
 
+CHOICES: dict[str, str] = {
+    # how B replaces A at the end of a directed clip
+    "luma_reveal": "the bright parts of A first",
+    "edge_reveal": "from the rim inward",
+    "b_luma_reveal": "the bright parts of B first",
+    "radial_reveal": "the far parts first",
+    "b_blob": "on the bright spot of B",
+    # what remains of A's sky
+    "radial_out": "B grows outward from the light",
+}
+"""The words for the values of a list that are the script's own names. A value that is a plain word needs no row; one with
+an underscore does (a test)."""
+
 
 def first_clause(text: str) -> str:
     """The words of a sentence up to its first stop, its first letter in lower case."""
